@@ -12,8 +12,8 @@ FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae
 WORKDIR /app
 # Nitro puts everything the server needs into this folder.
 COPY --from=build /app/.output ./.output
+ENV NODE_ENV=production
 ARG APP_VERSION=development
-ENV NODE_ENV=production APP_VERSION=$APP_VERSION
 LABEL org.opencontainers.image.source="https://github.com/freestingo/armonic" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.revision=$APP_VERSION
