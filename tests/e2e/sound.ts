@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
 
-type Tap = { rate: number; startedAt: number; left: string; right: string; presses: number[] };
+type Tap = {
+  rate: number;
+  startedAt: number;
+  left: string;
+  right: string;
+  presses: number[];
+  delays: number[];
+};
 
 /**
  * Listens to everything the page plays, like a microphone inside the browser. It works
@@ -9,6 +16,11 @@ type Tap = { rate: number; startedAt: number; left: string; right: string; press
 export async function listenTo(page: Page) {
   await page.addInitScript(tapEveryOutput);
   return {
+    /**
+     * Browsers keep a page's sound asleep until someone touches the page. Playwright's commands
+     * count as a touch, so a test that needs a sleeping page has to put it to sleep.
+     */
+    fallAsleep: () => page.evaluate(() => window.soundTap.fallAsleep()),
     /** What was played so far. */
     heard: async () => {
       const tap: Tap = await page.evaluate(() => window.soundTap.read());
@@ -25,6 +37,8 @@ export class Heard {
   readonly right: Float32Array;
   /** When the mouse or a finger went down. */
   readonly presses: number[];
+  /** How long after each press a sound began, in milliseconds. Not a number if it wasn't silent before. */
+  readonly delays: number[];
 
   constructor(tap: Tap) {
     const decode = (text: string) =>
@@ -34,6 +48,7 @@ export class Heard {
     this.left = decode(tap.left);
     this.right = decode(tap.right);
     this.presses = tap.presses;
+    this.delays = tap.delays;
   }
 
   /** Loudness in decibels. 0 is as loud as possible, and below -70 is silence. */
@@ -41,13 +56,6 @@ export class Heard {
     const part = this.#part(from, to);
     const power = part.reduce((sum, value) => sum + value * value, 0) / Math.max(1, part.length);
     return 10 * Math.log10(power + 1e-12);
-  }
-
-  /** The time of the first audible sound after a moment. */
-  firstSoundAfter(moment: number) {
-    const part = this.#part(moment, Number.POSITIVE_INFINITY);
-    const index = part.findIndex((value) => Math.abs(value) > 0.0015);
-    return index < 0 ? Number.POSITIVE_INFINITY : moment + (index / this.rate) * 1000;
   }
 
   /** How far the sound is from the pitch of a key, in cents. 100 cents are one key. */
@@ -128,7 +136,7 @@ export class Heard {
 
 declare global {
   interface Window {
-    soundTap: { read(): Tap };
+    soundTap: { read(): Tap; fallAsleep(): Promise<void> };
   }
 }
 
@@ -144,7 +152,9 @@ function tapEveryOutput() {
     });`;
   type Block = { at: number; time: number; left: Float32Array; right: Float32Array };
   const blocks: Block[] = [];
-  const presses: number[] = [];
+  type Press = { at: number; context: BaseAudioContext | undefined; time: number; block: number };
+  const presses: Press[] = [];
+  let latest: BaseAudioContext | undefined;
   const taps = new WeakMap<BaseAudioContext, AudioNode>();
   const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => AudioNode;
   let rate = 48000;
@@ -157,6 +167,7 @@ function tapEveryOutput() {
     const tap = new GainNode(context);
     taps.set(context, tap);
     rate = context.sampleRate;
+    latest = context;
     const url = URL.createObjectURL(new Blob([recorder], { type: "text/javascript" }));
     void context.audioWorklet.addModule(url).then(
       () => {
@@ -182,18 +193,46 @@ function tapEveryOutput() {
 
   addEventListener(
     "pointerdown",
-    (event) => presses.push(performance.timeOrigin + event.timeStamp),
-    {
-      capture: true,
-    },
+    ({ timeStamp }) =>
+      presses.push({
+        at: performance.timeOrigin + timeStamp,
+        context: latest?.state === "running" ? latest : undefined,
+        time: latest?.currentTime ?? 0,
+        block: blocks.length,
+      }),
+    { capture: true },
   );
 
+  // Counted on the sound's own clock, which is exact. If the page was still silent when the
+  // key was pressed, the time it took to wake up is added.
+  function delayAfter({ at, context, time, block }: Press) {
+    const isSound = (value: number) => Math.abs(value) > 0.0015;
+    const wakingUp = context ? 0 : (blocks[block]?.at ?? Number.POSITIVE_INFINITY) - at;
+    const before = blocks.slice(Math.max(0, block - 20), block).filter((b) => b.time < time);
+    if (before.some(({ left }) => left.some(isSound))) {
+      return Number.NaN;
+    }
+    for (const { time: start, left } of blocks.slice(Math.max(0, block - 20))) {
+      const index = left.findIndex(isSound);
+      if (start >= time && index >= 0) {
+        return wakingUp + (start + index / rate - time) * 1000;
+      }
+    }
+    return Number.POSITIVE_INFINITY;
+  }
+
   window.soundTap = {
+    async fallAsleep() {
+      await (latest as AudioContext | undefined)?.suspend();
+    },
     read() {
       // `time` counts samples exactly, but stands still while the page has no sound. `at` is
-      // the real clock, but a busy computer makes blocks a little late, never early. So the
-      // block that was least late within half a second shows how the two belong together.
-      const lateness = blocks.map(({ at, time }) => at - time * 1000);
+      // the real clock. The browser makes a few blocks at once, so only the first of them
+      // tells the time. A busy computer makes it a little late, never early, so the one that
+      // was least late within half a second shows how the two belong together.
+      const lateness = blocks.map(({ at, time }, i) =>
+        i === 0 || at > (blocks[i - 1]?.at ?? 0) ? at - time * 1000 : Number.POSITIVE_INFINITY,
+      );
       const group = Math.ceil(rate / 128 / 4);
       const best = Array.from({ length: Math.ceil(blocks.length / group) }, (_, g) =>
         Math.min(...lateness.slice(g * group, (g + 1) * group)),
@@ -224,7 +263,14 @@ function tapEveryOutput() {
         }
         return btoa(text);
       };
-      return { rate, startedAt, left: join("left"), right: join("right"), presses };
+      return {
+        rate,
+        startedAt,
+        left: join("left"),
+        right: join("right"),
+        presses: presses.map(({ at }) => at),
+        delays: presses.map(delayAfter),
+      };
     },
   };
 }

@@ -5,7 +5,7 @@
 // It needs ffmpeg and the image built by `pnpm image`. The result is a web page in
 // videos/page/, with a comment for the PR that links to it.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { commentWithLink, videoPage } from "./video-page.mjs";
 
 const TESTS = "tests/e2e";
@@ -99,6 +99,13 @@ run("ffmpeg", [
   ...["-v", "error", "-y", "-ss", moment, "-i", `${PAGE}/tour.mp4`, "-frames:v", "1"],
   `${PAGE}/poster.jpg`,
 ]);
+
+// GitHub Pages allows 1 GB, and the site keeps the videos of 30 PRs.
+const megabytes =
+  readdirSync(PAGE).reduce((sum, file) => sum + statSync(`${PAGE}/${file}`).size, 0) / 1e6;
+if (megabytes > 30) {
+  throw new Error(`The page has ${Math.round(megabytes)} MB, but may have 30`);
+}
 
 const pr = {
   number: process.env.PR ?? "0",

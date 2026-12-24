@@ -18,7 +18,7 @@ test("When I open Armonic, I see a full 88-key piano, from the lowest A to the h
   expect(overflow).toEqual({ sideways: 0, down: 0 });
 });
 
-test("When I press a key with the mouse, I hear that note from a real piano recording without a noticeable delay, and the key lights up", async ({
+test("When I press a key with the mouse, I hear that note from a real piano recording without a noticeable delay, and the key lights up. Only the first press after opening Armonic may take a moment longer", async ({
   page,
   sound,
 }) => {
@@ -30,16 +30,19 @@ test("When I press a key with the mouse, I hear that note from a real piano reco
     { name: "D♯5", midi: 75 },
     { name: "G6", midi: 91 },
   ];
+  // Like a freshly opened page, so that the first press has to wake up the sound.
+  await sound.fallAsleep();
   for (const [index, { name, midi }] of notes.entries()) {
     await pressAndHold(page, key(page, name));
     await expect(key(page, name)).toHaveAttribute("aria-pressed", "true");
     await pause(page, 500);
     const heard = await sound.heard();
     const pressed = heard.presses[index] ?? Number.NaN;
-    // The very first press also has to wake up the browser's sound.
-    if (index > 0) {
-      expect(heard.firstSoundAfter(pressed) - pressed, `delay of ${name}`).toBeLessThan(50);
-    }
+    const delay = heard.delays[index];
+    test
+      .info()
+      .annotations.push({ type: "delay", description: `${name}: ${delay?.toFixed(1)} ms` });
+    expect(delay, `delay of ${name} in milliseconds`).toBeLessThan(index === 0 ? 500 : 50);
     const cents = heard.centsFrom(midi, pressed + 80, pressed + 450);
     expect(Math.abs(cents), `${name} is off by ${cents.toFixed(0)} cents`).toBeLessThan(40);
     await page.mouse.up();

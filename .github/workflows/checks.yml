@@ -162,10 +162,9 @@ jobs:
     steps:
       - name: Every job passed
         env:
-          RESULTS: ${{ needs.code.result }} ${{ needs.app.result }}
-          VIDEOS: ${{ needs.videos.result }}
+          JOBS: ${{ toJSON(needs) }}
         run: |
-          echo "Results: $RESULTS, videos: $VIDEOS"
-          for result in $RESULTS; do [ "$result" = "success" ] || exit 1; done
-          # There are no videos on main, or on PRs from other people's copies of the repo.
-          [ "$VIDEOS" = "success" ] || [ "$VIDEOS" = "skipped" ]
+          echo "$JOBS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # Only the videos may be missing, on main and on PRs from other people's copies.
+          echo "$JOBS" | jq -e 'to_entries | all(.value.result == "success" or
+            (.key == "videos" and .value.result == "skipped"))'

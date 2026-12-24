@@ -11,7 +11,7 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 | | Criterion |
 |---|---|
 | K1 | When I open Armonic, I see a full 88-key piano, from the lowest A to the highest C, that fits my laptop screen without scrolling. |
-| K2 | When I press a key with the mouse, I hear that note from a real piano recording without a noticeable delay, and the key lights up. |
+| K2 | When I press a key with the mouse, I hear that note from a real piano recording without a noticeable delay, and the key lights up. Only the first press after opening Armonic may take a moment longer. |
 | K3 | While I hold the key, the note rings and fades like a real piano. When I let go, it stops softly, without a click. |
 | K4* | Pressing near the front edge of a key plays louder than pressing near the back, and uses a different recording, not just more volume. |
 | K5* | While I hold a key, I see the name of its note, such as F♯4. |
@@ -19,7 +19,7 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 | K7 | While the piano sounds are loading, I see that Armonic is getting ready. If loading fails, I see a message and can try again. |
 | K8 | The piano works without contacting any website other than my own Armonic. |
 
-"Without a noticeable delay" means under 50 ms between the press and the start of the sound, measured inside the browser.
+"Without a noticeable delay" means under 50 ms between the press and the start of the sound, measured inside the browser. The first press may take up to half a second, because browsers keep a page silent until someone touches it, and waking up the sound takes a moment.
 
 ## The workflow
 
