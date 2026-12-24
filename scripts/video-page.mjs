@@ -34,7 +34,8 @@ export function videoPage({ pr, scenes }) {
   body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
   video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
   ol { padding-left: 1.5rem; }
-  button { width: 100%; padding: 0.625rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   button:hover { text-decoration: underline; }
 </style>
 <h1><a href="${REPO}/pull/${pr.number}">Pull request ${pr.number}</a></h1>

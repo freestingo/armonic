@@ -130,7 +130,7 @@ jobs:
           rm -rf "pr-$PR" && mv ../new/page "pr-$PR"
           # Only the latest 30 PRs keep their videos, and there's no history, so that the
           # repo doesn't grow forever.
-          ls -d pr-* | sort -t - -k 2 -n | head -n -30 | xargs -r rm -rf
+          printf '%s\n' pr-* | sort -t - -k 2 -n | head -n -30 | xargs -r rm -rf
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --quiet --orphan fresh
