@@ -10,6 +10,8 @@ const TITLE_CARD = 3500;
 export async function caption(page: Page, text: string) {
   if (FILMING) {
     await page.screencast.showChapter(text, { duration: 2500 });
+    // The page is blurred behind a caption, so leave some time to look at it afterwards.
+    await page.waitForTimeout(1500);
   }
 }
 
@@ -29,7 +31,8 @@ export async function filmTest(
   let firstFrame = 0;
   await page.screencast.start({
     path: `${scene}.webm`,
-    size: { width: 1280, height: 720 },
+    // A smaller window gets enlarged later, which makes its text larger in the film.
+    size: page.viewportSize() ?? { width: 1280, height: 720 },
     fps: 30,
     onFrame: ({ timestamp }) => {
       firstFrame ||= timestamp;

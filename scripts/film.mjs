@@ -66,7 +66,7 @@ function film(titles, output) {
   const parts = scenes.map((scene, i) => {
     const delay = Math.max(0, Math.round(scene.soundStartsAfter + PICTURE_DELAY));
     return (
-      `[${2 * i}:v]fps=30,setsar=1,format=yuv420p[v${i}];` +
+      `[${2 * i}:v]fps=30,scale=1280:720:flags=lanczos,setsar=1,format=yuv420p[v${i}];` +
       `[${2 * i + 1}:a]adelay=${delay}:all=1,aresample=48000,apad,atrim=0:${scene.seconds}[a${i}];`
     );
   });

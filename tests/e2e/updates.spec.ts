@@ -24,6 +24,8 @@ const test = base.extend<object, { vps: Vps }>({
 });
 // The tests follow each other on the same server.
 test.describe.configure({ mode: "serial" });
+// A small window, so that the version is large enough to read in the film.
+test.use({ viewport: { width: 800, height: 450 } });
 
 test("At most ten minutes after a merge, the new version runs on my VPS without me doing anything", async ({
   page,
