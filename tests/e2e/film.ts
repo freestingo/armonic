@@ -6,6 +6,13 @@ export const FILMING = Boolean(process.env.FILM);
 const FOLDER = "videos/scenes";
 const TITLE_CARD = 3500;
 
+/** Tells the viewer what happens behind the scenes. It does nothing unless the test is filmed. */
+export async function caption(page: Page, text: string) {
+  if (FILMING) {
+    await page.screencast.showChapter(text, { duration: 2500 });
+  }
+}
+
 /**
  * Films a test with its sound: a title card with the test's title, then the test itself.
  * `pnpm film` turns the scenes into the videos shown on a PR.

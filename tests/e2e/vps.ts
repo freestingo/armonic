@@ -1,0 +1,205 @@
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { type AddressInfo, createServer } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const FOLDER = "/opt/armonic";
+/** Stands in for GitHub: a registry with versions, and the key that GitHub would sign them with. */
+const GITHUB = "10.99.0.1";
+const VERSIONS = `${GITHUB}:5000/armonic`;
+
+/** Commands for a version that doesn't start properly. Both of them ruin the database first. */
+export const BROKEN = {
+  crashes: `CMD ["sh", "-c", "echo broken > /data/armonic.db; echo Something is wrong; exit 1"]`,
+  hangs: `CMD ["sh", "-c", "echo broken > /data/armonic.db; sleep infinity"]`,
+};
+
+/**
+ * A throwaway server with its own Docker, on which Armonic is installed with the real
+ * files from deploy/. Only three things differ from a real one: versions come from the
+ * stand-in for GitHub, the browser gets in without Tailscale, and it looks for new
+ * versions every two seconds instead of every two minutes.
+ */
+export async function startVps() {
+  const name = `armonic-test-vps-${process.pid}`;
+  const port = await freePort();
+  const script = await readFile("deploy/update.sh", "utf8");
+  const compose = await readFile("deploy/compose.yaml", "utf8");
+  const cosign = find(script, /ghcr\.io\/sigstore\/cosign\/cosign:\S+@sha256:[0-9a-f]{64}/);
+  const dockerCli = find(compose, /docker:\S+-cli@sha256:[0-9a-f]{64}/);
+  const image = process.env.ARMONIC_IMAGE ?? "armonic:test";
+
+  await docker([
+    ...["run", "--detach", "--privileged", "--name", name, "--hostname", "vps"],
+    ...["--publish", `127.0.0.1:${port}:8080`],
+    ...["--volume", "/var/run/docker.sock:/laptop.sock"],
+    ...["docker:29.10.1-dind", "dockerd", "--host=unix:///var/run/docker.sock"],
+    ...[`--bip=${GITHUB}/24`, `--insecure-registry=${GITHUB}:5000`],
+  ]);
+  const vps = {
+    url: `http://127.0.0.1:${port}`,
+
+    /** Runs commands on the server, and returns what they print. */
+    run: (commands: string) => docker(["exec", "--interactive", name, "sh", "-eu"], commands),
+
+    /** Publishes a version, like GitHub does after a merge. */
+    async release(version: string, { command = "", signed = true } = {}) {
+      await vps.run(`
+        docker build --quiet --tag ${VERSIONS}:${version} - >/dev/null <<'END'
+FROM ${image}
+ENV APP_VERSION=${version}
+LABEL org.opencontainers.image.revision=${version}
+${command}
+END
+        docker push --quiet ${VERSIONS}:${version}
+        ${signed ? `sign ${VERSIONS}:${version}` : ""}
+        docker tag ${VERSIONS}:${version} ${VERSIONS}:latest
+        docker push --quiet ${VERSIONS}:latest`);
+    },
+
+    /** Waits until the updater has said something. */
+    async waitForMessage(message: string) {
+      await until(`the updater says "${message}"`, async () =>
+        (await vps.run("docker logs updater-armonic 2>&1")).includes(message),
+      );
+    },
+
+    /** Waits until Armonic runs in this version. */
+    async waitForVersion(version: string) {
+      await until(`version ${version} runs`, async () => {
+        const health = await fetch(`${vps.url}/api/health`).then(
+          (response) => response.json(),
+          () => undefined,
+        );
+        return health?.version === version;
+      });
+    },
+
+    /** Adds a song to a database like the one Armonic will have, and leaves it as a crash would. */
+    async addSong(title: string) {
+      const killed = 137;
+      await vps.run(`docker exec -i app-armonic node - <<'END' || [ $? = ${killed} ]
+        const { DatabaseSync } = require("node:sqlite");
+        const database = new DatabaseSync("/data/armonic.db");
+        database.exec("PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS songs (title TEXT)");
+        database.prepare("INSERT INTO songs VALUES (?)").run(${JSON.stringify(title)});
+        process.kill(process.pid, "SIGKILL");
+END`);
+    },
+
+    songs: async (): Promise<string[]> =>
+      JSON.parse(
+        await vps.run(`docker exec -i app-armonic node - <<'END'
+        const { DatabaseSync } = require("node:sqlite");
+        const songs = new DatabaseSync("/data/armonic.db").prepare("SELECT title FROM songs").all();
+        console.log(JSON.stringify(songs.map((song) => song.title)));
+END`),
+      ),
+
+    /** Switches the server off without warning, and on again. */
+    async cutPower() {
+      await docker(["restart", "--time", "0", name]);
+      await vps.waitForDocker();
+    },
+
+    async waitForDocker() {
+      await until("Docker runs on the test VPS", () =>
+        vps.run("docker info").then(
+          () => true,
+          () => false,
+        ),
+      );
+    },
+
+    remove: () => docker(["rm", "--force", "--volumes", name]),
+  };
+
+  try {
+    await vps.waitForDocker();
+    await Promise.all([
+      vps.run(`docker -H unix:///laptop.sock save ${image} | docker load`),
+      ...[cosign, dockerCli, "registry:3.1.3"].map((tool) => vps.run(`docker pull -q ${tool}`)),
+    ]);
+    await vps.run(`
+      mkdir -p /github && cd /github
+      docker run -d --restart always -p ${GITHUB}:5000:5000 registry:3.1.3 >/dev/null
+      keys() { docker run --rm --user 0 -e COSIGN_PASSWORD= -v /github:/github -w /github ${cosign} "$@"; }
+      keys generate-key-pair
+      docker run -d --restart always -p ${GITHUB}:80:8000 -v /github/cosign.pub:/cosign.pub:ro ${image} \
+        node -e 'require("http").createServer((_, r) => r.end(require("fs").readFileSync("/cosign.pub"))).listen(8000)'
+      cat > /usr/local/bin/sign <<'END'
+#!/bin/sh -eu
+docker run --rm --user 0 -e COSIGN_PASSWORD= -v /github:/github ${cosign} sign --yes \
+  --key /github/cosign.key --tlog-upload=false --use-signing-config=false \
+  "$(docker image inspect --format '{{index .RepoDigests 0}}' "$1")"
+END
+      chmod +x /usr/local/bin/sign
+      mkdir -p ${FOLDER}`);
+    await docker(["cp", "deploy/.", `${name}:${FOLDER}`]);
+    await vps.run(`cat > ${FOLDER}/compose.override.yaml <<'END'
+services:
+  tailscale:
+    image: ${dockerCli}
+    entrypoint: ["sleep", "infinity"]
+    healthcheck: { disable: true }
+    ports: ["8080:3000"]
+  updater:
+    command: ["sh", "-c", "while :; do sh update.sh; sleep 2; done"]
+    environment:
+      UPDATES_FROM: ${VERSIONS}:latest
+      SIGNED_BY: --key http://${GITHUB}/cosign.pub --insecure-ignore-tlog
+      START_LIMIT: "10"
+END`);
+  } catch (error) {
+    await vps.remove();
+    throw error;
+  }
+  return vps;
+}
+
+export type Vps = Awaited<ReturnType<typeof startVps>>;
+
+function docker(args: string[], input = ""): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("docker", args);
+    let [output, errors] = ["", ""];
+    child.stdout.on("data", (chunk) => {
+      output += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      errors += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (code) =>
+      code === 0
+        ? resolve(output.trim())
+        : reject(new Error(`docker ${args.slice(0, 4).join(" ")} failed:\n${output}${errors}`)),
+    );
+    child.stdin.end(input);
+  });
+}
+
+async function until(what: string, isTrue: () => Promise<boolean>, seconds = 60) {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(250)) {
+    if (await isTrue()) {
+      return;
+    }
+  }
+  throw new Error(`Waited ${seconds} seconds until ${what}`);
+}
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+function find(text: string, pattern: RegExp): string {
+  const [found] = text.match(pattern) ?? [];
+  if (!found) {
+    throw new Error(`Nothing in deploy/ matches ${pattern}`);
+  }
+  return found;
+}

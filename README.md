@@ -2,9 +2,13 @@
 
 Armonic turns the piano part of any recording into MIDI and shows it as notes falling onto a keyboard, so you can study every note. You host it yourself and reach it through [Tailscale](https://tailscale.com).
 
-It's at an early stage: the app is still an empty page, and the way it gets built comes first. [The plan](docs/plan.md) explains what's coming and why.
+It's at an early stage: so far, it's a piano that you can click and hear. [The plan](docs/plan.md) explains what's coming and why.
 
-## Run it
+## Install it
+
+[These steps](docs/install.md) put Armonic on your own server, where it keeps itself up to date.
+
+## Work on it
 
 You need Node 26, [pnpm](https://pnpm.io) and Docker.
 

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const UPDATES = "**/updates.spec.ts";
+
 export default defineConfig({
   testDir: "tests/e2e",
   globalSetup: "./tests/e2e/start-image.ts",
@@ -17,5 +19,16 @@ export default defineConfig({
     trace: process.env.FILM ? "off" : "retain-on-failure",
     video: process.env.FILM ? "off" : "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "app", testIgnore: UPDATES, use: { ...devices["Desktop Chrome"] } },
+    // These install a whole server. That's a lot of work for the machine, and would disturb
+    // the tests that measure sound, so they wait until those are done.
+    {
+      name: "updates",
+      testMatch: UPDATES,
+      dependencies: ["app"],
+      timeout: 90_000,
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
 });

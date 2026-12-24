@@ -62,6 +62,18 @@ jobs:
         run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: End-to-end tests
         run: pnpm test:e2e
+      - name: Pack the tested image
+        if: github.event_name == 'push'
+        run: docker save armonic:test --output image.tar
+      - name: Keep the tested image
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: image.tar
+          compression-level: 1
+          retention-days: 1
+          if-no-files-found: error
       - name: Install ffmpeg
         if: github.event_name == 'pull_request'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
@@ -90,6 +102,48 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: ignore
+
+  # Publishes the tested image. The servers look for it themselves, so GitHub has no access to
+  # them. Any branch could upload an image, so they only install what this file signed on main.
+  publish:
+    name: Publish the new version
+    if: github.event_name == 'push'
+    needs: [code, app]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # After two quick merges, the older version may not end up as the latest one.
+    concurrency:
+      group: publish
+    permissions:
+      id-token: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/freestingo/armonic
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+      - name: Upload and sign
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker load --input image.tar
+          docker tag armonic:test "$IMAGE:$GITHUB_SHA"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          cosign sign --yes "$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
+      - name: Make it the latest version
+        run: |
+          newest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF" | cut -f 1)
+          if [ "$newest" != "$GITHUB_SHA" ]; then
+            echo "There's a newer version already: $newest" && exit 0
+          fi
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
 
   # Publishes the page with the videos and links to it on the PR. It runs no code from the
   # PR, because it has write access to the repo. The rules on main apply to it too.

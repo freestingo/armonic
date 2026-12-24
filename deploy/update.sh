@@ -1,0 +1,122 @@
+#!/bin/sh
+# Installs the newest version of Armonic, if there is one. The updater runs this every two
+# minutes. If the new version doesn't start properly, the previous one returns with its
+# database, and the app says so.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+newest=${UPDATES_FROM:-ghcr.io/freestingo/armonic:latest}
+# GitHub only gives this signature to checks.yml on the main branch. Nothing else gets
+# installed, so nothing goes live without the owner's approval.
+signed_by=${SIGNED_BY:-"--certificate-identity https://github.com/freestingo/armonic/.github/workflows/checks.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com"}
+cosign=ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769
+
+say() { echo "$(date -u '+%F %T') $*"; }
+compose() { docker compose --progress quiet "$@"; }
+
+installed() { sed -n 's/^ARMONIC_IMAGE=//p' .env; }
+
+use() {
+  grep -q '^ARMONIC_IMAGE=' .env || echo 'ARMONIC_IMAGE=' >> .env
+  sed -i "s|^ARMONIC_IMAGE=.*|ARMONIC_IMAGE=$1|" .env
+}
+
+version_of() {
+  docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" | cut -c 1-7
+}
+
+# Succeeds once the app says that it's healthy.
+start() {
+  compose up --detach tailscale &&
+    compose up --detach --no-deps --wait --wait-timeout "${START_LIMIT:-60}" app
+}
+
+# Keeps all that's needed to go back. It only counts once the folder has its final name, so
+# a power cut can't leave half a copy.
+save() {
+  rm -rf before-update.part &&
+    mkdir before-update.part &&
+    cp -a armonic-data before-update.part/data &&
+    installed > before-update.part/image &&
+    echo "$1" > before-update.part/new-image &&
+    sync &&
+    mv before-update.part before-update
+}
+
+go_back() {
+  previous=$(cat before-update/image)
+  failed=$(cat before-update/new-image)
+  compose logs --no-log-prefix --tail 200 app > updates/failed.log 2>&1 || true
+  compose rm --stop --force app
+  rm -rf armonic-data
+  cp -a before-update/data armonic-data
+  use "$previous"
+  # The app shows this, and the version isn't tried again.
+  echo "{\"version\": \"$(version_of "$failed")\", \"image\": \"$failed\", \"at\": \"$(date -u +%FT%TZ)\"}" > updates/failed.part
+  mv updates/failed.part updates/failed.json
+  if [ -n "$previous" ]; then
+    start
+    say "Version $(version_of "$failed") didn't start properly, so version $(version_of "$previous") is back"
+  else
+    say "Version $(version_of "$failed") didn't start properly, and there is no version to go back to"
+  fi
+  rm -rf before-update
+}
+
+# One at a time, also when someone runs this by hand.
+exec 9> .update-lock
+flock -n 9 || exit 0
+
+# When Tailscale's container restarts, it gets a new network, and the app is left behind in
+# the old one: healthy, but out of reach.
+if [ -n "$(docker ps --quiet --filter name=^app-armonic$)" ] &&
+  docker exec tailscale-armonic true 2> /dev/null &&
+  ! docker exec tailscale-armonic wget -q -T 10 -O /dev/null http://127.0.0.1:3000/api/health; then
+  say "Tailscale can't reach the app, so the app restarts"
+  compose restart app
+fi
+
+touch .env
+mkdir -p updates
+if [ ! -d armonic-data ]; then
+  mkdir armonic-data
+  chown 1000:1000 armonic-data # the app's user
+fi
+
+if [ -d before-update ]; then
+  say "The last update was interrupted"
+  go_back
+  exit
+fi
+
+docker pull --quiet "$newest" > /dev/null
+image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$newest" | grep "^${newest%:*}@" | tail -n 1)
+if [ "$image" = "$(installed)" ] || grep -qsF "$image" updates/failed.json; then
+  exit
+fi
+
+version=$(version_of "$image")
+# shellcheck disable=SC2086 # these are several options
+if ! problem=$(docker run --rm "$cosign" verify $signed_by "$image" 2>&1 > /dev/null); then
+  say "Version $version isn't installed, because its signature couldn't be confirmed: $(echo "$problem" | tail -n 1)"
+  exit 1
+fi
+
+say "Installing version $version"
+compose stop app
+if ! save "$image"; then
+  say "The database couldn't be copied, so nothing was updated"
+  start
+  exit 1
+fi
+use "$image"
+# An earlier failure is history now.
+rm -f updates/failed.json updates/failed.log
+if ! start; then
+  go_back
+  exit
+fi
+rm -rf before-update
+say "Version $version runs"
+# Older versions of Armonic that nothing uses any more.
+docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/freestingo/armonic > /dev/null

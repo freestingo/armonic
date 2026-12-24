@@ -39,8 +39,8 @@ function newTitles() {
 function film(titles, output) {
   rmSync("videos/scenes", { recursive: true, force: true });
   const exactly = titles.map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const args = ["node_modules/@playwright/test/cli.js", "test", "--workers=1", "--reporter=list"];
-  run(process.execPath, [...args, "--grep", `(${exactly})$`], {
+  const args = ["test", "--no-deps", "--workers=1", "--reporter=list", "--grep", `(${exactly})$`];
+  run(process.execPath, ["node_modules/@playwright/test/cli.js", ...args], {
     env: { ...process.env, FILM: "1" },
     stdio: "inherit",
   });
