@@ -42,10 +42,9 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 2. Create the public GitHub repo, or tell the AI to do it.
 3. Create the AI's GitHub App and install it on the repo. The AI provides the exact settings.
 4. Run `claude setup-token` and save the result as a secret in the repo, for the reviewing AI.
-5. Update the GitHub CLI on the laptop to 2.99 or newer, which can attach videos.
-6. Install Armonic on the VPS once, following written steps, and turn on automatic updates.
+5. Install Armonic on the VPS once, following [written steps](../install.md), which also turns on automatic updates.
 
-Steps 1 to 5 come before the first PR, because nobody can approve a PR opened in their own name.
+Steps 1 to 4 come before the first PR, because nobody can approve a PR opened in their own name.
 
 ## Order of work
 
@@ -53,8 +52,8 @@ Steps 1 to 5 come before the first PR, because nobody can approve a PR opened in
 |---|---|---|
 | [1](https://github.com/freestingo/armonic/pull/1) | An empty app with its checks, the merge rules, and instructions for future AI sessions | F1, F2, F5, F10 |
 | [2](https://github.com/freestingo/armonic/pull/3) | The AI review, proven afterwards with [a planted bug](https://github.com/freestingo/armonic/pull/4) | F6 |
-| 3 | The keyboard and the videos | K1 to K8, F3, F4 |
-| 4 | Installation on the VPS, automatic updates and the way back | F7, F8, F9 |
+| [3](https://github.com/freestingo/armonic/pull/5) | The keyboard and the videos | K1 to K8, F3, F4 |
+| [4](https://github.com/freestingo/armonic/pull/6) | Installation on the VPS, automatic updates and the way back | F7, F8, F9 |
 
 PRs 1 and 2 build the workflow itself, so they come without videos. They are approved on the evidence in the table above.
 

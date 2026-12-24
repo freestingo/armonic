@@ -1,0 +1,164 @@
+import { caption } from "./film";
+import { test as base, expect } from "./fixtures";
+import { openPiano } from "./piano-page";
+import { BROKEN, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
+
+const test = base.extend<object, { vps: Vps }>({
+  vps: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright insists on this argument
+    async ({}, use) => {
+      const vps = await startVps();
+      try {
+        // Like in docs/install.md, except for the login to Tailscale.
+        await vps.release("1");
+        await vps.run("cd /opt/armonic && docker compose up --detach updater");
+        await vps.waitForVersion("1");
+        await use(vps);
+      } finally {
+        await vps.remove();
+      }
+    },
+    { scope: "worker", timeout: 180_000 },
+  ],
+  baseURL: async ({ vps }, use) => use(vps.url),
+});
+// The tests follow each other on the same server.
+test.describe.configure({ mode: "serial" });
+// A small window, so that the version is large enough to read in the film.
+test.use({ viewport: { width: 800, height: 450 } });
+
+test("At most ten minutes after a merge, the new version runs on my VPS without me doing anything", async ({
+  page,
+  vps,
+}) => {
+  await openPiano(page);
+  await expect(page.getByTestId("version")).toHaveText("1");
+
+  await caption(page, "Version 2 is merged");
+  await vps.release("2");
+  await vps.waitForVersion("2");
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("2");
+  await caption(page, "The VPS installed it by itself");
+});
+
+test("If a new version doesn't start properly, the previous one returns with its database and the app tells me", async ({
+  page,
+  vps,
+}) => {
+  const notice = page.getByRole("complementary", { name: "Failed update" });
+  await vps.addSong("Prelude in C");
+  await openPiano(page);
+  await expect(notice).toHaveCount(0);
+
+  await caption(page, "Version 3 is broken on purpose, and ruins the database");
+  await vps.release("3", { command: BROKEN.crashes });
+  await vps.waitForMessage("Version 3 didn't start properly, so version 2 is back");
+  await page.reload();
+  await expect(notice).toContainText("The update to version 3 didn't work");
+  const today = new Date().toLocaleString("en-GB", { day: "numeric", month: "long" });
+  await expect(notice).toContainText(`That was on ${today}`);
+  await expect(page.getByTestId("version")).toHaveText("2");
+  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  expect(await vps.run("cat /opt/armonic/updates/failed.log")).toContain("Something is wrong");
+  await caption(page, "Version 2 is back, and the database too");
+
+  // The version that failed isn't tried again, and the notice goes once an update works.
+  await vps.release("4");
+  await vps.waitForVersion("4");
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("4");
+  await expect(notice).toHaveCount(0);
+  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  const log = await vps.run("docker logs updater-armonic 2>&1");
+  expect(log.split("Installing version 3")).toHaveLength(2);
+  // Old versions don't fill the disk.
+  await expect.poll(vps.versions).toEqual(["4"]);
+  await caption(page, "Version 4 works, so the message is gone");
+});
+
+test("A version that didn't come from an approved change isn't installed", async ({
+  page,
+  vps,
+}) => {
+  await openPiano(page);
+  await caption(page, "Someone publishes version 5 without approval");
+  await vps.release("5", { signed: false });
+  await vps.waitForMessage(
+    "Version 5 isn't installed, because its signature couldn't be confirmed",
+  );
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("4");
+  await caption(page, "The VPS refuses it");
+
+  // An old version was approved once, but it may not understand the database any more.
+  await caption(page, "Someone publishes the old version 2 again");
+  await vps.makeLatest("2");
+  await vps.waitForMessage("Version 2 isn't installed, because it isn't newer than version 4");
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("4");
+  await caption(page, "The VPS refuses that too");
+});
+
+test("If the VPS loses power in the middle of an update, the previous version returns with its database", async ({
+  page,
+  vps,
+}) => {
+  await openPiano(page);
+  await caption(page, "The power fails while version 6 is being installed");
+  await vps.release("6", { command: BROKEN.hangs });
+  await vps.waitForMessage("Installing version 6");
+  await expect
+    .poll(() => vps.run("docker inspect --format '{{.Config.Env}}' app-armonic").catch(() => ""))
+    .toContain("APP_VERSION=6");
+  // The internet is often gone for a while after a power cut, so the way back can't need it.
+  await vps.disconnectGitHub();
+  await vps.cutPower();
+  await vps.waitForVersion("4");
+  await vps.reconnectGitHub();
+
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("4");
+  await expect(page.getByRole("complementary", { name: "Failed update" })).toContainText(
+    "The update to version 6 didn't work",
+  );
+  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  await caption(page, "Version 4 is back, and the database too");
+});
+
+test("If Tailscale restarts, Armonic can be reached again without me doing anything", async ({
+  page,
+  vps,
+}) => {
+  await openPiano(page);
+  await caption(page, "Tailscale restarts, and Armonic loses its connection");
+  await vps.run("docker restart --time 0 tailscale-armonic");
+  await vps.waitForMessage("Tailscale can't reach the app, so the app starts again");
+  await vps.waitForVersion("4");
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("4");
+  await caption(page, "Armonic is back");
+});
+
+test("If even the previous version doesn't start any more, the next version still gets installed", async ({
+  page,
+  vps,
+}) => {
+  await vps.release("7", { command: STARTS_UNLESS_STUCK });
+  await vps.waitForVersion("7");
+  await openPiano(page);
+  await caption(page, "Version 8 is broken, and version 7 doesn't start any more either");
+  await vps.run("touch /opt/armonic/armonic-data/stuck");
+  await vps.release("8", { command: BROKEN.crashes });
+  await vps.waitForMessage(
+    "Version 8 didn't start properly, and version 7 doesn't start any more either",
+  );
+
+  await caption(page, "Version 9 is merged");
+  await vps.release("9");
+  await vps.waitForVersion("9");
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("9");
+  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  await caption(page, "Armonic is back, and the database too");
+});

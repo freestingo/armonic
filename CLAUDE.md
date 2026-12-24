@@ -34,6 +34,9 @@ The owner approves changes by watching videos and reading summaries, not by read
 ## Good to know
 
 - **The end-to-end tests run against the Docker image**, because that is what ships. While you work, `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e` tests a running `pnpm dev` instead. Run them against the image before you push.
+- **Prove that a new test can fail.** Break the app on purpose and run it. That has exposed weak tests more than once.
+- **The update tests install Armonic on a throwaway server** with its own Docker, using the real files from `deploy/`. They take over a minute. Run only them with `pnpm exec playwright test --project=updates --no-deps`.
+- **A merge goes live within minutes**, but changes to `deploy/` don't install themselves. Say so in the PR. After the merge, they have to be copied to the server as described in `docs/install.md`.
 - **Import `test` from `tests/e2e/fixtures.ts`** in every end-to-end test. It fails the test if the page logs an error, crashes or contacts another website.
 - **Tests can hear.** The `sound` fixture records what the page plays, so that a test can measure pitch, loudness, delay and clicks. Prove audible things with it.
 - **`pnpm film` makes the videos for the PR**, from the tests that `main` doesn't have yet and from `tests/e2e/tour.spec.ts`. It needs ffmpeg. Give every main feature a short moment in the tour, which may last a minute at most. Watch the videos before you mark a PR as ready.
@@ -41,6 +44,6 @@ The owner approves changes by watching videos and reading summaries, not by read
 - **Loaders run in the browser as well as on the server.** Code that must stay on the server goes into a server function or a server route.
 - **The app runs on Nitro 3**, which puts the whole server into `.output`. It only became stable in December 2026, so check its current documentation.
 - **Packages have exact versions that are at least a week old, by default.** pnpm enforces the week. Don't follow it blindly: when waiting would cost real development or user experience, make an exception on purpose. Check that the release is genuine, list the exact version with its reason in `pnpm-workspace.yaml`, and mention it in the PR.
-- **GitHub actions are pinned to a commit.** A test checks this.
+- **GitHub actions are pinned to a commit.** A test checks this. Check changed workflows with [actionlint](https://github.com/rhysd/actionlint), because some of them only run after the merge.
 - **The reviewer always runs from `main`.** Changes to `.github/review/` or `.github/workflows/review.yml` only take effect after they're merged.
 - **The piano roll, the audio and the job queue stay free of framework imports**, so that the framework can be replaced.

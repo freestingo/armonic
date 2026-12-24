@@ -108,6 +108,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 
 - Merged changes go live by themselves. A script on each machine looks for a new image every few minutes, so GitHub never needs access to the VPS or the laptop.
 - The image that ships is the one the tests ran against.
+- GitHub signs each image, and the signature says which workflow and branch it came from. The machines only install images from the checks on `main`. Otherwise a PR could publish one and put it live without the owner's approval, because every branch may upload images.
 - The script copies the database before each update. If the new version doesn't come up healthy, the previous image and database return and the app shows a notice.
 - The worker only updates between songs.
 - The database is also copied to the audio folder every night, and copies are kept for 14 days.
@@ -147,6 +148,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | Public repo | Private with GitHub Pro | GitHub enforces the checks and runs the tests for free |
 | A web page with the videos of each PR | Attaching them to the PR | GitHub only lets people attach files, and a person's token could also approve PRs |
 | Automatic updates | Updating by hand | No chores, and both machines stay in step |
+| Our own update script | A ready-made updater | It has to copy the database first and bring it back with the old version |
 | A separate identity for the AI | An agreement not to merge | Merging puts changes live, so GitHub should enforce approval |
 | Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |
 

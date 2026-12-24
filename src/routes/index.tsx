@@ -1,18 +1,22 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { PianoKeyboard } from "~/components/piano-keyboard";
 import { usePiano } from "~/piano/use-piano";
+import { type FailedUpdate, failedUpdate } from "~/server/updates";
 import { appVersion } from "~/server/version";
 
-const getVersion = createServerFn({ method: "GET" }).handler(() => appVersion());
+const getStatus = createServerFn({ method: "GET" }).handler(async () => ({
+  version: appVersion(),
+  failedUpdate: await failedUpdate(),
+}));
 
 export const Route = createFileRoute("/")({
-  loader: () => getVersion(),
+  loader: () => getStatus(),
   component: Home,
 });
 
 function Home() {
-  const version = Route.useLoaderData();
+  const { version, failedUpdate } = Route.useLoaderData();
   const { state, retry } = usePiano();
   return (
     <main className="flex min-h-dvh flex-col">
@@ -22,6 +26,7 @@ function Home() {
           Version <span data-testid="version">{version}</span>
         </p>
       </header>
+      {failedUpdate && <FailedUpdateNotice {...failedUpdate} />}
       <div className="grid flex-1 place-content-center justify-items-center gap-4 px-6 text-center">
         {state.status === "loading" && (
           <>
@@ -47,5 +52,29 @@ function Home() {
       </div>
       <PianoKeyboard piano={state.status === "ready" ? state.piano : undefined} />
     </main>
+  );
+}
+
+function FailedUpdateNotice({ version, at }: FailedUpdate) {
+  return (
+    <aside
+      aria-label="Failed update"
+      className="mx-6 rounded-lg border border-accent bg-accent/10 px-4 py-3"
+    >
+      The update to version {version} didn't work, so the previous version is back with its
+      database.
+      {/* The server may be in another time zone. */}
+      <ClientOnly>
+        {" That was on "}
+        {new Date(at).toLocaleString("en-GB", {
+          day: "numeric",
+          month: "long",
+          hour: "2-digit",
+          minute: "2-digit",
+        })}
+        .
+      </ClientOnly>{" "}
+      The next version will be installed as usual.
+    </aside>
   );
 }

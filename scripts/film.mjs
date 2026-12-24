@@ -39,8 +39,8 @@ function newTitles() {
 function film(titles, output) {
   rmSync("videos/scenes", { recursive: true, force: true });
   const exactly = titles.map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const args = ["node_modules/@playwright/test/cli.js", "test", "--workers=1", "--reporter=list"];
-  run(process.execPath, [...args, "--grep", `(${exactly})$`], {
+  const args = ["test", "--no-deps", "--workers=1", "--reporter=list", "--grep", `(${exactly})$`];
+  run(process.execPath, ["node_modules/@playwright/test/cli.js", ...args], {
     env: { ...process.env, FILM: "1" },
     stdio: "inherit",
   });
@@ -66,7 +66,7 @@ function film(titles, output) {
   const parts = scenes.map((scene, i) => {
     const delay = Math.max(0, Math.round(scene.soundStartsAfter + PICTURE_DELAY));
     return (
-      `[${2 * i}:v]fps=30,setsar=1,format=yuv420p[v${i}];` +
+      `[${2 * i}:v]fps=30,scale=1280:720:flags=lanczos,setsar=1,format=yuv420p[v${i}];` +
       `[${2 * i + 1}:a]adelay=${delay}:all=1,aresample=48000,apad,atrim=0:${scene.seconds}[a${i}];`
     );
   });
