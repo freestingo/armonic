@@ -53,7 +53,7 @@ Steps 1 to 4 come before the first PR, because nobody can approve a PR opened in
 | [1](https://github.com/freestingo/armonic/pull/1) | An empty app with its checks, the merge rules, and instructions for future AI sessions | F1, F2, F5, F10 |
 | [2](https://github.com/freestingo/armonic/pull/3) | The AI review, proven afterwards with [a planted bug](https://github.com/freestingo/armonic/pull/4) | F6 |
 | [3](https://github.com/freestingo/armonic/pull/5) | The keyboard and the videos | K1 to K8, F3, F4 |
-| 4 | Installation on the VPS, automatic updates and the way back | F7, F8, F9 |
+| [4](https://github.com/freestingo/armonic/pull/6) | Installation on the VPS, automatic updates and the way back | F7, F8, F9 |
 
 PRs 1 and 2 build the workflow itself, so they come without videos. They are approved on the evidence in the table above.
 

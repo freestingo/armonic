@@ -67,11 +67,12 @@ END`);
 
     /** The versions of Armonic that take up space on the server. */
     async versions() {
-      const all = await vps.run(`
-        docker image ls --all --quiet --filter label=org.opencontainers.image.revision | sort -u |
-          xargs docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'`);
-      // The image under test is there as well, but its version is a commit.
-      return all.split("\n").filter((version) => /^\d$/.test(version));
+      const found = await vps.run(`
+        for version in 1 2 3 4 5 6; do
+          docker image ls --all --quiet --filter label=org.opencontainers.image.revision=$version |
+            sed "s/.*/$version/" | sort -u
+        done`);
+      return found.split("\n");
     },
 
     /** Waits until the updater has said something. */
