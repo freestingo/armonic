@@ -1,0 +1,193 @@
+import type { Page } from "@playwright/test";
+
+type Tap = { rate: number; startedAt: number; left: string; right: string; presses: number[] };
+
+/**
+ * Listens to everything the page plays, like a microphone inside the browser. It works
+ * without a sound card, and the app doesn't know about it.
+ */
+export async function listenTo(page: Page) {
+  await page.addInitScript(tapEveryOutput);
+  return {
+    /** What was played so far. */
+    heard: async () => {
+      const tap: Tap = await page.evaluate(() => window.soundTap.read());
+      return new Heard(tap);
+    },
+  };
+}
+
+/** A stretch of sound. All times are clock times in milliseconds, like `Date.now()`. */
+export class Heard {
+  readonly rate: number;
+  readonly startedAt: number;
+  readonly left: Float32Array;
+  readonly right: Float32Array;
+  /** When the mouse or a finger went down. */
+  readonly presses: number[];
+
+  constructor(tap: Tap) {
+    const decode = (text: string) =>
+      new Float32Array(new Uint8Array(Buffer.from(text, "base64")).buffer);
+    this.rate = tap.rate;
+    this.startedAt = tap.startedAt;
+    this.left = decode(tap.left);
+    this.right = decode(tap.right);
+    this.presses = tap.presses;
+  }
+
+  /** Loudness in decibels. 0 is as loud as possible, and below -70 is silence. */
+  level(from: number, to: number) {
+    const part = this.#part(from, to);
+    const power = part.reduce((sum, value) => sum + value * value, 0) / Math.max(1, part.length);
+    return 10 * Math.log10(power + 1e-12);
+  }
+
+  /** The time of the first audible sound after a moment. */
+  firstSoundAfter(moment: number) {
+    const part = this.#part(moment, Number.POSITIVE_INFINITY);
+    const index = part.findIndex((value) => Math.abs(value) > 0.0015);
+    return index < 0 ? Number.POSITIVE_INFINITY : moment + (index / this.rate) * 1000;
+  }
+
+  /** How far the sound is from the pitch of a key, in cents. 100 cents are one key. */
+  centsFrom(midi: number, from: number, to: number) {
+    const part = this.#part(from, to);
+    const period = this.rate / (440 * 2 ** ((midi - 69) / 12));
+    let best = { lag: period, score: Number.NEGATIVE_INFINITY };
+    for (let lag = period / 1.5; lag <= period * 1.5; lag += period / 600) {
+      let score = 0;
+      let [a, b] = [0, 0];
+      for (let i = 0; i + lag + 1 < part.length && i < period * 60; i++) {
+        const left = Math.floor(i + lag);
+        const share = i + lag - left;
+        const later = (part[left] ?? 0) * (1 - share) + (part[left + 1] ?? 0) * share;
+        const now = part[i] ?? 0;
+        score += now * later;
+        a += now * now;
+        b += later * later;
+      }
+      score /= Math.sqrt(a * b) + 1e-12;
+      best = score > best.score + 0.002 ? { lag, score } : best;
+    }
+    return 1200 * Math.log2(period / best.lag);
+  }
+
+  /** The share of sharp, high sound. It doesn't depend on the volume. */
+  brightness(from: number, to: number) {
+    const part = this.#part(from, to);
+    const change = part.reduce((sum, v, i) => sum + (i ? (v - (part[i - 1] ?? 0)) ** 2 : 0), 0);
+    const power = part.reduce((sum, value) => sum + value * value, 0);
+    return Math.sqrt(change / (power + 1e-12));
+  }
+
+  /** The biggest jump between two neighbouring samples. A click shows up as a big one. */
+  biggestJump(from: number, to: number) {
+    const part = this.#part(from, to);
+    return part.reduce((max, v, i) => (i ? Math.max(max, Math.abs(v - (part[i - 1] ?? 0))) : 0), 0);
+  }
+
+  #part(from: number, to: number) {
+    const index = (time: number) =>
+      Math.min(
+        this.left.length,
+        Math.max(0, Math.round(((time - this.startedAt) / 1000) * this.rate)),
+      );
+    const [start, end] = [index(from), index(to)];
+    return Float32Array.from(
+      this.left.subarray(start, end),
+      (value, i) => (value + (this.right[start + i] ?? 0)) / 2,
+    );
+  }
+}
+
+declare global {
+  interface Window {
+    soundTap: { read(): Tap };
+  }
+}
+
+/** Runs in the page, before the app's own code. */
+function tapEveryOutput() {
+  const recorder = `
+    registerProcessor("sound-tap", class extends AudioWorkletProcessor {
+      process([input]) {
+        const left = input[0] ?? new Float32Array(128);
+        this.port.postMessage({ at: Date.now(), left: left.slice(), right: (input[1] ?? left).slice() });
+        return true;
+      }
+    });`;
+  const blocks: { at: number; left: Float32Array; right: Float32Array }[] = [];
+  const presses: number[] = [];
+  const taps = new WeakMap<BaseAudioContext, AudioNode>();
+  const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => AudioNode;
+  let rate = 48000;
+
+  function tapOf(context: BaseAudioContext) {
+    const existing = taps.get(context);
+    if (existing) {
+      return existing;
+    }
+    const tap = new GainNode(context);
+    taps.set(context, tap);
+    rate = context.sampleRate;
+    const url = URL.createObjectURL(new Blob([recorder], { type: "text/javascript" }));
+    void context.audioWorklet.addModule(url).then(() => {
+      const node = new AudioWorkletNode(context, "sound-tap", { outputChannelCount: [2] });
+      node.port.onmessage = ({ data }) => blocks.push(data);
+      connect.call(tap, node);
+      connect.call(node, context.destination);
+    });
+    return tap;
+  }
+
+  AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
+    const result = connect.apply(this, args);
+    if (args[0] === this.context.destination) {
+      connect.call(this, tapOf(this.context));
+    }
+    return result;
+  } as typeof AudioNode.prototype.connect;
+
+  addEventListener(
+    "pointerdown",
+    (event) => presses.push(performance.timeOrigin + event.timeStamp),
+    {
+      capture: true,
+    },
+  );
+
+  window.soundTap = {
+    read() {
+      // Blocks arrive in small batches, so their clock times are a little late, never early.
+      // A big jump means that nothing was recorded for a while, for example because the
+      // page started its sound anew. That time has to stay silent.
+      const positions: number[] = [];
+      let startedAt = blocks[0]?.at ?? Date.now();
+      let position = 0;
+      for (const { at } of blocks) {
+        const expected = startedAt + (position / rate) * 1000;
+        if (at > expected + 200) {
+          position += Math.round(((at - expected) / 1000) * rate);
+        } else if (at < expected && position < rate) {
+          startedAt -= expected - at;
+        }
+        positions.push(position);
+        position += 128;
+      }
+      const join = (side: "left" | "right") => {
+        const all = new Float32Array(position);
+        blocks.forEach((block, i) => {
+          all.set(block[side], positions[i]);
+        });
+        const bytes = new Uint8Array(all.buffer);
+        let text = "";
+        for (let i = 0; i < bytes.length; i += 32768) {
+          text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+        }
+        return btoa(text);
+      };
+      return { rate, startedAt, left: join("left"), right: join("right"), presses };
+    },
+  };
+}
