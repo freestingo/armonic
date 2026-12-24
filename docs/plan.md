@@ -79,8 +79,8 @@ Accuracy matters more than speed. Processing may take hours.
 
 - The laptop comes first. The phone, in landscape, follows in stage 4.
 - Everything that makes sound runs off one audio clock. In the listening test, separate players drifted up to 128 ms apart, which sounds like doubled notes. The target is to keep the original and the MIDI within 20 ms of each other at every speed, checked by a test.
-- Candidate libraries, both MIT: `smplr` for the piano and `signalsmith-stretch` for changing speed.
-- The samples are the Splendid Grand Piano: public domain, four velocity layers, about 73 MB as FLAC. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
+- Armonic plays the piano with its own small player. The candidate for changing speed is `signalsmith-stretch` (MIT).
+- The samples are the Splendid Grand Piano: public domain, four velocity layers. Armonic uses 116 of its recordings, one for about every third key, which are 11 MB to load and take about 300 MB of memory. All of them would have taken over 500 MB. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
 - Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together.
 
 ## How a change gets made
@@ -102,7 +102,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 - **Every PR also runs the real models once**, on a 10-second clip, from upload to study view.
 - **Test songs are generated.** They start as MIDI written for the purpose, played with sampled instruments and mixed with drums, bass and pads. There is no copyright problem, and the right notes are known, so accuracy can be measured. The pass mark is set from the first measurements.
 - **Generated songs are cleaner than real ones.** They show when transcription gets worse, not how good it is on a dense recording. Before a model changes, the owner compares a few real songs by ear. Those stay on the laptop, outside the repo.
-- **Videos have sound.** Playwright records silent video, so the page also records its own audio output and the two are merged. This works on a machine without a sound card. Videos are H.264 and at most 10 MB, GitHub's limit on the free plan.
+- **Videos have sound.** Playwright records silent video, so the page also records its own audio output and the two are merged. This works on a machine without a sound card. They are shown on GitHub Pages, from the `videos` branch, because GitHub doesn't let automated accounts attach files to a PR.
 
 ## Going live
 
@@ -116,7 +116,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 ## Rules for a public repo
 
 - No secrets in the repo, in test results or in caches. Anyone can read all three.
-- Claude's GitHub action only responds to people with write access, which is its default.
+- Claude's GitHub action only responds to people with write access, which is its default. The reviewer also needs the owner's permission in an Actions policy, because GitHub blocks its kind of trigger on public repos. `.github/policies/ai-reviewer.json` is a copy of that policy.
 - No copyrighted music in the repo, the tests or the videos.
 - No RoFormer weights in the repo or a Docker image.
 - Dependencies have exact versions and must be at least a week old, because TanStack's npm packages were hijacked in May 2026 to steal credentials. This is a default, not a law. When waiting would cost real development or user experience, an exception is made on purpose. It names the exact version and the reason, and the PR mentions it.
@@ -145,6 +145,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | View-only | Editing notes in version 1 | Real use will show what kind of editing is worth building |
 | Videos recorded from the tests | Videos filmed by the AI | They can't go out of date or show only what the AI chose |
 | Public repo | Private with GitHub Pro | GitHub enforces the checks and runs the tests for free |
+| A web page with the videos of each PR | Attaching them to the PR | GitHub only lets people attach files, and a person's token could also approve PRs |
 | Automatic updates | Updating by hand | No chores, and both machines stay in step |
 | A separate identity for the AI | An agreement not to merge | Merging puts changes live, so GitHub should enforce approval |
 | Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |
@@ -153,7 +154,6 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 
 | Open point | Settled in |
 |---|---|
-| Attaching videos to PRs from GitHub's machines | Stage 1 |
 | A Tailscale sidecar in Docker Desktop on Windows | Stage 2 |
 | Jobs carrying on after the laptop sleeps | Stage 2 |
 | How long the real models take on GitHub's machines | Stage 2 |

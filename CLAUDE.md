@@ -35,6 +35,8 @@ The owner approves changes by watching videos and reading summaries, not by read
 
 - **The end-to-end tests run against the Docker image**, because that is what ships. While you work, `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e` tests a running `pnpm dev` instead. Run them against the image before you push.
 - **Import `test` from `tests/e2e/fixtures.ts`** in every end-to-end test. It fails the test if the page logs an error, crashes or contacts another website.
+- **Tests can hear.** The `sound` fixture records what the page plays, so that a test can measure pitch, loudness, delay and clicks. Prove audible things with it.
+- **`pnpm film` makes the videos for the PR**, from the tests that `main` doesn't have yet and from `tests/e2e/tour.spec.ts`. It needs ffmpeg. Give every main feature a short moment in the tour, which may last a minute at most. Watch the videos before you mark a PR as ready.
 - **TanStack Start is newer than you may remember.** Read the guide that ships with the installed version first: `node_modules/@tanstack/react-start/skills/react-start/SKILL.md`.
 - **Loaders run in the browser as well as on the server.** Code that must stay on the server goes into a server function or a server route.
 - **The app runs on Nitro 3**, which puts the whole server into `.output`. It only became stable in December 2026, so check its current documentation.

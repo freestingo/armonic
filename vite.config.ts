@@ -13,7 +13,14 @@ export default defineConfig({
   plugins: [
     // Armonic is a private, interactive tool, so pages are rendered in the browser.
     tanstackStart({ spa: { enabled: true } }),
-    nitro({ compressPublicAssets: true, compatibilityDate: "2026-12-24" }),
+    nitro({
+      compressPublicAssets: true,
+      compatibilityDate: "2026-12-24",
+      // The recordings never change. A new set gets a new folder.
+      routeRules: {
+        "/piano/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
+      },
+    }),
     // React's plugin has to come after TanStack Start's.
     viteReact(),
     tailwindcss(),

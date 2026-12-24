@@ -25,7 +25,7 @@ function Document({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body className="min-h-dvh bg-background text-foreground antialiased">
-        <main className="mx-auto max-w-5xl px-6 py-12">{children}</main>
+        {children}
         <Scripts />
       </body>
     </html>

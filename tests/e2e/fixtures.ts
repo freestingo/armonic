@@ -1,9 +1,14 @@
 import { test as base, expect } from "@playwright/test";
+import { FILMING, filmTest } from "./film";
+import { listenTo } from "./sound";
 
 type Fixtures = {
   /** Problems a test expects, such as the error the browser logs for a missing page. */
   expectedProblems: RegExp[];
   noHiddenProblems: undefined;
+  /** Hears what the page plays. */
+  sound: Awaited<ReturnType<typeof listenTo>>;
+  film: undefined;
 };
 
 // Every test also fails if the page logs an error, crashes, or contacts another website.
@@ -12,6 +17,19 @@ export const test = base.extend<Fixtures>({
     await use(process.env.E2E_BASE_URL ?? baseURL);
   },
   expectedProblems: [[], { option: true }],
+  sound: async ({ page }, use) => {
+    await use(await listenTo(page));
+  },
+  film: [
+    async ({ page, sound }, use, testInfo) => {
+      if (FILMING) {
+        await filmTest(page, sound, testInfo, () => use(undefined));
+      } else {
+        await use(undefined);
+      }
+    },
+    { auto: true },
+  ],
   noHiddenProblems: [
     async ({ page, baseURL, expectedProblems }, use) => {
       const problems: string[] = [];

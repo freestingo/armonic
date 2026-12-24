@@ -18,7 +18,8 @@
     "test:unit": "vitest run tests/unit",
     "test:packages": "vitest run tests/packages",
     "test:e2e": "playwright test",
-    "image": "node scripts/build-image.mjs"
+    "image": "node scripts/build-image.mjs",
+    "film": "node scripts/film.mjs"
   },
   "dependencies": {
     "@tanstack/react-router": "1.171.0",

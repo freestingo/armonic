@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { networkInterfaces } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const docker = (...args: string[]) =>
@@ -19,6 +20,7 @@ export default async function startImage() {
     const address = docker("port", container, "3000").split("\n")[0];
     const url = `http://${address}`;
     await waitUntilHealthy(url);
+    await waitUntilNetworkSettles();
     process.env.E2E_BASE_URL = url;
     process.env.E2E_VERSION = docker(
       "inspect",
@@ -32,6 +34,21 @@ export default async function startImage() {
     throw error;
   }
   return remove;
+}
+
+/**
+ * On Linux, a new container adds network connections to the machine for a second or two.
+ * Chrome drops all its downloads whenever that happens, so wait until it's over.
+ */
+async function waitUntilNetworkSettles() {
+  const connections = () => JSON.stringify(networkInterfaces());
+  let [before, unchanged] = [connections(), 0];
+  while (process.platform === "linux" && unchanged < 8) {
+    await sleep(250);
+    const now = connections();
+    unchanged = now === before ? unchanged + 1 : 0;
+    before = now;
+  }
 }
 
 async function waitUntilHealthy(url: string) {
