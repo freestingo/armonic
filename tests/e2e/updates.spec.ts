@@ -1,5 +1,6 @@
 import { caption } from "./film";
 import { test as base, expect } from "./fixtures";
+import { openPiano } from "./piano-page";
 import { BROKEN, startVps, type Vps } from "./vps";
 
 const test = base.extend<object, { vps: Vps }>({
@@ -25,7 +26,7 @@ test("At most ten minutes after a merge, the new version runs on my VPS without 
   page,
   vps,
 }) => {
-  await page.goto("/");
+  await openPiano(page);
   await expect(page.getByTestId("version")).toHaveText("1");
 
   await caption(page, "Version 2 is merged");
@@ -42,7 +43,7 @@ test("If a new version doesn't start properly, the previous one returns with its
 }) => {
   const notice = page.getByRole("complementary", { name: "Failed update" });
   await vps.addSong("Prelude in C");
-  await page.goto("/");
+  await openPiano(page);
   await expect(notice).toHaveCount(0);
 
   await caption(page, "Version 3 is broken on purpose, and ruins the database");
@@ -73,7 +74,7 @@ test("A version that didn't come from an approved change isn't installed", async
   page,
   vps,
 }) => {
-  await page.goto("/");
+  await openPiano(page);
   await caption(page, "Someone publishes version 5 without approval");
   await vps.release("5", { signed: false });
   await vps.waitForMessage(
@@ -88,7 +89,7 @@ test("If the VPS loses power in the middle of an update, the previous version re
   page,
   vps,
 }) => {
-  await page.goto("/");
+  await openPiano(page);
   await caption(page, "The power fails while version 6 is being installed");
   await vps.release("6", { command: BROKEN.hangs });
   await vps.waitForMessage("Installing version 6");
@@ -111,7 +112,7 @@ test("If Tailscale restarts, Armonic can be reached again without me doing anyth
   page,
   vps,
 }) => {
-  await page.goto("/");
+  await openPiano(page);
   await caption(page, "Tailscale restarts, and Armonic loses its connection");
   await vps.run("docker restart --time 0 tailscale-armonic");
   await vps.waitForMessage("Tailscale can't reach the app, so the app restarts");
