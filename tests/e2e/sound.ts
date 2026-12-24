@@ -138,11 +138,12 @@ function tapEveryOutput() {
     registerProcessor("sound-tap", class extends AudioWorkletProcessor {
       process([input]) {
         const left = input[0] ?? new Float32Array(128);
-        this.port.postMessage({ at: Date.now(), left: left.slice(), right: (input[1] ?? left).slice() });
+        this.port.postMessage({ at: Date.now(), time: currentTime, left: left.slice(), right: (input[1] ?? left).slice() });
         return true;
       }
     });`;
-  const blocks: { at: number; left: Float32Array; right: Float32Array }[] = [];
+  type Block = { at: number; time: number; left: Float32Array; right: Float32Array };
+  const blocks: Block[] = [];
   const presses: number[] = [];
   const taps = new WeakMap<BaseAudioContext, AudioNode>();
   const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => AudioNode;
@@ -184,22 +185,28 @@ function tapEveryOutput() {
 
   window.soundTap = {
     read() {
-      // Blocks arrive in small batches, so their clock times are a little late, never early.
-      // A big jump means that nothing was recorded for a while, for example because the
-      // page started its sound anew. That time has to stay silent.
-      const positions: number[] = [];
-      let startedAt = blocks[0]?.at ?? Date.now();
+      // `time` counts samples exactly, but stands still while the page has no sound. `at` is
+      // the real clock, but a busy computer makes blocks a little late, never early. So the
+      // block that was least late within half a second shows how the two belong together.
+      const lateness = blocks.map(({ at, time }) => at - time * 1000);
+      const group = Math.ceil(rate / 128 / 4);
+      const best = Array.from({ length: Math.ceil(blocks.length / group) }, (_, g) =>
+        Math.min(...lateness.slice(g * group, (g + 1) * group)),
+      );
+      const clock = blocks.map(({ time }, i) => {
+        const g = Math.floor(i / group);
+        const around = [best[g - 1], best[g], best[g + 1]].filter((v) => v !== undefined);
+        return time * 1000 + Math.min(...around);
+      });
+      const startedAt = clock[0] ?? Date.now();
       let position = 0;
-      for (const { at } of blocks) {
-        const expected = startedAt + (position / rate) * 1000;
-        if (at > expected + 200) {
-          position += Math.round(((at - expected) / 1000) * rate);
-        } else if (at < expected && position < rate) {
-          startedAt -= expected - at;
-        }
-        positions.push(position);
+      const positions = clock.map((moment) => {
+        const real = Math.round(((moment - startedAt) / 1000) * rate);
+        // Small differences are only noise. A big one means that there was no sound for a while.
+        position = real > position + rate * 0.06 ? real : position;
         position += 128;
-      }
+        return position - 128;
+      });
       const join = (side: "left" | "right") => {
         const all = new Float32Array(position);
         blocks.forEach((block, i) => {

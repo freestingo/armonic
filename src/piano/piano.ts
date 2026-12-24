@@ -1,3 +1,4 @@
+import { fetchPatiently } from "./fetch-patiently";
 import { chooseRecording, RECORDINGS, releaseSeconds } from "./recordings";
 
 const FOLDER = "/piano/v1";
@@ -34,11 +35,8 @@ export class Piano {
     const recordings = new Map<string, AudioBuffer>();
     await Promise.all(
       RECORDINGS.map(async (name) => {
-        const response = await fetch(`${FOLDER}/${name}.ogg`, { signal });
-        if (!response.ok) {
-          throw new Error(`The recording ${name} answered with status ${response.status}`);
-        }
-        recordings.set(name, await context.decodeAudioData(await response.arrayBuffer()));
+        const file = await fetchPatiently(`${FOLDER}/${name}.ogg`, { signal });
+        recordings.set(name, await context.decodeAudioData(file));
         onProgress?.(recordings.size / RECORDINGS.length);
       }),
     );
