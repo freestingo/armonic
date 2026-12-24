@@ -12,7 +12,7 @@ it("package.json only contains exact versions", () => {
 it("GitHub workflows only use actions pinned to an exact commit", () => {
   const folder = ".github/workflows";
   const loose = readdirSync(folder).flatMap((file) =>
-    [...readFileSync(`${folder}/${file}`, "utf8").matchAll(/uses:\s*(\S+)/g)]
+    [...readFileSync(`${folder}/${file}`, "utf8").matchAll(/\buses:\s*(\S+)/g)]
       .map((match) => match[1] ?? "")
       .filter((action) => !action.startsWith("./") && !/@[0-9a-f]{40}$/.test(action)),
   );

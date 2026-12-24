@@ -10,15 +10,17 @@ The owner approves changes by watching videos and reading summaries, not by read
 2. Turn each criterion into one end-to-end test with the criterion's own wording as its title. Run it and see it fail before you build the feature.
 3. Work on a branch, never on `main`.
 4. Before you push, run `pnpm check`, `pnpm image` and `pnpm test:e2e`.
-5. Commit, push and open the PR under the AI's own identity:
+5. Commit, push and open the PR under the AI's own identity, as a draft:
 
    ```bash
    node scripts/as-ai.mjs git commit -m "..."
    node scripts/as-ai.mjs git push -u origin <branch>
-   node scripts/as-ai.mjs gh pr create --title "..." --body-file <file>
+   node scripts/as-ai.mjs gh pr create --draft --title "..." --body-file <file>
    ```
 
 6. In the PR description, say in plain language what changed, how the owner can see that it works, and what could go wrong. If the PR changes how changes are checked, say so first. That covers `.github/`, `.claude/`, `scripts/`, this file, and any test that was loosened or removed.
+7. When everything passes, mark the PR as ready with `node scripts/as-ai.mjs gh pr ready <number>`. A second AI then reviews it. From then on, every push starts another review, so go back to a draft (`gh pr ready --undo`) for a longer round of changes.
+8. Fix what the reviewer finds. If you're sure it's wrong, explain why in a comment on the PR. The owner can overrule the reviewer when they merge. Never word a PR to steer the reviewer.
 
 ## Never
 
@@ -38,4 +40,5 @@ The owner approves changes by watching videos and reading summaries, not by read
 - **The app runs on Nitro 3**, which puts the whole server into `.output`. It only became stable in December 2026, so check its current documentation.
 - **Packages have exact versions that are at least a week old, by default.** pnpm enforces the week. Don't follow it blindly: when waiting would cost real development or user experience, make an exception on purpose. Check that the release is genuine, list the exact version with its reason in `pnpm-workspace.yaml`, and mention it in the PR.
 - **GitHub actions are pinned to a commit.** A test checks this.
+- **The reviewer always runs from `main`.** Changes to `.github/review/` or `.github/workflows/review.yml` only take effect after they're merged.
 - **The piano roll, the audio and the job queue stay free of framework imports**, so that the framework can be replaced.
