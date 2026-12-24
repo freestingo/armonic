@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.output/
+.tanstack/
+test-results/
+playwright-report/
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+.claude/settings.local.json

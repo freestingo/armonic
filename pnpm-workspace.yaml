@@ -1,0 +1,22 @@
+# A package version must have been public for a week (in minutes) before we
+# install it. Hijacked releases are usually found and removed within days.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+
+# The week is a default, not a law. When waiting would cost real development or
+# user experience, list the exact version here with the reason, after checking
+# that the release is genuine. Exceptions that nothing uses any more are dropped.
+minimumReleaseAgeExclude:
+  - nitro@3.0.26122300 # TanStack Start's recommended server: self-contained, smaller image, files cached by the browser
+  - env-runner@0.3.15 # needed by nitro@3.0.26122300
+  - h3@2.1.2 # needed by nitro@3.0.26122300
+  - ocache@0.3.3 # needed by nitro@3.0.26122300
+  - srvx@1.0.11 # needed by nitro@3.0.26122300
+minimumReleaseAgeExcludePrune: true
+
+# Refuse a release that was published less securely than the ones before it.
+trustPolicy: no-downgrade
+
+# Save exact versions in package.json.
+savePrefix: ""

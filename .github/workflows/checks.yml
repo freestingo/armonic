@@ -1,0 +1,88 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  APP_VERSION: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  code:
+    name: Types, style and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Types
+        run: pnpm check:types
+      - name: Style
+        run: pnpm check:style
+      - name: Unit tests
+        run: pnpm test:unit
+      - name: Package rules
+        run: pnpm test:packages
+      - name: Generated routes are up to date
+        run: pnpm build && git diff --exit-code src/routeTree.gen.ts
+
+  app:
+    name: End-to-end tests on the Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the Docker image
+        run: pnpm image
+      - name: Install the test browser
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: End-to-end tests
+        run: pnpm test:e2e
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: end-to-end-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+
+  # The one check that the merge rules ask for. It fails unless every job above passed.
+  all:
+    name: All checks
+    if: always()
+    needs: [code, app]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do [ "$result" = "success" ] || exit 1; done

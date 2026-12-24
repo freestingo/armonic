@@ -34,7 +34,7 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 | F7 | At most ten minutes after a merge, the new version runs on my VPS without me doing anything. | The version shown in the app matches the merge |
 | F8 | If a new version doesn't start properly, the previous one returns with its database and the app tells me. | A release broken on purpose, tried on the VPS before it holds real songs |
 | F9 | I can open Armonic on my laptop and phone through Tailscale, and it doesn't answer on the VPS's public address. | Both devices, plus a request from outside |
-| F10 | Installing a package version that is less than a week old fails. | A test in the checks |
+| F10 | Installing a package version that is less than a week old fails, unless that exact version is listed as an exception with a reason. | A test in the checks |
 
 ## What the owner needs to do
 
@@ -51,7 +51,7 @@ Steps 1 to 5 come before the first PR, because nobody can approve a PR opened in
 
 | PR | Contents | Criteria |
 |---|---|---|
-| 1 | An empty app with its checks, the merge rules, and instructions for future AI sessions | F1, F2, F5, F10 |
+| [1](https://github.com/freestingo/armonic/pull/1) | An empty app with its checks, the merge rules, and instructions for future AI sessions | F1, F2, F5, F10 |
 | 2 | The AI review | F6 |
 | 3 | The keyboard and the videos | K1 to K8, F3, F4 |
 | 4 | Installation on the VPS, automatic updates and the way back | F7, F8, F9 |
