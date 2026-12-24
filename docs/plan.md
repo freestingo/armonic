@@ -1,0 +1,161 @@
+# Armonic: plan for version 1
+
+Agreed on 24 December 2026. This is the reference for what gets built and why. The acceptance criteria for the first stage are in [stages/1-foundation.md](stages/1-foundation.md).
+
+In this document, "the owner" is the person who runs Armonic and approves changes, and "the AI" is the Claude session that writes them.
+
+## What Armonic does
+
+Armonic turns the piano part of a recording into MIDI and shows it as notes falling onto a keyboard, so that every note can be studied. It is self-hosted and reachable only through Tailscale. There is one shared library and no login: anyone who can open the app can see, export and delete every song.
+
+## Scope
+
+In version 1:
+
+- Upload a song and say whether it is solo piano or a mix. A mix is first split into piano and everything else. Solo piano goes straight to transcription.
+- Watch the notes fall onto a full keyboard, with a thin strip showing the whole song for jumping around. The view shows which keys are pressed, which notes still ring on the sustain pedal, and whether the pedal is down.
+- Play, pause, resume, stop, rewind, change speed without changing pitch, and loop a passage.
+- Set the volume of the backing track, the isolated piano and the MIDI piano separately. Solo piano songs have two sliders instead: original and MIDI.
+- Click any key to hear it. The MIDI piano and the keys use recorded piano samples that respond to velocity.
+- Export the backing track, the isolated piano and the MIDI file.
+- Rename and delete songs, and retry failed jobs.
+
+Later: editing notes, sheet music, colours for the left and right hand, chord names, a beat grid, picking songs from a music server's library, and using MuScriptor to remove notes played by other keyboards.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  B["Browser on a laptop or phone"] -- "Tailscale" --> W
+  subgraph VPS
+    W["Web app"] --- D[("SQLite database")]
+    W --- F[("Audio folder")]
+  end
+  subgraph Laptop
+    K["Worker"]
+  end
+  K -- "asks for jobs, sends results" --> W
+```
+
+| Part | Runs on | Built with |
+|---|---|---|
+| Web app and server | VPS, in Docker with a Tailscale sidecar | TanStack Start (client-rendered), React, TypeScript, Tailwind, shadcn/ui |
+| Database | The VPS's own disk, because SQLite is unreliable on network drives | SQLite through Drizzle |
+| Audio folder | Any folder chosen at installation, including a network drive | Originals as uploaded, stems as FLAC |
+| Worker | The owner's laptop, in Docker | Python, `audio-separator`, Transkun |
+
+### What happens to a song
+
+1. The upload is stored unchanged, along with the uploader's Tailscale name, and waits for the worker.
+2. For a mix, the worker isolates the piano. The backing track is the original minus the isolated piano, so the two always add up to the original.
+3. The worker transcribes the piano into MIDI, including velocity and pedal.
+4. The song opens in the study view. The transcription is never changed afterwards, so note editing can be added later as a separate layer.
+
+### Rules for jobs
+
+- The worker asks the server for work and identifies itself with a secret token. The server never connects to the worker.
+- Each step is saved when it finishes. If the worker restarts, only the current step is repeated.
+- When the laptop sleeps, the job pauses and carries on afterwards. The app says when it is waiting for the worker.
+- A failed job shows the reason and can be retried.
+- If the app and the worker have versions that don't match, jobs wait and the app says why.
+
+## Separation and transcription
+
+Accuracy matters more than speed. Processing may take hours.
+
+**Separation uses BS-RoFormer SW**, run through the MIT-licensed `audio-separator` library.
+
+- It replaced Demucs after a listening test on "Brother to Brother", a dense song with both piano and keyboards. Demucs' piano stem was almost silent in six of the seven places sampled. RoFormer's was far better and kept the pads and strings out.
+- It needs about 26 minutes for a 4-minute song on the owner's laptop (4 cores, no NVIDIA GPU) and about 2 GB of memory. The time is estimated from a 27-second clip.
+- Its original trainer is unknown and it has no stated licence, so the weights never go into the repo or a Docker image. The worker downloads them on first start and checks them: 699,412,152 bytes, SHA-256 `24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e`. Their original download page is gone, so the owner should keep a private copy.
+- The model is a setting, so a better one can replace it without a rewrite.
+
+**Transcription uses Transkun 2.0.1** (MIT) with its default checkpoint.
+
+- It has no quality setting. The default checkpoint records how long each key is held separately from the pedal, which the study view needs.
+- It needs `setuptools` below version 81 and `importlib_resources`, and it expects 16-bit audio.
+
+## Study view and sound
+
+- The laptop comes first. The phone, in landscape, follows in stage 4.
+- Everything that makes sound runs off one audio clock. In the listening test, separate players drifted up to 128 ms apart, which sounds like doubled notes. The target is to keep the original and the MIDI within 20 ms of each other at every speed, checked by a test.
+- Candidate libraries, both MIT: `smplr` for the piano and `signalsmith-stretch` for changing speed.
+- The samples are the Splendid Grand Piano: public domain, four velocity layers, about 73 MB as FLAC. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
+- Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together.
+
+## How a change gets made
+
+1. **Criteria.** The owner approves them in plain sentences, in a GitHub issue, before any code exists.
+2. **Tests first.** Each criterion becomes one end-to-end test with the same wording. The AI checks that it fails before the feature is built.
+3. **Build.** The AI writes the feature and opens a PR.
+4. **Clean run.** GitHub runs every test on a fresh machine and records the new ones, with sound and a title card for each criterion. Every push replaces the video.
+5. **Second opinion.** A separate AI session that didn't write the code reviews the PR when it is ready, and again after fixes. It checks the code, whether the tests really prove the criteria, and whether any existing test was weakened. Serious findings block the merge.
+6. **Approval.** The owner compares the video with the criteria, then merges.
+
+PRs with nothing new to see, such as dependency updates, are approved on two things: a tour video of the main features, up to a minute long and recorded on every PR, and a plain-language summary from the reviewing AI.
+
+The AI works under its own GitHub identity, a GitHub App with access to this repo only. The repo requires the owner's approval, and a new push cancels it. The merge command is also blocked in the project's Claude settings.
+
+## Tests
+
+- **App tests use a stand-in worker.** It uses the same API as the real worker but returns results prepared in advance. It can fail, stall or vanish on command.
+- **Every PR also runs the real models once**, on a 10-second clip, from upload to study view.
+- **Test songs are generated.** They start as MIDI written for the purpose, played with sampled instruments and mixed with drums, bass and pads. There is no copyright problem, and the right notes are known, so accuracy can be measured. The pass mark is set from the first measurements.
+- **Generated songs are cleaner than real ones.** They show when transcription gets worse, not how good it is on a dense recording. Before a model changes, the owner compares a few real songs by ear. Those stay on the laptop, outside the repo.
+- **Videos have sound.** Playwright records silent video, so the page also records its own audio output and the two are merged. This works on a machine without a sound card. Videos are H.264 and at most 10 MB, GitHub's limit on the free plan.
+
+## Going live
+
+- Merged changes go live by themselves. A script on each machine looks for a new image every few minutes, so GitHub never needs access to the VPS or the laptop.
+- The image that ships is the one the tests ran against.
+- The script copies the database before each update. If the new version doesn't come up healthy, the previous image and database return and the app shows a notice.
+- The worker only updates between songs.
+- The database is also copied to the audio folder every night, and copies are kept for 14 days.
+- The first installation on each machine is done by hand.
+
+## Rules for a public repo
+
+- No secrets in the repo, in test results or in caches. Anyone can read all three.
+- Claude's GitHub action only responds to people with write access, which is its default.
+- No copyrighted music in the repo, the tests or the videos.
+- No RoFormer weights in the repo or a Docker image.
+- Dependencies have exact versions and must be at least a week old. TanStack's npm packages were hijacked in May 2026 to steal credentials.
+- The AI works from the current TanStack Start documentation, because version 1.0 only dates from October 2026. The piano roll, audio and job queue contain no framework code, so the framework could be replaced.
+
+## Stages
+
+| Stage | Result |
+|---|---|
+| 1. Foundation | The whole workflow, proven on a piano keyboard that can be clicked and heard |
+| 2. Upload to MIDI | Upload a song, let the laptop process it, download the backing track, piano and MIDI |
+| 3. Study view | Falling notes, overview strip, pedal, original and MIDI together, speed, looping, volume sliders |
+| 4. Finishing touches | Renaming and deleting songs, phone layout |
+
+## Decisions
+
+| Decision | Instead of | Main reason |
+|---|---|---|
+| Models run on the laptop, the app on the VPS | Everything on the VPS, or a rented GPU | The VPS is too small, and audio stays on the owner's machines |
+| RoFormer for separation | Demucs | Far better piano in the listening test |
+| MuScriptor left out | Using it for transcription | It has no velocity or pedal, and its weights are non-commercial |
+| One shared library, no login | A library per person | Only trusted people have access, and Tailscale controls that |
+| TanStack Start and SQLite | A .NET backend, or Next.js | One language from database to screen, and little need for server-rendered pages |
+| Falling notes | A sideways piano roll | Keys are large enough to click and look like a real keyboard |
+| View-only | Editing notes in version 1 | Real use will show what kind of editing is worth building |
+| Videos recorded from the tests | Videos filmed by the AI | They can't go out of date or show only what the AI chose |
+| Public repo | Private with GitHub Pro | GitHub enforces the checks and runs the tests for free |
+| Automatic updates | Updating by hand | No chores, and both machines stay in step |
+| A separate identity for the AI | An agreement not to merge | Merging puts changes live, so GitHub should enforce approval |
+| Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |
+
+## Not proven yet
+
+| Open point | Settled in |
+|---|---|
+| Attaching videos to PRs from GitHub's machines | Stage 1 |
+| A Tailscale sidecar in Docker Desktop on Windows | Stage 2 |
+| Jobs carrying on after the laptop sleeps | Stage 2 |
+| How long the real models take on GitHub's machines | Stage 2 |
+| Whether an electric piano ends up in the piano stem | Stage 2 |
+| Keeping the original and the MIDI within 20 ms | Stage 3 |
+| Sound and memory use on a phone | Stage 4 |
