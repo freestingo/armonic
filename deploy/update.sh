@@ -25,7 +25,11 @@ version_of() {
   docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" | cut -c 1-7
 }
 
-created() { docker image inspect --format '{{.Created}}' "$1" 2> /dev/null || true; }
+created() { docker image inspect --format '{{.Created}}' "$1"; }
+
+# Once Docker has downloaded a newer "latest", it no longer finds the installed version, unless
+# that has a name of its own. The way back needs it, also without a connection to the internet.
+remember() { docker tag "$1" "${newest%:*}:installed"; }
 
 # Succeeds once the app says that it's healthy.
 start() {
@@ -110,6 +114,7 @@ main() {
     go_back
   fi
   keep_running
+  [ -z "$(installed)" ] || remember "$(installed)"
 
   docker pull --quiet "$newest" > /dev/null
   image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$newest" | grep "^${newest%:*}@" | tail -n 1)
@@ -119,9 +124,12 @@ main() {
 
   version=$(version_of "$image")
   # An older version may not understand the database any more.
-  if expr "$(created "$image")" '<' "$(created "$(installed)")" > /dev/null; then
-    say "Version $version isn't installed, because it's older than version $(version_of "$(installed)")"
-    return 1
+  if [ -n "$(installed)" ]; then
+    installed_on=$(created "$(installed)")
+    if ! expr "$(created "$image")" '>' "$installed_on" > /dev/null; then
+      say "Version $version isn't installed, because it isn't newer than version $(version_of "$(installed)")"
+      return 1
+    fi
   fi
   # shellcheck disable=SC2086 # these are several options
   if ! problem=$(docker run --rm "$cosign" verify $signed_by "$image" 2>&1 > /dev/null); then
@@ -147,7 +155,8 @@ main() {
   discard
   say "Version $version runs"
   # Older versions only take up space: the one before this, and any that failed.
-  [ -z "$previous" ] || docker image rm "$previous" > /dev/null || true
+  remember "$image"
+  [ -z "$previous" ] || docker image rm "$previous" > /dev/null 2>&1 || true
   docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/freestingo/armonic > /dev/null
 }
 

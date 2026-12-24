@@ -94,7 +94,7 @@ test("A version that didn't come from an approved change isn't installed", async
   // An old version was approved once, but it may not understand the database any more.
   await caption(page, "Someone publishes the old version 2 again");
   await vps.makeLatest("2");
-  await vps.waitForMessage("Version 2 isn't installed, because it's older than version 4");
+  await vps.waitForMessage("Version 2 isn't installed, because it isn't newer than version 4");
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("4");
   await caption(page, "The VPS refuses that too");
@@ -111,8 +111,11 @@ test("If the VPS loses power in the middle of an update, the previous version re
   await expect
     .poll(() => vps.run("docker inspect --format '{{.Config.Env}}' app-armonic").catch(() => ""))
     .toContain("APP_VERSION=6");
+  // The internet is often gone for a while after a power cut, so the way back can't need it.
+  await vps.disconnectGitHub();
   await vps.cutPower();
   await vps.waitForVersion("4");
+  await vps.reconnectGitHub();
 
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("4");

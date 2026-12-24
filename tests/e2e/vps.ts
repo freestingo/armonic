@@ -125,6 +125,10 @@ END`);
 END`),
       ),
 
+    /** Nothing can be downloaded until GitHub is connected again. */
+    disconnectGitHub: () => vps.run("docker update --restart no registry && docker stop registry"),
+    reconnectGitHub: () => vps.run("docker start registry"),
+
     /** Switches the server off without warning, and on again. */
     async cutPower() {
       await docker(["restart", "--time", "0", name]);
@@ -160,7 +164,7 @@ END
 exec docker image inspect --format '{{index .RepoDigests 0}}' "$1"
 END
       chmod +x /usr/local/bin/*
-      docker run -d --restart always -p ${GITHUB}:5000:5000 registry:3.1.3 >/dev/null
+      docker run -d --restart always --name registry -p ${GITHUB}:5000:5000 registry:3.1.3 >/dev/null
       github generate-key-pair
       docker run -d --restart always -p ${GITHUB}:80:8000 -v /github/cosign.pub:/cosign.pub:ro ${image} \
         node -e 'require("http").createServer((_, r) => r.end(require("fs").readFileSync("/cosign.pub"))).listen(8000)'`);
