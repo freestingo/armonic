@@ -158,12 +158,17 @@ function tapEveryOutput() {
     taps.set(context, tap);
     rate = context.sampleRate;
     const url = URL.createObjectURL(new Blob([recorder], { type: "text/javascript" }));
-    void context.audioWorklet.addModule(url).then(() => {
-      const node = new AudioWorkletNode(context, "sound-tap", { outputChannelCount: [2] });
-      node.port.onmessage = ({ data }) => blocks.push(data);
-      connect.call(tap, node);
-      connect.call(node, context.destination);
-    });
+    void context.audioWorklet.addModule(url).then(
+      () => {
+        const node = new AudioWorkletNode(context, "sound-tap", { outputChannelCount: [2] });
+        node.port.onmessage = ({ data }) => blocks.push(data);
+        connect.call(tap, node);
+        connect.call(node, context.destination);
+      },
+      () => {
+        // The page closed this sound again before the recorder was ready.
+      },
+    );
     return tap;
   }
 

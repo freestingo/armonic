@@ -15,8 +15,9 @@ export function usePiano() {
     const context = new AudioContext({ latencyHint: "interactive" });
     const output = new GainNode(context, { gain: 0.8 });
     output.connect(context.destination);
-    // Browsers keep a page silent until someone touches it.
-    const wakeUp = () => void context.resume();
+    // Browsers keep a page silent until someone touches it. Waking up fails if the page
+    // starts over at that very moment, as "Try again" does. Then the new sound wakes up.
+    const wakeUp = () => void context.resume().catch(() => {});
     window.addEventListener("pointerdown", wakeUp, { capture: true });
 
     setState({ status: "loading", share: 0 });
