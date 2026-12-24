@@ -1,0 +1,41 @@
+# Working on Armonic
+
+Read [docs/plan.md](docs/plan.md) before you change anything. It records what was agreed and why. The acceptance criteria are in `docs/stages/`.
+
+The owner approves changes by watching videos and reading summaries, not by reading code. Your evidence is all they have, so it has to be trustworthy.
+
+## Making a change
+
+1. Only build what has approved criteria. If there are none, write them as plain sentences in a GitHub issue and wait for the owner's approval.
+2. Turn each criterion into one end-to-end test with the criterion's own wording as its title. Run it and see it fail before you build the feature.
+3. Work on a branch, never on `main`.
+4. Before you push, run `pnpm check`, `pnpm image` and `pnpm test:e2e`.
+5. Commit, push and open the PR under the AI's own identity:
+
+   ```bash
+   node scripts/as-ai.mjs git commit -m "..."
+   node scripts/as-ai.mjs git push -u origin <branch>
+   node scripts/as-ai.mjs gh pr create --title "..." --body-file <file>
+   ```
+
+6. In the PR description, say in plain language what changed, how the owner can see that it works, and what could go wrong. If the PR changes how changes are checked, say so first. That covers `.github/`, `.claude/`, `scripts/`, this file, and any test that was loosened or removed.
+
+## Never
+
+- Merge or approve a PR, or change the repo's merge rules. Only the owner does that.
+- Use the owner's GitHub login to open, approve or merge a PR. GitHub can't tell the two of you apart when you do.
+- Loosen, skip or delete a test to get a PR through. If a test is wrong, say so in the PR and let the owner decide.
+- Add retries or waits to hide a test that sometimes fails. Find the cause.
+- Put secrets, copyrighted music or the RoFormer weights in the repo, the tests, the videos or a Docker image. Everything here is public.
+- Write about the owner's other projects, servers or personal details.
+
+## Good to know
+
+- **The end-to-end tests run against the Docker image**, because that is what ships. While you work, `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e` tests a running `pnpm dev` instead. Run them against the image before you push.
+- **Import `test` from `tests/e2e/fixtures.ts`** in every end-to-end test. It fails the test if the page logs an error, crashes or contacts another website.
+- **TanStack Start is newer than you may remember.** Read the guide that ships with the installed version first: `node_modules/@tanstack/react-start/skills/react-start/SKILL.md`.
+- **Loaders run in the browser as well as on the server.** Code that must stay on the server goes into a server function or a server route.
+- **The app runs on `srvx`, without Nitro.** Nitro 3 left its release candidate phase in the week this was set up.
+- **Packages have exact versions that are at least a week old.** pnpm enforces this. Don't add exceptions without the owner's approval.
+- **GitHub actions are pinned to a commit.** A test checks this.
+- **The piano roll, the audio and the job queue stay free of framework imports**, so that the framework can be replaced.

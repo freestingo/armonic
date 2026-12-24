@@ -1,0 +1,19 @@
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  server: { port: 3000 },
+  // The build pre-renders the page through this server. Inside Docker, "localhost"
+  // can mean IPv6 while the build connects over IPv4.
+  preview: { host: "127.0.0.1" },
+  resolve: { tsconfigPaths: true },
+  plugins: [
+    // Armonic is a private, interactive tool, so pages are rendered in the browser.
+    tanstackStart({ spa: { enabled: true } }),
+    // React's plugin has to come after TanStack Start's.
+    viteReact(),
+    tailwindcss(),
+  ],
+});

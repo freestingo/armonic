@@ -1,1 +1,32 @@
 # Armonic
+
+Armonic turns the piano part of any recording into MIDI and shows it as notes falling onto a keyboard, so you can study every note. You host it yourself and reach it through [Tailscale](https://tailscale.com).
+
+It's at an early stage: the app is still an empty page, and the way it gets built comes first. [The plan](docs/plan.md) explains what's coming and why.
+
+## Run it
+
+You need Node 26, [pnpm](https://pnpm.io) and Docker.
+
+```bash
+pnpm install
+pnpm dev
+```
+
+The app is then at <http://localhost:3000>.
+
+## Test it
+
+```bash
+pnpm check       # types, style, unit tests and package rules
+pnpm image       # builds the Docker image
+pnpm test:e2e    # tests that image in a browser
+```
+
+## How it's made
+
+An AI writes the code, and a person approves every change. Each feature starts as a list of plain sentences that say what it should do. Every sentence becomes a test, and nothing is merged until all tests pass and the owner has seen that it works.
+
+## Licence
+
+[MIT](LICENSE)

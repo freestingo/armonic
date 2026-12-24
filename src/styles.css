@@ -1,0 +1,13 @@
+/* Only look for class names in this folder. Scanning everything would include the
+   build output, and the server and browser would end up with different styles. */
+@import "tailwindcss" source("./");
+
+:root {
+  color-scheme: light dark;
+}
+
+@theme {
+  --color-background: light-dark(oklch(0.985 0.003 230), oklch(0.17 0.01 235));
+  --color-foreground: light-dark(oklch(0.24 0.02 235), oklch(0.94 0.005 230));
+  --color-muted: light-dark(oklch(0.48 0.02 235), oklch(0.72 0.015 235));
+}

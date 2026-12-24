@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Armonic</title>
+  <rect width="32" height="32" rx="6" fill="#0b6e8a"/>
+  <path fill="#fff" d="M6 7h6v18H6zM13 7h6v18h-6zM20 7h6v18h-6z"/>
+  <path fill="#0f2a33" d="M10 7h5v11h-5zM17 7h5v11h-5z"/>
+</svg>

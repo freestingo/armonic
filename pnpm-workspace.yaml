@@ -1,0 +1,11 @@
+# A package version must have been public for a week (in minutes) before we
+# install it. Hijacked releases are usually found and removed within days.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+
+# Refuse a release that was published less securely than the ones before it.
+trustPolicy: no-downgrade
+
+# Save exact versions in package.json.
+savePrefix: ""
