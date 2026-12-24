@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "could_go_wrong", "earlier", "changes_to_checks", "criteria", "findings"],
+  "properties": {
+    "summary": { "type": "string" },
+    "could_go_wrong": { "type": "string" },
+    "earlier": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["problem", "outcome", "why"],
+        "properties": {
+          "problem": { "type": "string" },
+          "outcome": { "enum": ["fixed", "still there", "not a problem"] },
+          "why": { "type": "string" }
+        }
+      }
+    },
+    "changes_to_checks": { "type": "array", "items": { "type": "string" } },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterion", "proof", "why"],
+        "properties": {
+          "criterion": { "type": "string" },
+          "proof": { "enum": ["tests", "owner", "missing"] },
+          "why": { "type": "string" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "title", "explanation", "file"],
+        "properties": {
+          "severity": { "enum": ["serious", "minor"] },
+          "title": { "type": "string" },
+          "explanation": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

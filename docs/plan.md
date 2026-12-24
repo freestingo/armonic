@@ -89,7 +89,7 @@ Accuracy matters more than speed. Processing may take hours.
 2. **Tests first.** Each criterion becomes one end-to-end test with the same wording. The AI checks that it fails before the feature is built.
 3. **Build.** The AI writes the feature and opens a PR.
 4. **Clean run.** GitHub runs every test on a fresh machine and records the new ones, with sound and a title card for each criterion. Every push replaces the video.
-5. **Second opinion.** A separate AI session that didn't write the code reviews the PR when it is ready, and again after fixes. It checks the code, whether the tests really prove the criteria, and whether any existing test was weakened. Serious findings block the merge.
+5. **Second opinion.** A separate AI session that didn't write the code reviews the PR when it is ready, and again after fixes. It checks the code, whether the tests really prove the criteria, and whether any existing test was weakened. Serious findings block the merge, unless the owner overrules them.
 6. **Approval.** The owner compares the video with the criteria, then merges.
 
 PRs with nothing new to see, such as dependency updates, are approved on two things: a tour video of the main features, up to a minute long and recorded on every PR, and a plain-language summary from the reviewing AI.

@@ -30,7 +30,7 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 | F3 | Each PR shows a video with sound, recorded from its new tests, with a title card per criterion. A new push replaces it. | The keyboard PR's own video |
 | F4 | Each PR shows a tour video of the main features, at most one minute long. | The keyboard PR |
 | F5 | The AI opens PRs under its own name. They can't be merged without my approval, and a new push cancels it. | A PR where each step is tried |
-| F6 | A second AI session reviews each PR, summarises it in plain language, and blocks the merge if it finds something serious. | A PR with a planted bug and a weakened test, both caught |
+| F6 | A second AI session reviews each PR, summarises it in plain language, and blocks the merge if it finds something serious or doesn't finish. | A PR with a planted bug and a weakened test, both caught |
 | F7 | At most ten minutes after a merge, the new version runs on my VPS without me doing anything. | The version shown in the app matches the merge |
 | F8 | If a new version doesn't start properly, the previous one returns with its database and the app tells me. | A release broken on purpose, tried on the VPS before it holds real songs |
 | F9 | I can open Armonic on my laptop and phone through Tailscale, and it doesn't answer on the VPS's public address. | Both devices, plus a request from outside |
@@ -52,7 +52,7 @@ Steps 1 to 5 come before the first PR, because nobody can approve a PR opened in
 | PR | Contents | Criteria |
 |---|---|---|
 | [1](https://github.com/freestingo/armonic/pull/1) | An empty app with its checks, the merge rules, and instructions for future AI sessions | F1, F2, F5, F10 |
-| 2 | The AI review | F6 |
+| 2 | The AI review, proven afterwards with a planted bug | F6 |
 | 3 | The keyboard and the videos | K1 to K8, F3, F4 |
 | 4 | Installation on the VPS, automatic updates and the way back | F7, F8, F9 |
 

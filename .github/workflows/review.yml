@@ -1,0 +1,129 @@
+name: AI review
+
+# This event always uses the workflow, instructions and script from main, so a PR
+# can't change its own reviewer. The PR's own code is only read, never run.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize, edited]
+
+permissions: {}
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    name: Mark the review as waiting
+    # Drafts are still being worked on, and forks don't get a review. An edit only
+    # counts if it changed what the PR says about itself.
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      # Otherwise an earlier green result would count until the new one is there.
+      - name: Set the status to waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS_URL: repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}
+        run: >-
+          gh api "$STATUS_URL" --silent -f context="AI review" -f state=pending
+          -f description="The reviewer is reading this PR"
+
+  read:
+    name: A second AI reads the PR
+    needs: start
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      review: ${{ steps.review.outputs.structured_output }}
+    steps:
+      - name: Get main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the PR into its own folder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Collect the changes and the description
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        # "bash" also stops when a command in the middle of a pipe fails.
+        shell: bash
+        run: |
+          mkdir review
+          git -C pr diff origin/main...HEAD > review/changes.diff
+          # What's left in pr/ is only there to be read. Links could point outside the
+          # project, and Claude would obey a CLAUDE.md in a folder it reads from.
+          rm -rf pr/.git
+          find pr -type l -delete
+          find pr \( -iname 'claude*.md' -o -iname 'agents*.md' \) -exec mv {} {}.txt \;
+          find pr -depth -type d -name .claude -execdir mv {} claude-folder.txt \;
+          gh pr view "$PR" --json title,body --jq '"# " + .title + "\n\n" + .body' > review/pull-request.md
+          gh pr view "$PR" --json closingIssuesReferences --jq '.closingIssuesReferences[].number' |
+            while read -r issue; do
+              gh issue view "$issue" --json number,title,body \
+                --jq '"\n\n# Linked issue #\(.number): \(.title)\n\n\(.body)"' >> review/pull-request.md
+            done
+          gh api "repos/$GH_REPO/issues/$PR/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]") |
+            select(.body | startswith("<!-- ai-review -->")) | .body' > review/previous-report.md
+          echo "schema=$(jq -c . .github/review/schema.json)" >> "$GITHUB_OUTPUT"
+      - name: Review
+        id: review
+        # Shorter than the job's limit, so that a review that takes too long still gets
+        # reported. GitHub cancels a job that runs out of time, but only fails a step.
+        timeout-minutes: 25
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_bots: armonic-bot[bot]
+          prompt: Read .github/review/instructions.md and follow it.
+          claude_args: |
+            --model opus
+            --effort medium
+            --tools Read,Grep,Glob
+            --json-schema '${{ steps.collect.outputs.schema }}'
+
+  report:
+    name: Post the result
+    needs: read
+    # Also when the review failed, because no result has to block the merge too.
+    if: ${{ always() && needs.read.result != 'skipped' && needs.read.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Get main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Comment on the PR and set its status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          REVIEW: ${{ needs.read.outputs.review }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node .github/review/report.mjs
