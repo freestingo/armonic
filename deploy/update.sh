@@ -63,60 +63,72 @@ go_back() {
   rm -rf before-update
 }
 
-# One at a time, also when someone runs this by hand.
-exec 9> .update-lock
-flock -n 9 || exit 0
-
 # When Tailscale's container restarts, it gets a new network, and the app is left behind in
-# the old one: healthy, but out of reach.
-if [ -n "$(docker ps --quiet --filter name=^app-armonic$)" ] &&
-  docker exec tailscale-armonic true 2> /dev/null &&
-  ! docker exec tailscale-armonic wget -q -T 10 -O /dev/null http://127.0.0.1:3000/api/health; then
-  say "Tailscale can't reach the app, so the app restarts"
-  compose restart app
-fi
+# the old one: healthy, but out of reach. Creating the app again brings them together.
+reconnect() {
+  health=$(docker inspect --format '{{.State.Health.Status}}' app-armonic 2> /dev/null) || return 0
+  if [ "$health" = healthy ] &&
+    docker exec tailscale-armonic true 2> /dev/null &&
+    ! docker exec tailscale-armonic wget -q -T 10 -O /dev/null http://127.0.0.1:3000/api/health; then
+    say "Tailscale can't reach the app, so the app starts again"
+    compose up --detach --no-deps --force-recreate app
+  fi
+}
 
-touch .env
-mkdir -p updates
-if [ ! -d armonic-data ]; then
-  mkdir armonic-data
-  chown 1000:1000 armonic-data # the app's user
-fi
+main() {
+  # One at a time, also when someone runs this by hand.
+  exec 9> .update-lock
+  flock -n 9 || return 0
 
-if [ -d before-update ]; then
-  say "The last update was interrupted"
-  go_back
-  exit
-fi
+  touch .env
+  mkdir -p updates
+  if [ ! -d armonic-data ]; then
+    mkdir armonic-data
+    chown 1000:1000 armonic-data # the app's user
+  fi
 
-docker pull --quiet "$newest" > /dev/null
-image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$newest" | grep "^${newest%:*}@" | tail -n 1)
-if [ "$image" = "$(installed)" ] || grep -qsF "$image" updates/failed.json; then
-  exit
-fi
+  if [ -d before-update ]; then
+    say "The last update was interrupted"
+    go_back
+  fi
+  reconnect
 
-version=$(version_of "$image")
-# shellcheck disable=SC2086 # these are several options
-if ! problem=$(docker run --rm "$cosign" verify $signed_by "$image" 2>&1 > /dev/null); then
-  say "Version $version isn't installed, because its signature couldn't be confirmed: $(echo "$problem" | tail -n 1)"
-  exit 1
-fi
+  docker pull --quiet "$newest" > /dev/null
+  image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$newest" | grep "^${newest%:*}@" | tail -n 1)
+  if [ "$image" = "$(installed)" ] || grep -qsF "$image" updates/failed.json; then
+    return
+  fi
 
-say "Installing version $version"
-compose stop app
-if ! save "$image"; then
-  say "The database couldn't be copied, so nothing was updated"
-  start
-  exit 1
-fi
-use "$image"
-# An earlier failure is history now.
-rm -f updates/failed.json updates/failed.log
-if ! start; then
-  go_back
-  exit
-fi
-rm -rf before-update
-say "Version $version runs"
-# Older versions of Armonic that nothing uses any more.
-docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/freestingo/armonic > /dev/null
+  version=$(version_of "$image")
+  # shellcheck disable=SC2086 # these are several options
+  if ! problem=$(docker run --rm "$cosign" verify $signed_by "$image" 2>&1 > /dev/null); then
+    say "Version $version isn't installed, because its signature couldn't be confirmed: $(echo "$problem" | tail -n 1)"
+    return 1
+  fi
+
+  say "Installing version $version"
+  compose stop app
+  if ! save "$image"; then
+    say "The database couldn't be copied, so nothing was updated"
+    start
+    return 1
+  fi
+  use "$image"
+  # An earlier failure is history now.
+  rm -f updates/failed.json updates/failed.log
+  if ! start; then
+    go_back
+    return
+  fi
+  previous=$(cat before-update/image)
+  rm -rf before-update
+  say "Version $version runs"
+  # Older versions only take up space: the one before this, and any that failed.
+  [ -z "$previous" ] || docker image rm "$previous" > /dev/null || true
+  docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/freestingo/armonic > /dev/null
+}
+
+# On one line, so that the shell has read the whole file before it starts. Otherwise,
+# replacing this file during an update could make it run a mix of both. Not "main && exit",
+# because the shell would then ignore every error inside of main.
+main; exit

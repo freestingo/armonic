@@ -52,9 +52,26 @@ LABEL org.opencontainers.image.revision=${version}
 ${command}
 END
         docker push --quiet ${VERSIONS}:${version}
-        ${signed ? `sign ${VERSIONS}:${version}` : ""}
-        docker tag ${VERSIONS}:${version} ${VERSIONS}:latest
-        docker push --quiet ${VERSIONS}:latest`);
+        ${signed ? `github sign --yes --key cosign.key --tlog-upload=false --use-signing-config=false $(digest ${VERSIONS}:${version})` : ""}
+        # From here on it only exists at "GitHub", so the updater has to download it.
+        docker image rm ${VERSIONS}:${version} >/dev/null
+        docker run --rm --interactive ${image} node --input-type=module - <<'END'
+          const versions = "http://${GITHUB}:5000/v2/armonic/manifests";
+          const accept = "application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json";
+          const version = await fetch(versions + "/${version}", { headers: { accept } });
+          const headers = { "content-type": version.headers.get("content-type") };
+          const answer = await fetch(versions + "/latest", { method: "PUT", headers, body: await version.text() });
+          if (answer.status !== 201) throw new Error("The registry answered " + answer.status);
+END`);
+    },
+
+    /** The versions of Armonic that take up space on the server. */
+    async versions() {
+      const all = await vps.run(`
+        docker image ls --all --quiet --filter label=org.opencontainers.image.revision | sort -u |
+          xargs docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'`);
+      // The image under test is there as well, but its version is a commit.
+      return all.split("\n").filter((version) => /^\d$/.test(version));
     },
 
     /** Waits until the updater has said something. */
@@ -121,20 +138,20 @@ END`),
       ...[cosign, dockerCli, "registry:3.1.3"].map((tool) => vps.run(`docker pull -q ${tool}`)),
     ]);
     await vps.run(`
-      mkdir -p /github && cd /github
-      docker run -d --restart always -p ${GITHUB}:5000:5000 registry:3.1.3 >/dev/null
-      keys() { docker run --rm --user 0 -e COSIGN_PASSWORD= -v /github:/github -w /github ${cosign} "$@"; }
-      keys generate-key-pair
-      docker run -d --restart always -p ${GITHUB}:80:8000 -v /github/cosign.pub:/cosign.pub:ro ${image} \
-        node -e 'require("http").createServer((_, r) => r.end(require("fs").readFileSync("/cosign.pub"))).listen(8000)'
-      cat > /usr/local/bin/sign <<'END'
-#!/bin/sh -eu
-docker run --rm --user 0 -e COSIGN_PASSWORD= -v /github:/github ${cosign} sign --yes \
-  --key /github/cosign.key --tlog-upload=false --use-signing-config=false \
-  "$(docker image inspect --format '{{index .RepoDigests 0}}' "$1")"
+      mkdir /github ${FOLDER}
+      cat > /usr/local/bin/github <<'END'
+#!/bin/sh
+exec docker run --rm --user 0 -e COSIGN_PASSWORD= -v /github:/github -w /github ${cosign} "$@"
 END
-      chmod +x /usr/local/bin/sign
-      mkdir -p ${FOLDER}`);
+      cat > /usr/local/bin/digest <<'END'
+#!/bin/sh
+exec docker image inspect --format '{{index .RepoDigests 0}}' "$1"
+END
+      chmod +x /usr/local/bin/*
+      docker run -d --restart always -p ${GITHUB}:5000:5000 registry:3.1.3 >/dev/null
+      github generate-key-pair
+      docker run -d --restart always -p ${GITHUB}:80:8000 -v /github/cosign.pub:/cosign.pub:ro ${image} \
+        node -e 'require("http").createServer((_, r) => r.end(require("fs").readFileSync("/cosign.pub"))).listen(8000)'`);
     await docker(["cp", "deploy/.", `${name}:${FOLDER}`]);
     await vps.run(`cat > ${FOLDER}/compose.override.yaml <<'END'
 services:

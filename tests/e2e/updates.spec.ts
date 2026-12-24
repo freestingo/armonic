@@ -8,12 +8,15 @@ const test = base.extend<object, { vps: Vps }>({
     // biome-ignore lint/correctness/noEmptyPattern: Playwright insists on this argument
     async ({}, use) => {
       const vps = await startVps();
-      // The two commands from docs/install.md, except for the login to Tailscale.
-      await vps.release("1");
-      await vps.run("cd /opt/armonic && docker compose up --detach updater");
-      await vps.waitForVersion("1");
-      await use(vps);
-      await vps.remove();
+      try {
+        // Like in docs/install.md, except for the login to Tailscale.
+        await vps.release("1");
+        await vps.run("cd /opt/armonic && docker compose up --detach updater");
+        await vps.waitForVersion("1");
+        await use(vps);
+      } finally {
+        await vps.remove();
+      }
     },
     { scope: "worker", timeout: 180_000 },
   ],
@@ -67,6 +70,8 @@ test("If a new version doesn't start properly, the previous one returns with its
   expect(await vps.songs()).toEqual(["Prelude in C"]);
   const log = await vps.run("docker logs updater-armonic 2>&1");
   expect(log.split("Installing version 3")).toHaveLength(2);
+  // Old versions don't fill the disk.
+  await expect.poll(vps.versions).toEqual(["4"]);
   await caption(page, "Version 4 works, so the message is gone");
 });
 
@@ -115,7 +120,7 @@ test("If Tailscale restarts, Armonic can be reached again without me doing anyth
   await openPiano(page);
   await caption(page, "Tailscale restarts, and Armonic loses its connection");
   await vps.run("docker restart --time 0 tailscale-armonic");
-  await vps.waitForMessage("Tailscale can't reach the app, so the app restarts");
+  await vps.waitForMessage("Tailscale can't reach the app, so the app starts again");
   await vps.waitForVersion("4");
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("4");
