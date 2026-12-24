@@ -1,7 +1,7 @@
 import { caption } from "./film";
 import { test as base, expect } from "./fixtures";
 import { openPiano } from "./piano-page";
-import { BROKEN, startVps, type Vps } from "./vps";
+import { BROKEN, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
 
 const test = base.extend<object, { vps: Vps }>({
   vps: [
@@ -55,7 +55,7 @@ test("If a new version doesn't start properly, the previous one returns with its
   await vps.release("3", { command: BROKEN.crashes });
   await vps.waitForMessage("Version 3 didn't start properly, so version 2 is back");
   await page.reload();
-  await expect(notice).toContainText("Version 3 didn't start properly");
+  await expect(notice).toContainText("The update to version 3 didn't work");
   const today = new Date().toLocaleString("en-GB", { day: "numeric", month: "long" });
   await expect(notice).toContainText(`That was on ${today}`);
   await expect(page.getByTestId("version")).toHaveText("2");
@@ -90,6 +90,14 @@ test("A version that didn't come from an approved change isn't installed", async
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("4");
   await caption(page, "The VPS refuses it");
+
+  // An old version was approved once, but it may not understand the database any more.
+  await caption(page, "Someone publishes the old version 2 again");
+  await vps.makeLatest("2");
+  await vps.waitForMessage("Version 2 isn't installed, because it's older than version 4");
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("4");
+  await caption(page, "The VPS refuses that too");
 });
 
 test("If the VPS loses power in the middle of an update, the previous version returns with its database", async ({
@@ -109,7 +117,7 @@ test("If the VPS loses power in the middle of an update, the previous version re
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("4");
   await expect(page.getByRole("complementary", { name: "Failed update" })).toContainText(
-    "Version 6 didn't start properly",
+    "The update to version 6 didn't work",
   );
   expect(await vps.songs()).toEqual(["Prelude in C"]);
   await caption(page, "Version 4 is back, and the database too");
@@ -127,4 +135,27 @@ test("If Tailscale restarts, Armonic can be reached again without me doing anyth
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("4");
   await caption(page, "Armonic is back");
+});
+
+test("If even the previous version doesn't start any more, the next version still gets installed", async ({
+  page,
+  vps,
+}) => {
+  await vps.release("7", { command: STARTS_UNLESS_STUCK });
+  await vps.waitForVersion("7");
+  await openPiano(page);
+  await caption(page, "Version 8 is broken, and version 7 doesn't start any more either");
+  await vps.run("touch /opt/armonic/armonic-data/stuck");
+  await vps.release("8", { command: BROKEN.crashes });
+  await vps.waitForMessage(
+    "Version 8 didn't start properly, and version 7 doesn't start any more either",
+  );
+
+  await caption(page, "Version 9 is merged");
+  await vps.release("9");
+  await vps.waitForVersion("9");
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("9");
+  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  await caption(page, "Armonic is back, and the database too");
 });

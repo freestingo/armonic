@@ -35,7 +35,7 @@ After a minute or two, Armonic is at `https://armonic.<your tailnet>.ts.net` on 
 
 The updater looks for a new version every two minutes and installs it. It only accepts versions that GitHub built and signed from the `main` branch.
 
-Before each update it copies the database. If the new version doesn't start properly, the previous one returns with that copy, and Armonic shows a message. The version that failed isn't tried again.
+Before each update it copies the database. If the new version doesn't start properly, or the server loses power in the middle of the update, the previous version returns with that copy, and Armonic shows a message. The version that failed isn't tried again.
 
 | To find out | Look at |
 |---|---|
@@ -56,4 +56,4 @@ The updater replaces the app, but not the two files from step 1. When they chang
 | `updates/` | What went wrong with the last update, if anything |
 | `before-update/` | Only there during an update: what's needed to go back |
 
-To remove Armonic, run `docker compose down`, delete the folder, and remove the machine from Tailscale's list.
+To stop Armonic for a while, run `docker compose stop`. Stopping only the app isn't enough, because the updater starts it again. To remove Armonic, run `docker compose down`, delete the folder, and remove the machine from Tailscale's list.

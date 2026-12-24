@@ -61,7 +61,8 @@ function FailedUpdateNotice({ version, at }: FailedUpdate) {
       aria-label="Failed update"
       className="mx-6 rounded-lg border border-accent bg-accent/10 px-4 py-3"
     >
-      Version {version} didn't start properly, so the previous version is back with its database.
+      The update to version {version} didn't work, so the previous version is back with its
+      database.
       {/* The server may be in another time zone. */}
       <ClientOnly>
         {" That was on "}

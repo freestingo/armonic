@@ -8,6 +8,9 @@ const FOLDER = "/opt/armonic";
 const GITHUB = "10.99.0.1";
 const VERSIONS = `${GITHUB}:5000/armonic`;
 
+/** Starts normally, unless there's a file called "stuck" in the folder of the database. */
+export const STARTS_UNLESS_STUCK = `CMD ["sh", "-c", "test ! -e /data/stuck && exec node .output/server/index.mjs"]`;
+
 /** Commands for a version that doesn't start properly. Both of them ruin the database first. */
 export const BROKEN = {
   crashes: `CMD ["sh", "-c", "echo broken > /data/armonic.db; echo Something is wrong; exit 1"]`,
@@ -54,7 +57,13 @@ END
         docker push --quiet ${VERSIONS}:${version}
         ${signed ? `github sign --yes --key cosign.key --tlog-upload=false --use-signing-config=false $(digest ${VERSIONS}:${version})` : ""}
         # From here on it only exists at "GitHub", so the updater has to download it.
-        docker image rm ${VERSIONS}:${version} >/dev/null
+        docker image rm ${VERSIONS}:${version} >/dev/null`);
+      await vps.makeLatest(version);
+    },
+
+    /** Makes a published version the one that servers find. */
+    async makeLatest(version: string) {
+      await vps.run(`
         docker run --rm --interactive ${image} node --input-type=module - <<'END'
           const versions = "http://${GITHUB}:5000/v2/armonic/manifests";
           const accept = "application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json";

@@ -25,14 +25,16 @@ version_of() {
   docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" | cut -c 1-7
 }
 
+created() { docker image inspect --format '{{.Created}}' "$1" 2> /dev/null || true; }
+
 # Succeeds once the app says that it's healthy.
 start() {
   compose up --detach tailscale &&
     compose up --detach --no-deps --wait --wait-timeout "${START_LIMIT:-60}" app
 }
 
-# Keeps all that's needed to go back. It only counts once the folder has its final name, so
-# a power cut can't leave half a copy.
+# Keeps all that's needed to go back. It only counts while the folder has this exact name.
+# That's why it gets the name last and loses it first: a power cut can't leave half a copy.
 save() {
   rm -rf before-update.part &&
     mkdir before-update.part &&
@@ -40,7 +42,13 @@ save() {
     installed > before-update.part/image &&
     echo "$1" > before-update.part/new-image &&
     sync &&
-    mv before-update.part before-update
+    mv before-update.part before-update &&
+    sync
+}
+
+discard() {
+  mv before-update before-update.part
+  rm -rf before-update.part
 }
 
 go_back() {
@@ -54,20 +62,30 @@ go_back() {
   # The app shows this, and the version isn't tried again.
   echo "{\"version\": \"$(version_of "$failed")\", \"image\": \"$failed\", \"at\": \"$(date -u +%FT%TZ)\"}" > updates/failed.part
   mv updates/failed.part updates/failed.json
-  if [ -n "$previous" ]; then
-    start
+  sync
+  # Once the previous version runs, its database changes again, so the copy is only used once.
+  discard
+  if [ -z "$previous" ]; then
+    say "Version $(version_of "$failed") didn't start properly, and there is no version to go back to"
+  elif start; then
     say "Version $(version_of "$failed") didn't start properly, so version $(version_of "$previous") is back"
   else
-    say "Version $(version_of "$failed") didn't start properly, and there is no version to go back to"
+    say "Version $(version_of "$failed") didn't start properly, and version $(version_of "$previous") doesn't start any more either"
   fi
-  rm -rf before-update
 }
 
-# When Tailscale's container restarts, it gets a new network, and the app is left behind in
-# the old one: healthy, but out of reach. Creating the app again brings them together.
-reconnect() {
-  health=$(docker inspect --format '{{.State.Health.Status}}' app-armonic 2> /dev/null) || return 0
-  if [ "$health" = healthy ] &&
+keep_running() {
+  if [ -z "$(installed)" ]; then
+    return
+  fi
+  if [ -z "$(docker ps --quiet --filter name=^app-armonic$)" ]; then
+    say "The app isn't running, so it starts again"
+    start || say "It didn't start properly"
+    return
+  fi
+  # When Tailscale's container restarts, it gets a new network, and the app is left behind in
+  # the old one: healthy, but out of reach. Creating the app again brings them together.
+  if [ "$(docker inspect --format '{{.State.Health.Status}}' app-armonic)" = healthy ] &&
     docker exec tailscale-armonic true 2> /dev/null &&
     ! docker exec tailscale-armonic wget -q -T 10 -O /dev/null http://127.0.0.1:3000/api/health; then
     say "Tailscale can't reach the app, so the app starts again"
@@ -91,7 +109,7 @@ main() {
     say "The last update was interrupted"
     go_back
   fi
-  reconnect
+  keep_running
 
   docker pull --quiet "$newest" > /dev/null
   image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$newest" | grep "^${newest%:*}@" | tail -n 1)
@@ -100,6 +118,11 @@ main() {
   fi
 
   version=$(version_of "$image")
+  # An older version may not understand the database any more.
+  if expr "$(created "$image")" '<' "$(created "$(installed)")" > /dev/null; then
+    say "Version $version isn't installed, because it's older than version $(version_of "$(installed)")"
+    return 1
+  fi
   # shellcheck disable=SC2086 # these are several options
   if ! problem=$(docker run --rm "$cosign" verify $signed_by "$image" 2>&1 > /dev/null); then
     say "Version $version isn't installed, because its signature couldn't be confirmed: $(echo "$problem" | tail -n 1)"
@@ -121,7 +144,7 @@ main() {
     return
   fi
   previous=$(cat before-update/image)
-  rm -rf before-update
+  discard
   say "Version $version runs"
   # Older versions only take up space: the one before this, and any that failed.
   [ -z "$previous" ] || docker image rm "$previous" > /dev/null || true
