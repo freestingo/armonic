@@ -2,16 +2,16 @@
 //
 //   pnpm film
 //
-// It needs ffmpeg and the image built by `pnpm image`. The result is in videos/, with a
-// comment for the PR that shows both.
+// It needs ffmpeg and the image built by `pnpm image`. The result is a web page in
+// videos/page/, with a comment for the PR that links to it.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { commentWithLink, videoPage } from "./video-page.mjs";
 
 const TESTS = "tests/e2e";
 const TOUR = "Tour of the main features";
 const TOUR_LIMIT = 60;
-// GitHub's free plan takes videos of up to 10 MB.
-const LARGEST_FILE = 9 * 1024 * 1024;
+const PAGE = "videos/page";
 // The recorder sees the screen a little late, so the sound has to wait for the picture.
 const PICTURE_DELAY = 60;
 
@@ -62,7 +62,6 @@ function film(titles, output) {
     throw new Error(`Filmed ${scenes.length} of ${titles.length} tests`);
   }
   const seconds = scenes.reduce((sum, scene) => sum + scene.seconds, 0);
-  const bitrate = Math.min(2_000_000, Math.floor((LARGEST_FILE * 8) / seconds) - 160_000);
   const inputs = scenes.flatMap(({ path }) => ["-i", `${path}.webm`, "-i", `${path}.wav`]);
   const parts = scenes.map((scene, i) => {
     const delay = Math.max(0, Math.round(scene.soundStartsAfter + PICTURE_DELAY));
@@ -76,33 +75,35 @@ function film(titles, output) {
     ...["-v", "error", "-y", ...inputs],
     ...["-filter_complex", `${parts.join("")}${order}concat=n=${scenes.length}:v=1:a=1[v][a]`],
     ...["-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast"],
-    ...["-b:v", `${bitrate}`, "-maxrate", `${bitrate}`, "-bufsize", `${2 * bitrate}`],
+    ...["-crf", "25", "-maxrate", "2M", "-bufsize", "4M"],
     ...["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output],
   ]);
   console.log(`${output}: ${scenes.length} scenes, ${Math.round(seconds)} seconds`);
-  return seconds;
+  let startsAt = 0;
+  return scenes.map(({ title, seconds: length }) => {
+    startsAt += length;
+    return { title, startsAt: Number((startsAt - length).toFixed(2)), seconds: length };
+  });
 }
 
-mkdirSync("videos", { recursive: true });
+rmSync("videos", { recursive: true, force: true });
+mkdirSync(PAGE, { recursive: true });
 const titles = newTitles();
-const comment = ["<!-- videos -->"];
-if (titles.length > 0) {
-  film(titles, "videos/new-tests.mp4");
-  comment.push(
-    "## What's new, filmed from its tests",
-    "![](videos/new-tests.mp4)",
-    titles.map((title, i) => `${i + 1}. ${title}`).join("\n"),
-  );
-} else {
-  rmSync("videos/new-tests.mp4", { force: true });
-  comment.push("This PR adds no end-to-end tests, so there's only the tour.");
+const scenes = titles.length > 0 ? film(titles, `${PAGE}/new-tests.mp4`) : [];
+const [tour] = film([TOUR], `${PAGE}/tour.mp4`);
+if (tour.seconds > TOUR_LIMIT) {
+  throw new Error(`The tour lasts ${Math.round(tour.seconds)} seconds, but may last ${TOUR_LIMIT}`);
 }
-const tourSeconds = film([TOUR], "videos/tour.mp4");
-if (tourSeconds > TOUR_LIMIT) {
-  throw new Error(`The tour lasts ${Math.round(tourSeconds)} seconds, but may last ${TOUR_LIMIT}`);
-}
-comment.push("## Tour of the main features", "![](videos/tour.mp4)");
-comment.push(
-  `<sub>Filmed with sound from commit ${(process.env.APP_VERSION ?? "local").slice(0, 7)}.</sub>`,
-);
-writeFileSync("videos/comment.md", `${comment.join("\n\n")}\n`);
+const moment = `${tour.seconds * 0.7}`;
+run("ffmpeg", [
+  ...["-v", "error", "-y", "-ss", moment, "-i", `${PAGE}/tour.mp4`, "-frames:v", "1"],
+  `${PAGE}/poster.jpg`,
+]);
+
+const pr = {
+  number: process.env.PR ?? "0",
+  commit: process.env.APP_VERSION ?? run("git", ["rev-parse", "HEAD"]).trim(),
+};
+writeFileSync(`${PAGE}/index.html`, videoPage({ pr, scenes }));
+writeFileSync(`${PAGE}/commit.txt`, pr.commit);
+writeFileSync("videos/comment.md", commentWithLink({ pr, scenes }));

@@ -27,8 +27,8 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 |---|---|---|
 | F1 | Every PR runs the type checks, unit tests and end-to-end tests on a fresh GitHub machine, against the Docker image that would ship. | The list of checks on every PR |
 | F2 | A PR with a failing check can't be merged. | A PR broken on purpose, with merging blocked |
-| F3 | Each PR shows a video with sound, recorded from its new tests, with a title card per criterion. A new push replaces it. | The keyboard PR's own video |
-| F4 | Each PR shows a tour video of the main features, at most one minute long. | The keyboard PR |
+| F3 | Each PR links to a page with a video with sound, recorded from its new tests, with a title card per criterion. A new push replaces it. | The keyboard PR's own video |
+| F4 | The same page shows a tour video of the main features, at most one minute long. | The keyboard PR |
 | F5 | The AI opens PRs under its own name. They can't be merged without my approval, and a new push cancels it. | A PR where each step is tried |
 | F6 | A second AI session reviews each PR, summarises it in plain language, and blocks the merge if it finds something serious or doesn't finish. | A PR with a planted bug and a weakened test, both caught |
 | F7 | At most ten minutes after a merge, the new version runs on my VPS without me doing anything. | The version shown in the app matches the merge |

@@ -67,6 +67,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - name: Film the new tests and the tour
         if: github.event_name == 'pull_request'
+        env:
+          PR: ${{ github.event.pull_request.number }}
         run: |
           git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
           pnpm film
@@ -76,7 +78,7 @@ jobs:
         with:
           name: videos
           path: |
-            videos/*.mp4
+            videos/page/
             videos/comment.md
           if-no-files-found: error
       - name: Keep the report of a failed run
@@ -89,37 +91,66 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
-  # Runs no code from the PR, because this job has write access: GitHub only lets a
-  # token attach files if it may write to the repo. The rules on main still apply to it.
+  # Publishes the page with the videos and links to it on the PR. It runs no code from the
+  # PR, because it has write access to the repo. The rules on main apply to it too.
   videos:
-    name: Show the videos on the PR
+    name: Show the videos of the PR
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
     needs: app
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
+    # Two PRs publishing at once would overwrite each other's pages.
+    concurrency:
+      group: videos
     permissions:
       contents: write
       pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    defaults:
+      run:
+        shell: bash
     steps:
+      - name: Get the pages of all PRs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: videos
+          path: pages
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: videos
-          path: videos
-      - name: Replace the videos of the last push
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        shell: bash
+          path: new
+      - name: Publish the page
+        working-directory: pages
+        run: |
+          rm -rf "pr-$PR" && mv ../new/page "pr-$PR"
+          # Only the latest 30 PRs keep their videos, and there's no history, so that the
+          # repo doesn't grow forever.
+          ls -d pr-* | sort -t - -k 2 -n | head -n -30 | xargs -r rm -rf
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --quiet --orphan fresh
+          git add --all
+          git commit --quiet --message "Show the videos of PR $PR"
+          git push --quiet --force origin HEAD:videos
+      - name: Wait until the page is online
+        run: |
+          for attempt in $(seq 1 60); do
+            online=$(curl --silent --fail "https://freestingo.github.io/armonic/pr-$PR/commit.txt?$attempt" || true)
+            if [ "$online" = "$APP_VERSION" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "The page wasn't online after five minutes" && exit 1
+      - name: Link to the page on the PR
         run: |
           gh api "repos/$GH_REPO/issues/$PR/comments" --paginate --jq '.[] |
             select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- videos -->"))) | .id' |
             while read -r comment; do gh api -X DELETE "repos/$GH_REPO/issues/comments/$comment"; done
-          attach=()
-          for video in videos/*.mp4; do attach+=(--attach "$video"); done
-          gh pr comment "$PR" --body-file videos/comment.md "${attach[@]}"
+          gh pr comment "$PR" --body-file new/comment.md
 
   # The one check that the merge rules ask for. It fails unless every job above passed.
   all:
