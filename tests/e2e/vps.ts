@@ -51,6 +51,8 @@ export async function startVps() {
         docker build --quiet --tag ${VERSIONS}:${version} - >/dev/null <<'END'
 FROM ${image}
 ENV APP_VERSION=${version}
+# A layer of its own gives the version a date of its own, as every build on GitHub does.
+RUN date > /tmp/built
 LABEL org.opencontainers.image.revision=${version}
 ${command}
 END
