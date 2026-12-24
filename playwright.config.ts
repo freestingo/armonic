@@ -10,6 +10,7 @@ export default defineConfig({
   reporter: process.env.CI
     ? [["list"], ["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
-  use: { trace: "retain-on-failure", video: "retain-on-failure" },
+  // Both of these record the screen at a small size, which would then be forced onto the film.
+  use: process.env.FILM ? {} : { trace: "retain-on-failure", video: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

@@ -87,6 +87,31 @@ export class Heard {
     return part.reduce((max, v, i) => (i ? Math.max(max, Math.abs(v - (part[i - 1] ?? 0))) : 0), 0);
   }
 
+  /** The sound as a stereo WAV file. */
+  toWav() {
+    const file = Buffer.alloc(44 + this.left.length * 4);
+    file.write("RIFF", 0);
+    file.writeUInt32LE(file.length - 8, 4);
+    file.write("WAVEfmt ", 8);
+    file.writeUInt32LE(16, 16);
+    file.writeUInt16LE(1, 20);
+    file.writeUInt16LE(2, 22);
+    file.writeUInt32LE(this.rate, 24);
+    file.writeUInt32LE(this.rate * 4, 28);
+    file.writeUInt16LE(4, 32);
+    file.writeUInt16LE(16, 34);
+    file.write("data", 36);
+    file.writeUInt32LE(file.length - 44, 40);
+    this.left.forEach((value, i) => {
+      const sides = [value, this.right[i] ?? 0];
+      sides.forEach((side, s) => {
+        const limited = Math.max(-1, Math.min(1, side));
+        file.writeInt16LE(Math.round(limited * 32767), 44 + i * 4 + s * 2);
+      });
+    });
+    return file;
+  }
+
   #part(from: number, to: number) {
     const index = (time: number) =>
       Math.min(

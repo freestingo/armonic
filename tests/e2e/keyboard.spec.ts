@@ -1,23 +1,8 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { key, openPiano, pressAndHold } from "./piano-page";
 
-const key = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
-
-/** Presses the mouse on a key and keeps it down. `height` goes from 0 (back) to 1 (front). */
-async function pressAndHold(page: Page, target: Locator, height = 0.8) {
-  const box = await target.boundingBox();
-  if (!box) {
-    throw new Error("The key isn't on the screen");
-  }
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height * height);
-  await page.mouse.down();
-}
-
-async function openPiano(page: Page) {
-  await page.goto("/");
-  await expect(key(page, "C4")).toBeEnabled({ timeout: 20_000 });
-}
 
 test("When I open Armonic, I see a full 88-key piano, from the lowest A to the highest C, that fits my laptop screen without scrolling", async ({
   page,

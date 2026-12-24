@@ -1,0 +1,45 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import type { Page, TestInfo } from "@playwright/test";
+import type { Heard } from "./sound";
+
+export const FILMING = Boolean(process.env.FILM);
+const FOLDER = "videos/scenes";
+const TITLE_CARD = 3500;
+
+/**
+ * Films a test with its sound: a title card with the test's title, then the test itself.
+ * `pnpm film` turns the scenes into the videos shown on a PR.
+ */
+export async function filmTest(
+  page: Page,
+  sound: { heard(): Promise<Heard> },
+  testInfo: TestInfo,
+  runTest: () => Promise<void>,
+) {
+  await mkdir(FOLDER, { recursive: true });
+  testInfo.setTimeout(testInfo.timeout + 60_000);
+  const scene = `${FOLDER}/${String(testInfo.line).padStart(4, "0")}-${testInfo.testId}`;
+  let firstFrame = 0;
+  await page.screencast.start({
+    path: `${scene}.webm`,
+    size: { width: 1280, height: 720 },
+    fps: 30,
+    onFrame: ({ timestamp }) => {
+      firstFrame ||= timestamp;
+    },
+  });
+  // Only the pointer. Labels would hold up every action and break the rhythm of the music.
+  await page.screencast.showActions({
+    cursor: "pointer",
+    duration: 1,
+    style: { title: "display: none", highlight: "display: none" },
+  });
+  await page.screencast.showChapter(testInfo.title, { duration: TITLE_CARD });
+  await runTest();
+  await page.waitForTimeout(700);
+  const heard = await sound.heard();
+  await page.screencast.stop();
+  await writeFile(`${scene}.wav`, heard.toWav());
+  const about = { title: testInfo.title, soundStartsAfter: heard.startedAt - firstFrame };
+  await writeFile(`${scene}.json`, JSON.stringify(about));
+}

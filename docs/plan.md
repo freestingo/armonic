@@ -79,8 +79,8 @@ Accuracy matters more than speed. Processing may take hours.
 
 - The laptop comes first. The phone, in landscape, follows in stage 4.
 - Everything that makes sound runs off one audio clock. In the listening test, separate players drifted up to 128 ms apart, which sounds like doubled notes. The target is to keep the original and the MIDI within 20 ms of each other at every speed, checked by a test.
-- Candidate libraries, both MIT: `smplr` for the piano and `signalsmith-stretch` for changing speed.
-- The samples are the Splendid Grand Piano: public domain, four velocity layers, about 73 MB as FLAC. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
+- Armonic plays the piano with its own small player. The candidate for changing speed is `signalsmith-stretch` (MIT).
+- The samples are the Splendid Grand Piano: public domain, four velocity layers. Armonic uses 116 of its recordings, one for about every third key, which are 11 MB to load and take about 300 MB of memory. All of them would have taken over 500 MB. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
 - Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together.
 
 ## How a change gets made
@@ -116,7 +116,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 ## Rules for a public repo
 
 - No secrets in the repo, in test results or in caches. Anyone can read all three.
-- Claude's GitHub action only responds to people with write access, which is its default.
+- Claude's GitHub action only responds to people with write access, which is its default. The reviewer also needs the owner's permission in an Actions policy, because GitHub blocks its kind of trigger on public repos. `.github/policies/ai-reviewer.json` is a copy of that policy.
 - No copyrighted music in the repo, the tests or the videos.
 - No RoFormer weights in the repo or a Docker image.
 - Dependencies have exact versions and must be at least a week old, because TanStack's npm packages were hijacked in May 2026 to steal credentials. This is a default, not a law. When waiting would cost real development or user experience, an exception is made on purpose. It names the exact version and the reason, and the PR mentions it.

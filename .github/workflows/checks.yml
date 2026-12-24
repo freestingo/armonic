@@ -62,6 +62,23 @@ jobs:
         run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: End-to-end tests
         run: pnpm test:e2e
+      - name: Install ffmpeg
+        if: github.event_name == 'pull_request'
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - name: Film the new tests and the tour
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+          pnpm film
+      - name: Keep the videos
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: videos
+          path: |
+            videos/*.mp4
+            videos/comment.md
+          if-no-files-found: error
       - name: Keep the report of a failed run
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -72,17 +89,51 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+  # Runs no code from the PR, because this job may write to it.
+  videos:
+    name: Show the videos on the PR
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    needs: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: videos
+          path: videos
+      - name: Replace the videos of the last push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          gh api "repos/$GH_REPO/issues/$PR/comments" --paginate --jq '.[] |
+            select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- videos -->"))) | .id' |
+            while read -r comment; do gh api -X DELETE "repos/$GH_REPO/issues/comments/$comment"; done
+          attach=()
+          for video in videos/*.mp4; do attach+=(--attach "$video"); done
+          gh pr comment "$PR" --body-file videos/comment.md "${attach[@]}"
+
   # The one check that the merge rules ask for. It fails unless every job above passed.
   all:
     name: All checks
     if: always()
-    needs: [code, app]
+    needs: [code, app, videos]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Every job passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RESULTS: ${{ needs.code.result }} ${{ needs.app.result }}
+          VIDEOS: ${{ needs.videos.result }}
         run: |
-          echo "Results: $RESULTS"
+          echo "Results: $RESULTS, videos: $VIDEOS"
           for result in $RESULTS; do [ "$result" = "success" ] || exit 1; done
+          # There are no videos on main, or on PRs from other people's copies of the repo.
+          [ "$VIDEOS" = "success" ] || [ "$VIDEOS" = "skipped" ]

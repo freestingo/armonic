@@ -1,4 +1,5 @@
 import { test as base, expect } from "@playwright/test";
+import { FILMING, filmTest } from "./film";
 import { listenTo } from "./sound";
 
 type Fixtures = {
@@ -7,6 +8,7 @@ type Fixtures = {
   noHiddenProblems: undefined;
   /** Hears what the page plays. */
   sound: Awaited<ReturnType<typeof listenTo>>;
+  film: undefined;
 };
 
 // Every test also fails if the page logs an error, crashes, or contacts another website.
@@ -18,6 +20,16 @@ export const test = base.extend<Fixtures>({
   sound: async ({ page }, use) => {
     await use(await listenTo(page));
   },
+  film: [
+    async ({ page, sound }, use, testInfo) => {
+      if (FILMING) {
+        await filmTest(page, sound, testInfo, () => use(undefined));
+      } else {
+        await use(undefined);
+      }
+    },
+    { auto: true },
+  ],
   noHiddenProblems: [
     async ({ page, baseURL, expectedProblems }, use) => {
       const problems: string[] = [];
