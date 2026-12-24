@@ -39,7 +39,7 @@ flowchart LR
 
 | Part | Runs on | Built with |
 |---|---|---|
-| Web app and server | VPS, in Docker with a Tailscale sidecar | TanStack Start (client-rendered), React, TypeScript, Tailwind, shadcn/ui |
+| Web app and server | VPS, in Docker with a Tailscale sidecar | TanStack Start (client-rendered), Nitro, React, TypeScript, Tailwind, shadcn/ui |
 | Database | The VPS's own disk, because SQLite is unreliable on network drives | SQLite through Drizzle |
 | Audio folder | Any folder chosen at installation, including a network drive | Originals as uploaded, stems as FLAC |
 | Worker | The owner's laptop, in Docker | Python, `audio-separator`, Transkun |
@@ -94,7 +94,7 @@ Accuracy matters more than speed. Processing may take hours.
 
 PRs with nothing new to see, such as dependency updates, are approved on two things: a tour video of the main features, up to a minute long and recorded on every PR, and a plain-language summary from the reviewing AI.
 
-The AI works under its own GitHub identity, a GitHub App with access to this repo only. The repo requires the owner's approval, and a new push cancels it. The merge command is also blocked in the project's Claude settings.
+The AI works under its own GitHub identity, a GitHub App with access to this repo only. The repo requires the owner's approval, and a new push cancels it. The owner is the code owner of every file, because GitHub would otherwise also count an approval from the AI's app. The merge command is also blocked in the project's Claude settings.
 
 ## Tests
 
@@ -119,7 +119,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 - Claude's GitHub action only responds to people with write access, which is its default.
 - No copyrighted music in the repo, the tests or the videos.
 - No RoFormer weights in the repo or a Docker image.
-- Dependencies have exact versions and must be at least a week old. TanStack's npm packages were hijacked in May 2026 to steal credentials.
+- Dependencies have exact versions and must be at least a week old, because TanStack's npm packages were hijacked in May 2026 to steal credentials. This is a default, not a law. When waiting would cost real development or user experience, an exception is made on purpose. It names the exact version and the reason, and the PR mentions it.
 - The AI works from the current TanStack Start documentation, because version 1.0 only dates from October 2026. The piano roll, audio and job queue contain no framework code, so the framework could be replaced.
 
 ## Stages
@@ -140,6 +140,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | MuScriptor left out | Using it for transcription | It has no velocity or pedal, and its weights are non-commercial |
 | One shared library, no login | A library per person | Only trusted people have access, and Tailscale controls that |
 | TanStack Start and SQLite | A .NET backend, or Next.js | One language from database to screen, and little need for server-rendered pages |
+| Deliberate exceptions to the one-week rule for packages | No exceptions | The rule should protect the project, not hold it back. Nitro was the first exception |
 | Falling notes | A sideways piano roll | Keys are large enough to click and look like a real keyboard |
 | View-only | Editing notes in version 1 | Real use will show what kind of editing is worth building |
 | Videos recorded from the tests | Videos filmed by the AI | They can't go out of date or show only what the AI chose |

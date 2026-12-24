@@ -18,3 +18,13 @@ it("GitHub workflows only use actions pinned to an exact commit", () => {
   );
   expect(loose).toEqual([]);
 });
+
+it("every exception to the one-week rule names an exact version and gives a reason", () => {
+  const settings = readFileSync("pnpm-workspace.yaml", "utf8");
+  const list = settings.match(/^minimumReleaseAgeExclude:\n((?: +.*\n)*)/m)?.[1] ?? "";
+  const unclear = list
+    .split("\n")
+    .filter((line) => line.trim())
+    .filter((line) => !/^ +- (@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+ # \S.+$/.test(line));
+  expect(unclear).toEqual([]);
+});

@@ -34,7 +34,7 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 | F7 | At most ten minutes after a merge, the new version runs on my VPS without me doing anything. | The version shown in the app matches the merge |
 | F8 | If a new version doesn't start properly, the previous one returns with its database and the app tells me. | A release broken on purpose, tried on the VPS before it holds real songs |
 | F9 | I can open Armonic on my laptop and phone through Tailscale, and it doesn't answer on the VPS's public address. | Both devices, plus a request from outside |
-| F10 | Installing a package version that is less than a week old fails. | A test in the checks |
+| F10 | Installing a package version that is less than a week old fails, unless that exact version is listed as an exception with a reason. | A test in the checks |
 
 ## What the owner needs to do
 

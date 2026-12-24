@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "start": "srvx --prod --port 3000 -s ../client dist/server/server.js",
+    "start": "node .output/server/index.mjs",
     "check": "pnpm check:types && pnpm check:style && pnpm test:unit && pnpm test:packages",
     "check:types": "tsc --noEmit",
     "check:style": "biome check",
@@ -24,8 +24,7 @@
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-start": "1.170.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "srvx": "1.0.10"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
@@ -35,6 +34,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "nitro": "3.0.26122300",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.4",

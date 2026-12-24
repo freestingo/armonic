@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 afterAll(() => registry.stop());
 
-describe("Installing a package version that is less than a week old fails", () => {
+describe("Installing a package version that is less than a week old fails, unless it is listed as an exception", () => {
   it("refuses to add a version published six days ago", async () => {
     await using project = await createProject();
     const result = await project.pnpm("add", `${PACKAGE}@1.1.0`);
@@ -35,12 +35,29 @@ describe("Installing a package version that is less than a week old fails", () =
     expect(result.exitCode).not.toBe(0);
   });
 
+  it("installs a version published six days ago once it is listed as an exception", async () => {
+    await using project = await createProject();
+    await listAsException(project.path(SETTINGS), `${PACKAGE}@1.1.0`);
+    const result = await project.pnpm("add", `${PACKAGE}@1.1.0`);
+    expect(result, result.output).toMatchObject({ exitCode: 0 });
+  });
+
   it("installs a version published eight days ago", async () => {
     await using project = await createProject();
     const result = await project.pnpm("add", `${PACKAGE}@1.0.0`);
     expect(result, result.output).toMatchObject({ exitCode: 0 });
   });
 });
+
+async function listAsException(settingsPath: string, version: string) {
+  const list = "minimumReleaseAgeExclude:";
+  const entry = `${list}\n  - ${version} # needed for this test`;
+  const settings = await readFile(settingsPath, "utf8");
+  await writeFile(
+    settingsPath,
+    settings.includes(list) ? settings.replace(list, entry) : `${settings}\n${entry}\n`,
+  );
+}
 
 /** An empty project with Armonic's own pnpm settings, using the fake registry. */
 async function createProject() {

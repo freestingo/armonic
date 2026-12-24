@@ -35,7 +35,7 @@ The owner approves changes by watching videos and reading summaries, not by read
 - **Import `test` from `tests/e2e/fixtures.ts`** in every end-to-end test. It fails the test if the page logs an error, crashes or contacts another website.
 - **TanStack Start is newer than you may remember.** Read the guide that ships with the installed version first: `node_modules/@tanstack/react-start/skills/react-start/SKILL.md`.
 - **Loaders run in the browser as well as on the server.** Code that must stay on the server goes into a server function or a server route.
-- **The app runs on `srvx`, without Nitro.** Nitro 3 left its release candidate phase in the week this was set up.
-- **Packages have exact versions that are at least a week old.** pnpm enforces this. Don't add exceptions without the owner's approval.
+- **The app runs on Nitro 3**, which puts the whole server into `.output`. It only became stable in December 2026, so check its current documentation.
+- **Packages have exact versions that are at least a week old, by default.** pnpm enforces the week. Don't follow it blindly: when waiting would cost real development or user experience, make an exception on purpose. Check that the release is genuine, list the exact version with its reason in `pnpm-workspace.yaml`, and mention it in the PR.
 - **GitHub actions are pinned to a commit.** A test checks this.
 - **The piano roll, the audio and the job queue stay free of framework imports**, so that the framework can be replaced.
