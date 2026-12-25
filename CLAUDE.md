@@ -9,7 +9,7 @@ The owner approves changes by watching videos and reading summaries, not by read
 1. Only build what has approved criteria. If there are none, write them as plain sentences in a GitHub issue and wait for the owner's approval.
 2. Turn each criterion into one end-to-end test with the criterion's own wording as its title. Run it and see it fail before you build the feature.
 3. Work on a branch, never on `main`.
-4. Before you push, run `pnpm check`, `pnpm image` and `pnpm test:e2e`.
+4. Before you push, run `pnpm check`, `pnpm image` and `pnpm test:e2e`. If the change touches the worker or how the app talks to it, also run `pnpm check:worker`, `pnpm image:worker` and `pnpm test:models`.
 5. Commit, push and open the PR under the AI's own identity, as a draft:
 
    ```bash
@@ -35,16 +35,18 @@ The owner approves changes by watching videos and reading summaries, not by read
 
 - **The end-to-end tests run against the Docker image**, because that is what ships. While you work, `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e` tests a running `pnpm dev` instead. Run them against the image before you push.
 - **Prove that a new test can fail.** Break the app on purpose and run it. That has exposed weak tests more than once.
+- **The worker for the laptop is in `worker/`**, in Python. Everything for it runs in Docker, so you don't need Python or uv yourself. `pnpm fix:worker` formats its code, and updates `uv.lock` after a change to `pyproject.toml`.
+- **The real models have a pass mark** in `tests/e2e/accuracy.ts`. It's the owner's decision, like a test. `scripts/make-known-song.mjs` makes the music for it.
 - **The update tests install Armonic on a throwaway server** with its own Docker, using the real files from `deploy/`. They take over a minute. Run only them with `pnpm exec playwright test --project=updates --no-deps`.
 - **A merge goes live within minutes**, but changes to `deploy/` don't install themselves. Say so in the PR. After the merge, they have to be copied to the server as described in `docs/install.md`.
 - **Import `test` from `tests/e2e/fixtures.ts`** in every end-to-end test. It fails the test if the page logs an error, crashes or contacts another website. Tests that change the library or something on the server import it from `tests/e2e/armonic.ts` instead, which adds an Armonic of their own, with an empty library, in a container that they can change.
 - **The database only changes through `CHANGES`** in `src/server/schema.ts`. Add to the end of that list, because servers have already run the others.
 - **Tests can hear.** The `sound` fixture records what the page plays, so that a test can measure pitch, loudness, delay and clicks. Prove audible things with it.
-- **`pnpm film` makes the videos for the PR**, from the tests that `main` doesn't have yet and from `tests/e2e/tour.spec.ts`. It needs ffmpeg. Give every main feature a short moment in the tour, which may last a minute at most. Watch the videos before you mark a PR as ready.
+- **`pnpm film` makes the videos for the PR**, from the tests that `main` doesn't have yet and from `tests/e2e/tour.spec.ts`. `fastForward` in `tests/e2e/film.ts` shortens long waits in them. It needs ffmpeg. Give every main feature a short moment in the tour, which may last a minute at most. Watch the videos before you mark a PR as ready.
 - **TanStack Start is newer than you may remember.** Read the guide that ships with the installed version first: `node_modules/@tanstack/react-start/skills/react-start/SKILL.md`.
 - **Pages are built in the browser** (`ssr: false` in `src/routes/__root.tsx`), and loaders only run there. Code that must stay on the server goes into a server function or a server route.
 - **The app runs on Nitro 3**, which puts the whole server into `.output`. It only became stable in December 2026, so check its current documentation.
-- **Packages have exact versions that are at least a week old, by default.** pnpm enforces the week. Don't follow it blindly: when waiting would cost real development or user experience, make an exception on purpose. Check that the release is genuine, list the exact version with its reason in `pnpm-workspace.yaml`, and mention it in the PR.
+- **Packages have exact versions that are at least a week old, by default.** pnpm enforces the week for the app, and uv for the worker. Don't follow it blindly: when waiting would cost real development or user experience, make an exception on purpose. Check that the release is genuine, list the exact version with its reason in `pnpm-workspace.yaml` or `worker/pyproject.toml`, and mention it in the PR.
 - **GitHub actions are pinned to a commit.** A test checks this. Check changed workflows with [actionlint](https://github.com/rhysd/actionlint), because some of them only run after the merge. Its version 1.7.12 wrongly rejects `queue`, which GitHub has supported since May 2026.
 - **The reviewer always runs from `main`.** Changes to `.github/review/` or `.github/workflows/review.yml` only take effect after they're merged.
 - **The piano roll, the audio and the job queue stay free of framework imports**, so that the framework can be replaced.

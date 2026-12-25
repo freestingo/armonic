@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const UPDATES = "**/updates.spec.ts";
+const MODELS = "**/models.spec.ts";
 const SONGS = [
   "**/songs.spec.ts",
   "**/folder.spec.ts",
@@ -27,7 +28,7 @@ export default defineConfig({
     video: process.env.FILM ? "off" : "retain-on-failure",
   },
   projects: [
-    { name: "app", testIgnore: [UPDATES, ...SONGS], use: { ...devices["Desktop Chrome"] } },
+    { name: "app", testIgnore: [UPDATES, MODELS, ...SONGS], use: { ...devices["Desktop Chrome"] } },
     // Each of these starts an Armonic of its own, and the updates even install a whole server.
     // That's a lot of work for the machine, and would disturb the tests that measure sound, so
     // they wait until those are done.
@@ -43,6 +44,14 @@ export default defineConfig({
       testMatch: UPDATES,
       dependencies: ["songs"],
       timeout: 90_000,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // The real models need the worker's image and minutes of hard work for ten seconds of music,
+    // so they have a command of their own: `pnpm test:models`.
+    {
+      name: "models",
+      testMatch: MODELS,
+      timeout: 300_000,
       use: { ...devices["Desktop Chrome"] },
     },
   ],

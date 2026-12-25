@@ -1,0 +1,6 @@
+*
+!armonic_worker
+!tests
+!pyproject.toml
+!uv.lock
+**/__pycache__

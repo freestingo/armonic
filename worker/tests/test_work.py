@@ -1,0 +1,147 @@
+"""A step from start to finish. Small programs stand in for the ones with the models."""
+
+import sys
+import time
+
+import pytest
+
+from armonic_worker import __main__ as worker
+from armonic_worker import reports, steps
+from armonic_worker.reports import Reports
+
+STEP = {"song": "abc", "stage": "separate", "recording": "original.mp3", "seconds": 10}
+SAVES_RESULTS = """
+import pathlib, sys
+folder = pathlib.Path(sys.argv[1])
+assert (folder / "original.mp3").read_bytes() == b"music"
+print('{"share": 0}', flush=True)
+(folder / "backing.flac").write_text("backing")
+(folder / "piano.flac").write_text("piano")
+print('{"share": 1}', flush=True)
+"""
+
+
+@pytest.fixture
+def program(armonic, monkeypatch):
+    """Runs this program for every step, and reports ten times a second."""
+    armonic.always["GET songs/abc/original.mp3"] = (200, b"music")
+    monkeypatch.setattr(reports, "EVERY", 0.1)
+
+    def use(code: str):
+        monkeypatch.setattr(
+            steps, "command", lambda stage, recording, folder: [sys.executable, "-c", code, folder]
+        )
+
+    return use
+
+
+def test_it_does_a_step_and_hands_in_the_results(armonic, server, program):
+    program(SAVES_RESULTS)
+    worker.work(server, STEP)
+    assert armonic.requests() == [
+        "GET songs/abc/original.mp3",
+        "PUT songs/abc/backing.flac",
+        "PUT songs/abc/piano.flac",
+        "POST songs/abc/finish",
+    ]
+    assert dict(armonic.asked)["PUT songs/abc/piano.flac"] == b"piano"
+    assert armonic.told("POST songs/abc/finish") == [{"stage": "separate"}]
+    # A report after that would count for the next step.
+    assert armonic.asked[-1][0] == "POST songs/abc/finish"
+
+
+@pytest.mark.parametrize(
+    ("code", "reason"),
+    [
+        ("""print('{"problem": "It is too quiet."}')""", "It is too quiet."),
+        ("import os, signal; os.kill(os.getpid(), signal.SIGKILL)", steps.OUT_OF_MEMORY),
+        ("raise SystemExit(1)", steps.UNEXPECTED),
+    ],
+)
+def test_it_says_why_a_song_failed(armonic, server, program, code, reason):
+    program(code)
+    worker.work(server, STEP)
+    assert armonic.told("POST songs/abc/fail") == [{"reason": reason}]
+    assert "POST songs/abc/finish" not in armonic.requests()
+
+
+def test_a_mistake_in_the_worker_itself_does_not_stop_it(armonic, server, program):
+    program("pass")  # It says that it's done, but there are no results.
+    worker.work(server, STEP)
+    [said] = armonic.told("POST songs/abc/fail")
+    assert said["reason"].startswith(steps.UNEXPECTED)
+    assert "backing.flac" in said["reason"]
+
+
+def test_too_little_memory_has_a_reason_of_its_own():
+    assert steps.reason(MemoryError()) == steps.OUT_OF_MEMORY
+    pytorch = "DefaultCPUAllocator: can't allocate memory: you tried to allocate 99 bytes"
+    assert steps.reason(RuntimeError(pytorch)) == steps.OUT_OF_MEMORY
+    assert steps.reason(ValueError("Seven")) == f"{steps.UNEXPECTED} (ValueError: Seven)"
+
+
+def test_it_stops_at_once_when_the_song_is_deleted(armonic, server, program):
+    program("import time; time.sleep(60)")
+    armonic.answers["POST songs/abc/progress"] += [(204, b""), (204, b"")]
+    armonic.always["POST songs/abc/progress"] = (410, {"problem": "It was deleted"})
+    start = time.monotonic()
+    worker.work(server, STEP)
+    assert time.monotonic() - start < 5
+    # The song may still exist, if another laptop was faster. It hasn't failed then.
+    assert armonic.requests() == ["GET songs/abc/original.mp3"]
+
+
+def test_the_work_goes_on_while_armonic_is_away(armonic, server, program):
+    program("import time; time.sleep(0.5)" + SAVES_RESULTS)
+    armonic.always["POST songs/abc/progress"] = (502, b"")
+    armonic.answers["PUT songs/abc/backing.flac"] += [(502, b"")] * 3
+    worker.work(server, STEP)
+    assert armonic.requests()[-1] == "POST songs/abc/finish"
+
+
+def test_a_real_step_explains_a_damaged_recording(armonic, tmp_path):
+    """The only one with the real program, up to the point where it opens the recording."""
+    (tmp_path / "piano.flac").write_bytes(b"This isn't music")
+    said = []
+
+    class Listener:
+        unwanted = False
+        watch = update = staticmethod(said.append)
+
+    with pytest.raises(steps.Problem, match=r"^The recording can't be read"):
+        steps.run(steps.command("transcribe", tmp_path / "piano.flac", tmp_path), Listener())
+
+
+class TestProgress:
+    """How far a step is, between the moments when the program says so."""
+
+    @pytest.fixture
+    def clock(self, monkeypatch):
+        class Clock:
+            now = 1000.0
+
+        monkeypatch.setattr(reports.time, "monotonic", lambda: Clock.now)
+        return Clock
+
+    def test_it_starts_with_a_guess_and_then_goes_by_the_real_speed(self, clock, server):
+        progress = Reports(server, STEP | {"seconds": 240})
+        _, left = progress.progress()
+        assert 25 * 60 < left < 45 * 60
+        clock.now += 20  # Loading the model doesn't count.
+        progress.update(0)
+        clock.now += 100
+        progress.update(0.25)
+        share, left = progress.progress()
+        assert share == pytest.approx(0.25)
+        # Three quarters are left, and then the notes still have to be written down.
+        assert left == pytest.approx(300 + 0.7 * 240)
+
+    def test_it_moves_on_between_two_messages_but_never_says_that_it_is_done(self, clock, server):
+        progress = Reports(server, STEP | {"stage": "transcribe"})
+        progress.update(0)
+        clock.now += 10
+        progress.update(0.5)
+        clock.now += 5
+        assert progress.progress() == (pytest.approx(0.75), pytest.approx(5))
+        clock.now += 100
+        assert progress.progress() == (0.99, 1)

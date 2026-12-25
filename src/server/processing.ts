@@ -12,7 +12,8 @@ export const PROTOCOL = 1;
 /** After this many milliseconds without a word from the laptop, it's asleep, off or offline. */
 const SILENCE = 30_000;
 
-type Work = { song: string; stage: Step; format: string };
+/** The step, the file that it needs, and how long the song is, so that the laptop can plan. */
+type Work = { song: string; stage: Step; recording: string; seconds: number };
 type Progress = { share: number; secondsLeft: number | undefined };
 export type Laptop = {
   status: "never seen" | "away" | "here" | "too old" | "too new";
@@ -53,12 +54,14 @@ export class Processing {
       .where(and(ne(songs.stage, "done"), isNull(songs.problem)))
       .orderBy(asc(songs.addedAt));
     const outOfReach = new Set<string>();
-    for (const { id, stage, format, folder } of waiting) {
+    for (const { id, kind, stage, format, seconds, folder } of waiting) {
       if (stage === "done" || outOfReach.has(folder)) {
         continue;
       }
       if (await this.#folder.isReachable(folder)) {
-        return { song: id, stage, format };
+        const isIsolated = kind === "mix" && stage === "transcribe";
+        const recording = isIsolated ? "piano.flac" : `original.${format}`;
+        return { song: id, stage, recording, seconds };
       }
       outOfReach.add(folder);
     }

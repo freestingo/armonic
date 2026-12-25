@@ -1,0 +1,72 @@
+[project]
+name = "armonic-worker"
+version = "0"
+requires-python = "==3.12.*"
+dependencies = [
+  "audio-separator==0.49.1",
+  "audioread==3.1.0", # audio-separator needs it, but doesn't say so
+  "av==19.1.0",
+  "importlib-resources==7.1.0", # moduleconf needs it, but doesn't say so
+  "moduleconf==0.1.4",
+  "numpy==2.5.5",
+  "onnxruntime==1.32.0", # audio-separator needs it, but doesn't say so
+  "pyyaml==6.0.5",
+  "requests==2.34.2",
+  "soundfile==0.14.0",
+  "soxr==1.2.0",
+  "torch==2.11.0", # newer ones don't run Transkun any more
+  "torchaudio==2.11.0",
+  "transkun==2.0.1",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.uv]
+package = false
+# The same rule as in pnpm-workspace.yaml: a version must have been public for a week. If waiting
+# would cost too much, name that package in exclude-newer-package, with the reason.
+exclude-newer = "1 week"
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# audio-separator and Transkun can do much more than what Armonic uses them for. These packages
+# are only needed for that, and one of them would even need a compiler. The test with the real
+# models finds out if something is missing.
+exclude-dependencies = [
+  "diffq",
+  "julius",
+  "matplotlib",
+  "ml-collections",
+  "ncls",
+  "numba",
+  "onnx-weekly",
+  "onnx2torch-py313",
+  "pooch",
+  "pydub",
+  "resampy",
+  "samplerate",
+  "scikit-learn",
+  "seaborn",
+  "sox",
+  "tensorboard",
+  "torch-optimizer",
+]
+
+# The usual index only has PyTorch with several gigabytes for graphics cards.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchaudio = { index = "pytorch-cpu" }
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "RUF", "SIM", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

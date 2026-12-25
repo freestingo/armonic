@@ -66,14 +66,18 @@ Accuracy matters more than speed. Processing may take hours.
 **Separation uses BS-RoFormer SW**, run through the MIT-licensed `audio-separator` library.
 
 - It replaced Demucs after a listening test on "Brother to Brother", a dense song with both piano and keyboards. Demucs' piano stem was almost silent in six of the seven places sampled. RoFormer's was far better and kept the pads and strings out.
-- It needs about 26 minutes for a 4-minute song on the owner's laptop (4 cores, no NVIDIA GPU) and about 2 GB of memory. The time is estimated from a 27-second clip.
-- Its original trainer is unknown and it has no stated licence, so the weights never go into the repo or a Docker image. The worker downloads them on first start and checks them: 699,412,152 bytes, SHA-256 `24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e`. Their original download page is gone, so the owner should keep a private copy.
+- It needs about 30 minutes for a 4-minute song on the owner's laptop (4 cores, no NVIDIA GPU) and about 2 GB of memory.
+- Armonic takes the model from the library, but feeds it itself. The library changes the volume of what it returns, so the two parts would never add up to the original. It would also need over 7 GB of memory for a song of 30 minutes, and couldn't say how far it is.
+- The two parts have the same rate and the same number of bits as the original, up to 24. MP3 and similar files count as 16-bit. That's what makes "exactly" possible.
+- Its original trainer is unknown and it has no stated licence, so the weights never go into the repo or a Docker image. The worker downloads them when it needs them for the first time, and checks them: 699,412,152 bytes, SHA-256 `24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e`. Their original download page is gone, so the owner should keep a private copy.
 - The model is a setting, so a better one can replace it without a rewrite.
 
 **Transcription uses Transkun 2.0.1** (MIT) with its default checkpoint.
 
 - It has no quality setting. The default checkpoint records how long each key is held separately from the pedal, which the study view needs.
-- It needs `setuptools` below version 81 and `importlib_resources`, and it expects 16-bit audio.
+- It hears the pedal by the other strings, which hum along while they are free. Without that hum, it finds hardly any pedal.
+- How long a key was held is its weakest point. In the first measurements, it was off by a tenth of a second on average.
+- It takes about 3 minutes for a 4-minute song. It doesn't run with the newest versions of PyTorch any more.
 
 ## Study view and sound
 
@@ -99,8 +103,8 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 ## Tests
 
 - **App tests use a stand-in worker.** It uses the same API as the real worker but returns results prepared in advance. It can fail, stall or vanish on command.
-- **Every PR also runs the real models once**, on a 10-second clip, from upload to study view.
-- **Test songs are generated.** They start as MIDI written for the purpose, played with sampled instruments and mixed with drums, bass and pads. There is no copyright problem, and the right notes are known, so accuracy can be measured. The pass mark is set from the first measurements.
+- **Every PR also runs the real models once**, on a 10-second clip, from the upload to the finished files, and later to the study view. That takes a few minutes on GitHub, next to the other tests.
+- **Test songs are generated.** They start as MIDI written for the purpose, played with sampled instruments and mixed with drums, bass and pads. There is no copyright problem, and the right notes are known, so accuracy can be measured. [The pass mark](stages/2-upload-to-midi.md#the-pass-mark) comes from the first measurements.
 - **Generated songs are cleaner than real ones.** They show when transcription gets worse, not how good it is on a dense recording. Before a model changes, the owner compares a few real songs by ear. Those stay on the laptop, outside the repo.
 - **Videos have sound.** Playwright records silent video, so the page also records its own audio output and the two are merged. This works on a machine without a sound card. They are shown on GitHub Pages, from the `videos` branch, because GitHub doesn't let automated accounts attach files to a PR.
 
@@ -120,7 +124,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 - Claude's GitHub action only responds to people with write access, which is its default. The reviewer also needs the owner's permission in an Actions policy, because GitHub blocks its kind of trigger on public repos. `.github/policies/ai-reviewer.json` is a copy of that policy.
 - No copyrighted music in the repo, the tests or the videos.
 - No RoFormer weights in the repo or a Docker image.
-- Dependencies have exact versions and must be at least a week old, because TanStack's npm packages were hijacked in May 2026 to steal credentials. This is a default, not a law. When waiting would cost real development or user experience, an exception is made on purpose. It names the exact version and the reason, and the PR mentions it.
+- Dependencies have exact versions and must be at least a week old, because TanStack's npm packages were hijacked in May 2026 to steal credentials. This is a default, not a law. When waiting would cost real development or user experience, an exception is made on purpose. It names the exact version and the reason, and the PR mentions it. pnpm enforces this for the app, and uv for the worker.
 - The AI works from the current TanStack Start documentation, because version 1.0 only dates from October 2026. The piano roll, audio and job queue contain no framework code, so the framework could be replaced.
 
 ## Stages
@@ -138,6 +142,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 |---|---|---|
 | Models run on the laptop, the app on the VPS | Everything on the VPS, or a rented GPU | The VPS is too small, and audio stays on the owner's machines |
 | RoFormer for separation | Demucs | Far better piano in the listening test |
+| Our own loop around the separation model | The ready-made one of `audio-separator` | Both parts add up exactly, it needs far less memory, and it can say how far it is |
 | MuScriptor left out | Using it for transcription | It has no velocity or pedal, and its weights are non-commercial |
 | One shared library, no login | A library per person | Only trusted people have access, and Tailscale controls that |
 | TanStack Start and SQLite | A .NET backend, or Next.js | One language from database to screen, and little need for server-rendered pages |
@@ -161,7 +166,6 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 |---|---|
 | A Tailscale sidecar in Docker Desktop on Windows | Stage 2 |
 | Jobs carrying on after the laptop sleeps | Stage 2 |
-| How long the real models take on GitHub's machines | Stage 2 |
 | Whether an electric piano ends up in the piano stem | Stage 2 |
 | Keeping the original and the MIDI within 20 ms | Stage 3 |
 | Sound and memory use on a phone | Stage 4 |

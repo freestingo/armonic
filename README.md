@@ -2,7 +2,7 @@
 
 Armonic turns the piano part of any recording into MIDI and shows it as notes falling onto a keyboard, so you can study every note. You host it yourself and reach it through [Tailscale](https://tailscale.com).
 
-It's at an early stage: so far, you can collect songs and play a piano. Turning the songs into MIDI comes next. [The plan](docs/plan.md) explains what's coming and why.
+It's at an early stage: you can collect songs and play a piano, and the part that turns songs into MIDI works. Installing that part on your laptop comes next. [The plan](docs/plan.md) explains what's coming and why.
 
 ## Install it
 
@@ -26,6 +26,16 @@ pnpm check       # types, style, unit tests and package rules
 pnpm image       # builds the Docker image
 pnpm test:e2e    # tests that image in a browser
 ```
+
+The worker that isolates the piano and writes down its notes is a Python program in `worker/`. It has its own commands, which only need Docker:
+
+```bash
+pnpm check:worker    # style and unit tests
+pnpm image:worker    # builds its Docker image
+pnpm test:models     # sends ten seconds of music through both images, with the real models
+```
+
+The first time, `pnpm test:models` downloads one of the models (700 MB) to `~/.armonic/models`.
 
 ## How it's made
 

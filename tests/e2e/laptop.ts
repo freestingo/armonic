@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-type Step = { song: string; stage: "separate" | "transcribe"; format: string };
+type Step = { song: string; stage: "separate" | "transcribe"; recording: string; seconds: number };
 type Options = { protocol?: number; key?: string };
 
 /** The key that the test's Armonic expects from its laptop. */

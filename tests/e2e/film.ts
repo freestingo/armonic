@@ -6,6 +6,9 @@ import type { Heard } from "./sound";
 export const FILMING = Boolean(process.env.FILM);
 const FOLDER = "videos/scenes";
 const TITLE_CARD = 3500;
+/** How many times faster a long wait passes. */
+const SPEED = 10;
+let waits: { from: number; to: number }[] = [];
 
 /** Tells the viewer what happens behind the scenes. It does nothing unless the test is filmed. */
 export async function caption(page: Page, text: string) {
@@ -21,6 +24,14 @@ export async function look(page: Page) {
   if (FILMING) {
     await page.waitForTimeout(1800);
   }
+}
+
+/** Waits for something that takes long. The film shows it faster, after a caption that says so. */
+export async function fastForward(page: Page, text: string, wait: () => Promise<void>) {
+  await caption(page, `${text} (${SPEED} times faster here)`);
+  const from = Date.now();
+  await wait();
+  waits.push({ from, to: Date.now() });
 }
 
 /**
@@ -39,6 +50,7 @@ export async function filmTest(
   const place = `${basename(testInfo.file)}-${String(testInfo.line).padStart(4, "0")}`;
   const scene = `${FOLDER}/${place}`;
   let firstFrame = 0;
+  waits = [];
   await page.screencast.start({
     path: `${scene}.webm`,
     // A smaller window gets enlarged later, which makes its text larger in the film.
@@ -60,6 +72,13 @@ export async function filmTest(
   const heard = await sound.heard();
   await page.screencast.stop();
   await writeFile(`${scene}.wav`, heard.toWav());
-  const about = { title: testInfo.title, soundStartsAfter: heard.startedAt - firstFrame };
+  const about = {
+    title: testInfo.title,
+    soundStartsAfter: heard.startedAt - firstFrame,
+    faster: {
+      speed: SPEED,
+      waits: waits.map(({ from, to }) => ({ from: from - firstFrame, to: to - firstFrame })),
+    },
+  };
   await writeFile(`${scene}.json`, JSON.stringify(about));
 }
