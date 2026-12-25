@@ -257,6 +257,8 @@ test("When a mix is done, I can download the backing track, the isolated piano a
     const saving = page.waitForEvent("download");
     await file.click();
     const download = await saving;
+    // While this menu fades out, there would be two if the next one opened already.
+    await expect(page.getByRole("menu")).toHaveCount(0);
     return { name: download.suggestedFilename(), content: readFileSync(await download.path()) };
   };
   await expect(song(page, "Prelude (MP3)")).toContainText("Done");
