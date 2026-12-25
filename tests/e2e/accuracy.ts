@@ -87,6 +87,9 @@ export function shortcomings(
   mark = PASS_MARK,
 ): string[] {
   const played = found.length + missed.length;
+  if (found.length === 0) {
+    return [`None of the ${played} notes were found`];
+  }
   const percent = (share: number) => `${Math.round(share * 100)}%`;
   // Written this way around, a result that isn't a number doesn't pass either.
   return [
@@ -109,7 +112,8 @@ function correlation(a: number[], b: number[]) {
   const together = (x: number[], middleX: number, y: number[], middleY: number) =>
     x.reduce((sum, value, i) => sum + (value - middleX) * ((y[i] ?? 0) - middleY), 0);
   const spread = together(a, middleA, a, middleA) * together(b, middleB, b, middleB);
-  return together(a, middleA, b, middleB) / Math.sqrt(spread);
+  // If all of them are the same, they say nothing about the others.
+  return spread === 0 ? 0 : together(a, middleA, b, middleB) / Math.sqrt(spread);
 }
 
 /** Looks every hundredth of a second, from the first key to the last. */

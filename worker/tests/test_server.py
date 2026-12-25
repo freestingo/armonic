@@ -63,9 +63,10 @@ def test_half_a_recording_never_counts(armonic, server, tmp_path):
     assert file.read_bytes() == b"all of it"
 
 
-def test_a_result_is_sent_again_from_the_start(armonic, server, tmp_path):
+@pytest.mark.parametrize("status", [401, 500, 502, 503])
+def test_a_result_is_sent_again_from_the_start(armonic, server, tmp_path, status):
     (tmp_path / "piano.flac").write_bytes(b"piano" * 1000)
-    armonic.answers["PUT songs/abc/piano.flac"].append((503, {"problem": "It didn't arrive"}))
+    armonic.answers["PUT songs/abc/piano.flac"].append((status, {"problem": "Not now"}))
     server.upload("abc", tmp_path / "piano.flac")
     assert [body for _, body in armonic.asked] == [b"piano" * 1000] * 2
 

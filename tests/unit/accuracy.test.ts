@@ -48,12 +48,12 @@ describe("the judge of the real models", () => {
     [
       "the wrong keys",
       { notes: known.notes.map((n) => ({ ...n, key: n.key + 1 })) },
-      /^Only \d of 62 notes/,
+      /^None of the 62 notes were found$/,
     ],
     [
       "the same touch everywhere",
       { notes: known.notes.map((n) => ({ ...n, velocity: 100 })) },
-      /^The touch only agrees by NaN/,
+      /^The touch only agrees by 0.00/,
     ],
     [
       "a touch that has nothing to do with the real one",
@@ -67,8 +67,8 @@ describe("the judge of the real models", () => {
     expect(problems.some((found) => problem.test(found))).toBe(true);
   });
 
-  it("refuses an empty result for every reason", () => {
-    expect(judge({ notes: [], pedal: [] })).toHaveLength(5);
+  it("refuses an empty result", () => {
+    expect(judge({ notes: [], pedal: [] })).toEqual(["None of the 62 notes were found"]);
   });
 });
 

@@ -97,6 +97,8 @@ def test_the_work_goes_on_while_armonic_is_away(armonic, server, program):
     armonic.answers["PUT songs/abc/backing.flac"] += [(502, b"")] * 3
     worker.work(server, STEP)
     assert armonic.requests()[-1] == "POST songs/abc/finish"
+    # It keeps trying to report, so that the app knows about it as soon as it's back.
+    assert len(armonic.told("POST songs/abc/progress")) > 2
 
 
 def test_a_real_step_explains_a_damaged_recording(armonic, tmp_path):
