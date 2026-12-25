@@ -155,9 +155,10 @@ jobs:
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Two PRs publishing at once would overwrite each other's pages.
+    # Two PRs publishing at once would overwrite each other's pages, so they take turns.
     concurrency:
       group: videos
+      queue: max
     permissions:
       contents: write
       pull-requests: write
@@ -182,9 +183,10 @@ jobs:
         working-directory: pages
         run: |
           rm -rf "pr-$PR" && mv ../new/page "pr-$PR"
-          # Only the latest 30 PRs keep their videos, and there's no history, so that the
-          # repo doesn't grow forever.
-          printf '%s\n' pr-* | sort -t - -k 2 -n | head -n -30 | xargs -r rm -rf
+          # Only this PR and the latest 29 others keep their videos, and there's no history, so
+          # that the repo doesn't grow forever.
+          others=$(printf '%s\n' pr-* | grep -vx "pr-$PR" || true)
+          echo "$others" | sort -t - -k 2 -n | head -n -29 | xargs -r rm -rf
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --quiet --orphan fresh

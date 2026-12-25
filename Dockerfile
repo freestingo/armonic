@@ -17,6 +17,9 @@ ENV NODE_ENV=production APP_VERSION=$APP_VERSION
 LABEL org.opencontainers.image.source="https://github.com/freestingo/armonic" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.revision=$APP_VERSION
+# A layer of its own gives every version a date of its own, even if nothing else has changed.
+# The servers only install a version that is newer than theirs.
+RUN date > built
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=1s \
