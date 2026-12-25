@@ -11,6 +11,8 @@ const test = base.extend<object, { vps: Vps }>({
       try {
         // Like in docs/install.md, except for the login to Tailscale.
         await vps.release("1");
+        // Docker leaves this folder behind if it's faster than the updater, and it belongs to root.
+        await vps.run("mkdir /opt/armonic/audio");
         await vps.run("cd /opt/armonic && docker compose up --detach updater");
         await vps.waitForVersion("1");
         const page = await browser.newPage();
@@ -171,6 +173,26 @@ test("If even the previous version doesn't start any more, the next version stil
   await expect(page.getByTestId("version")).toHaveText("9");
   await expect(songs(page)).toHaveText([/Prelude in C/]);
   await caption(page, "Armonic is back, and the database too");
+});
+
+test("If a new version runs, but can't open the database, the previous one returns with its database", async ({
+  page,
+  vps,
+}) => {
+  const before = await vps.health();
+  await vps.addSong("Evening walk");
+  await openPiano(page);
+  await caption(page, "Version 10 runs, but it has ruined the database");
+  await vps.release("10", { command: BROKEN.runs });
+  await vps.waitForMessage("Installing version 10");
+  await caption(page, "The VPS installs it and asks whether all is well");
+  await vps.waitForMessage(
+    `Version 10 didn't start properly, so version ${before?.version} is back`,
+  );
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText(before?.version ?? "");
+  await expect(song(page, "Evening walk")).toBeVisible();
+  await caption(page, "The version before is back, and the database too");
 });
 
 test("If a network drive only arrives after a restart of the server, Armonic finds it without me doing anything", async ({

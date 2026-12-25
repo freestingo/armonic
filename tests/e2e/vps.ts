@@ -19,10 +19,12 @@ export const STARTS_UNLESS_STUCK = `CMD ["sh", "-c", "test ! -e /data/stuck && e
  */
 export const IGNORES_STOP = `CMD ["sh", "-c", "trap '' TERM; node .output/server/index.mjs & wait"]`;
 
-/** Commands for a version that doesn't start properly. Both of them ruin the database first. */
+/** Commands for a version that doesn't start properly. All of them ruin the database first. */
 export const BROKEN = {
   crashes: `CMD ["sh", "-c", "echo broken > /data/armonic.db; echo Something is wrong; exit 1"]`,
   hangs: `CMD ["sh", "-c", "echo broken > /data/armonic.db; sleep infinity"]`,
+  /** Only the database is missing. Everything else works. */
+  runs: `CMD ["sh", "-c", "rm -f /data/armonic.db*; echo broken > /data/armonic.db; exec node .output/server/index.mjs"]`,
 };
 
 /**

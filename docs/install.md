@@ -60,7 +60,7 @@ In the app, you can then use this folder itself or any folder inside it, such as
 
 ## Copies of the database
 
-Every night at three, server time, Armonic copies its database to `database-copies` in the folder with the audio files. It keeps the last 14 copies. This is how you go back to one of them:
+Every night at three o'clock UTC, Armonic copies its database to `database-copies` in the folder with the audio files. It keeps the last 14 copies. This is how you go back to one of them:
 
 ```bash
 cd /opt/armonic && flock .update-lock docker compose stop updater app

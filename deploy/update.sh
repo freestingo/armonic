@@ -85,6 +85,14 @@ unreachable_folder() {
     sed -n 's/.*"unreachableFolder":"\([^"]*\)".*/\1/p' || true
 }
 
+# Whether a new container finds the folder. It gets three seconds, like the app, because starting
+# again doesn't help against a slow drive. A drive that has stopped answering can keep Docker
+# waiting for minutes, and updates shouldn't have to wait for that.
+is_back() {
+  timeout 30 docker compose --progress quiet run --rm --no-deps --name folder-check-armonic \
+    --entrypoint timeout app 3 test -e "$1/armonic-folder.txt" > /dev/null 2>&1
+}
+
 keep_running() {
   if [ -z "$(installed)" ]; then
     return
@@ -105,9 +113,9 @@ keep_running() {
   # Docker only looks for that folder when the app starts. After a restart of the server, a network
   # drive can arrive later than that, and the app would never see it. A new container does.
   folder=$(unreachable_folder)
-  if [ -n "$folder" ] &&
-    compose run --rm --no-deps --entrypoint test app -e "$folder/armonic-folder.txt" 2> /dev/null &&
-    [ -n "$(unreachable_folder)" ]; then
+  # Stays behind if the drive didn't answer the last time.
+  timeout 10 docker rm --force folder-check-armonic > /dev/null 2>&1 || true
+  if [ -n "$folder" ] && is_back "$folder" && [ -n "$(unreachable_folder)" ]; then
     say "The folder with the audio files is back, so the app starts again"
     compose up --detach --no-deps --force-recreate app
   fi
@@ -120,11 +128,10 @@ main() {
 
   touch .env
   mkdir -p updates
+  # Both have to belong to the app's user. If Docker was faster, they belong to the administrator.
   for folder in armonic-data $(grep -q '^AUDIO_ROOT=' .env || echo audio); do
-    if [ ! -d "$folder" ]; then
-      mkdir "$folder"
-      chown 1000:1000 "$folder" # the app's user
-    fi
+    mkdir -p "$folder"
+    [ "$(stat -c %u "$folder")" = 1000 ] || chown 1000:1000 "$folder"
   done
 
   if [ -d before-update ]; then

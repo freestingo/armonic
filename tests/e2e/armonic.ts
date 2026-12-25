@@ -13,7 +13,7 @@ const docker = async (...args: string[]) =>
   (await run("docker", args, { encoding: "utf8", maxBuffer: 1 << 26 })).stdout.trim();
 
 /** Armonic in a container of its own. It starts with an empty library and an empty drive. */
-export async function startArmonic({ runFirst }: Pick<Options, "runFirst">) {
+export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed" | "runFirst">) {
   const port = await freePort();
   // On Linux, a container with a network of its own adds a connection to the machine, and
   // Chrome then drops the downloads and uploads of every test that runs at that moment.
@@ -24,8 +24,9 @@ export async function startArmonic({ runFirst }: Pick<Options, "runFirst">) {
   const first = runFirst
     ? ["--env", `NODE_OPTIONS=--import=data:text/javascript,${encodeURIComponent(runFirst)}`]
     : [];
+  const root = allowed ? ["--env", `AUDIO_ROOT=${DRIVE}`] : [];
   const container = await docker(
-    ...["run", "--detach", "--init", ...network, ...first, "--env", `AUDIO_ROOT=${DRIVE}`],
+    ...["run", "--detach", "--init", ...network, ...first, ...root],
     process.env.ARMONIC_IMAGE ?? "armonic:test",
   );
   const armonic = {
@@ -76,6 +77,8 @@ type Armonic = Awaited<ReturnType<typeof startArmonic>>;
 type Options = {
   /** The folder on the drive that's chosen before the test starts, or null to leave that open. */
   folder: string | null;
+  /** Whether the installation says where audio files may go. */
+  allowed: boolean;
   /** JavaScript that runs before the server, to change what the server believes about the world. */
   runFirst: string | null;
 };
@@ -83,9 +86,10 @@ type Options = {
 /** For tests that change the library, or something on Armonic's server. */
 export const test = base.extend<Options & { armonic: Armonic }>({
   folder: ["armonic/stems", { option: true }],
+  allowed: [true, { option: true }],
   runFirst: [null, { option: true }],
-  armonic: async ({ browser, folder, runFirst }, use) => {
-    const armonic = await startArmonic({ runFirst });
+  armonic: async ({ browser, folder, allowed, runFirst }, use) => {
+    const armonic = await startArmonic({ allowed, runFirst });
     try {
       if (folder !== null) {
         const page = await browser.newPage();
