@@ -46,10 +46,10 @@ mkdir /mnt/drive/armonic && sudo chown 1000:1000 /mnt/drive/armonic
 echo AUDIO_ROOT=/mnt/drive/armonic >> /opt/armonic/.env
 ```
 
-If Armonic runs already, this is how it finds out:
+If Armonic runs already, this is how it finds out. `flock` makes sure that you and the updater don't get in each other's way:
 
 ```bash
-cd /opt/armonic && docker compose stop updater && docker compose up --detach
+cd /opt/armonic && flock .update-lock docker compose up --detach
 ```
 
 In the app, you can then use this folder itself or any folder inside it, such as `/mnt/drive/armonic/stems`. You can also name a larger part of the server, such as `/mnt`, to have more to choose from. Armonic can then see and change everything else in there too, though.
@@ -63,11 +63,11 @@ In the app, you can then use this folder itself or any folder inside it, such as
 Every night at three, server time, Armonic copies its database to `database-copies` in the folder with the audio files. It keeps the last 14 copies. This is how you go back to one of them:
 
 ```bash
-cd /opt/armonic && docker compose stop updater app
+cd /opt/armonic && flock .update-lock docker compose stop updater app
 sudo rm -f armonic-data/armonic.db*
 sudo cp /mnt/drive/armonic/stems/database-copies/armonic-2026-12-25.db armonic-data/armonic.db
 sudo chown 1000:1000 armonic-data/armonic.db
-docker compose up --detach
+flock .update-lock docker compose up --detach
 ```
 
 Songs that you added after that night are then missing in the list, but their files are still in the folder.
@@ -85,7 +85,7 @@ Before each update it copies the database. If the new version doesn't start prop
 
 To try a failed version once more, delete `/opt/armonic/updates/failed.json`.
 
-The updater replaces the app, but not the two files from step 1. When they change, download them again and run `docker compose stop updater && docker compose up --detach`.
+The updater replaces the app, but not the two files from step 1. When they change, download them again and run `flock .update-lock docker compose up --detach`.
 
 ## What's in the folder
 

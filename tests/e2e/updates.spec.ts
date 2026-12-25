@@ -180,9 +180,8 @@ test("If a network drive only arrives after a restart of the server, Armonic fin
   await vps.connectDrive();
   await vps.run(`
     cd /opt/armonic
-    docker compose stop updater
     echo AUDIO_ROOT=/mnt/drive/armonic >> .env
-    docker compose up --detach`);
+    flock .update-lock docker compose up --detach`);
   // The folder that was chosen before isn't inside of the new one.
   await vps.waitForFolder(false);
   await page.goto("/settings");
