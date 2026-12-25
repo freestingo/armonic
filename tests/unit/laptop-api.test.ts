@@ -103,6 +103,15 @@ describe("the laptop's conversation with the server", () => {
     expect(await status(`POST songs/${id}/finish`, { stage: "transcribe" })).toBe(204);
   });
 
+  it("has to say how large a file is, so that half a file can't pass for all of it", async () => {
+    const id = await addSong("solo");
+    const path = `songs/${id}/piano.mid`;
+    const request = new Request(`http://armonic.test/api/laptop/${path}`, {
+      ...{ method: "PUT", headers: { authorization: "Bearer secret" }, body: some("notes") },
+    });
+    expect((await answerLaptop(request, path, () => parts)).status).toBe(411);
+  });
+
   it("only gets at a song's own files, and only with the key", async () => {
     const id = await addSong("mix");
     expect(await status(`GET songs/${id}/piano.flac`)).toBe(404);

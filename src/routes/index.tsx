@@ -5,6 +5,7 @@ import { Notice } from "~/components/notice";
 import { PianoKeyboard } from "~/components/piano-keyboard";
 import { Songs } from "~/components/songs";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { fromServer } from "~/from-server";
 import { usePiano } from "~/piano/use-piano";
 import { getLibrary } from "~/server/library.functions";
 import { type FailedUpdate, failedUpdate } from "~/server/updates";
@@ -16,10 +17,11 @@ const getStatus = createServerFn({ method: "GET" }).handler(async () => ({
 }));
 
 export const Route = createFileRoute("/")({
-  loader: async () => {
-    const [status, library] = await Promise.all([getStatus(), getLibrary()]);
-    return { ...status, library };
-  },
+  loader: () =>
+    fromServer(async () => {
+      const [status, library] = await Promise.all([getStatus(), getLibrary()]);
+      return { ...status, library };
+    }),
   component: Home,
 });
 

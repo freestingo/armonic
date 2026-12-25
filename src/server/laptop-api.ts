@@ -50,6 +50,9 @@ export async function answerLaptop(
   }
   if (request.method === "PUT" && isResult(name) && request.body) {
     const size = Number(request.headers.get("content-length"));
+    if (!size) {
+      return refuse(411, "How large is the file?");
+    }
     const refused = await library.saveResult(song.place, name, request.body, size);
     return refused ? refuse(503, refused.problem) : done();
   }

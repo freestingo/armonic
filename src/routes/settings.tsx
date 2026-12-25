@@ -3,10 +3,11 @@ import { ArrowLeftIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { fromServer } from "~/from-server";
 import { chooseFolder, getSettings } from "~/server/library.functions";
 
 export const Route = createFileRoute("/settings")({
-  loader: () => getSettings(),
+  loader: () => fromServer(getSettings),
   component: Settings,
 });
 

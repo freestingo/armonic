@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { DRIVE, expect, test } from "./armonic";
 import { caption, look } from "./film";
 import { standInLaptop } from "./laptop";
+import { openPiano } from "./piano-page";
 import { addSong, openSongs, prelude, silence, song } from "./songs-page";
 
 /** What the real worker would hand in. The stand-in always returns the same short files. */
@@ -318,4 +319,23 @@ test("I can listen to the original, the backing track and the isolated piano rig
   }
   // Changing the recording goes on at the same moment of the song.
   expect(await player.evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(2);
+});
+
+test("I can listen without touching the mouse", async ({ page, sound }) => {
+  await openPiano(page);
+  const buffer = readFileSync("tests/songs/tone-57.flac");
+  await addSong(page, { name: "One tone.flac", mimeType: "audio/flac", buffer });
+  await expect(song(page, "One tone")).toBeVisible();
+  // As if nobody had touched the page so far.
+  await sound.fallAsleep();
+  await caption(page, "From here on, only with the keyboard");
+  await page.getByRole("button", { name: "Listen" }).press("Enter");
+  const player = song(page, "One tone").locator("audio");
+  await player.press("Space");
+  const played = () => player.evaluate((audio: HTMLAudioElement) => audio.currentTime);
+  await expect.poll(played).toBeGreaterThan(1);
+  const now = Date.now();
+  const heard = await sound.heard();
+  expect(heard.level(now - 500, now - 100)).toBeGreaterThan(-40);
+  expect(Math.abs(heard.centsFrom(57, now - 500, now - 100))).toBeLessThan(40);
 });

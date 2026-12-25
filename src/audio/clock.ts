@@ -1,3 +1,6 @@
+/** Phones only accept a click as a touch, but that comes too late for a key of the piano. */
+const TOUCHES = ["pointerdown", "click", "keydown"];
+
 let context: AudioContext | undefined;
 
 /**
@@ -7,9 +10,9 @@ let context: AudioContext | undefined;
 export function audioClock(): AudioContext {
   if (!context) {
     const clock = new AudioContext({ latencyHint: "interactive" });
-    window.addEventListener("pointerdown", () => void clock.resume().catch(() => {}), {
-      capture: true,
-    });
+    for (const touch of TOUCHES) {
+      window.addEventListener(touch, () => void clock.resume().catch(() => {}), { capture: true });
+    }
     context = clock;
   }
   return context;

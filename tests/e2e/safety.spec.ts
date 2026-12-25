@@ -78,7 +78,7 @@ test.describe("without a place for audio files", () => {
 
 test.describe("while Armonic restarts", () => {
   // The browser logs every request that nobody answers, and why the page couldn't be loaded.
-  test.use({ expectedProblems: [/Failed to load resource|Failed to fetch|Invariant failed/] });
+  test.use({ expectedProblems: [/Failed to load resource|Armonic doesn't answer/] });
 
   test("If Armonic is restarting when I open one of its pages, such as during an update, I see a clear message and can try again", async ({
     page,
@@ -107,13 +107,39 @@ test.describe("while Armonic restarts", () => {
 
     // While Armonic restarts, Tailscale answers in its place, with an empty page.
     await caption(page, "The same through Tailscale, which answers while Armonic is gone");
-    await page.route("**/_serverFn/**", (route) => route.fulfill({ status: 502 }));
+    await page.route("**", (route) => route.fulfill({ status: 502 }));
     await page.getByRole("link", { name: "Songs" }).click();
     await expect(message).toContainText("Armonic may be restarting");
     await look(page);
-    await page.unroute("**/_serverFn/**");
+    await page.unroute("**");
     await tryAgain.click();
     await expect(song(page, "Prelude (MP3)")).toBeVisible();
     await look(page);
+  });
+});
+
+test.describe("with a damaged database", () => {
+  // The browser logs that the server has a problem, and why the page couldn't be loaded.
+  test.use({ expectedProblems: [/status of 500|Failed query: select .* from "songs"/] });
+
+  test("If Armonic is running but has a problem, it says so, and doesn't claim to be restarting", async ({
+    page,
+    armonic,
+  }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await caption(page, "The list of songs gets lost, while Armonic is running");
+    await armonic.run(`node -e '
+      const { DatabaseSync } = require("node:sqlite");
+      new DatabaseSync("/data/armonic.db").exec("DROP TABLE songs");'`);
+    await page.getByRole("link", { name: "Songs" }).click();
+    const message = page.getByRole("alert");
+    await expect(message).toContainText("Armonic is running, but something is wrong with it");
+    await expect(message).not.toContainText("restarting");
+    await look(page);
+    // It's the same if the page is opened from outside.
+    await page.goto("/");
+    await expect(message).toContainText("Armonic is running, but something is wrong with it");
+    await expect(message).not.toContainText("restarting");
   });
 });
