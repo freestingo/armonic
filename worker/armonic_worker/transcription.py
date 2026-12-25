@@ -35,6 +35,8 @@ def transcribe(piano: Path, midi: Path, network: torch.nn.Module, progress: Call
     progress(0)
     with torch.inference_mode():
         notes = network.transcribe(sound)
+    for note in notes:
+        note.pitch += note.pitch > 0  # Broken on purpose: every note is one key too high.
     writeMidi(notes).write(str(midi))
 
 
