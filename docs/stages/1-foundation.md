@@ -1,6 +1,6 @@
 # Stage 1: foundation, plus a piano you can click and hear
 
-Status: **approved by the owner on 24 December 2026, and finished on the same day**
+Status: **approved by the owner on 24 December 2026, and finished**
 
 At the end of this stage, Armonic runs on the VPS and shows a piano that plays when clicked. More importantly, that small feature will have gone through the whole workflow described in [the plan](../plan.md): criteria, tests, video, AI review, approval and automatic update.
 

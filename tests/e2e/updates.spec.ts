@@ -43,8 +43,8 @@ test("At most ten minutes after a merge, the new version runs on my VPS without 
 
   // The VPS only installs newer versions. A merge that changes nothing in the app, such as a new
   // sentence in the documents, has to count as newer too.
-  const { tested, afterwards } = await buildDates();
-  expect(afterwards).toBeGreaterThan(tested);
+  const { first, second } = await buildDates();
+  expect(second).toBeGreaterThan(first);
 });
 
 test("If a new version doesn't start properly, the previous one returns with its database and the app tells me", async ({

@@ -192,12 +192,18 @@ END`);
 
 export type Vps = Awaited<ReturnType<typeof startVps>>;
 
-/** When the image under test was built, and one that differs from it only in its version. */
+/** When two images were built, one after the other, that differ in nothing but their version. */
 export async function buildDates() {
-  const next = await docker(["build", "--quiet", "--build-arg", "APP_VERSION=next", "."]);
-  const dates = await docker(["image", "inspect", "--format", "{{.Created}}", IMAGE, next]);
-  const [tested = Number.NaN, afterwards = Number.NaN] = dates.split("\n").map(Date.parse);
-  return { tested, afterwards };
+  const images: string[] = [];
+  for (const name of ["first", "second"]) {
+    // A new version every time, so that no earlier test run has built it already.
+    const version = `APP_VERSION=${name}-${Date.now()}`;
+    images.push(await docker(["build", "--quiet", "--build-arg", version, "."]));
+  }
+  const dates = await docker(["image", "inspect", "--format", "{{.Created}}", ...images]);
+  await docker(["image", "rm", "--force", ...images]);
+  const [first = Number.NaN, second = Number.NaN] = dates.split("\n").map(Date.parse);
+  return { first, second };
 }
 
 function docker(args: string[], input = ""): Promise<string> {
