@@ -12,6 +12,14 @@ const run = promisify(execFile);
 const docker = async (...args: string[]) =>
   (await run("docker", args, { encoding: "utf8", maxBuffer: 1 << 26 })).stdout.trim();
 
+const CORRECTS_TIMESTAMPS = `
+  const { globSync, utimesSync } = require("node:fs");
+  for (let time = 1; ; time++) {
+    for (const file of globSync("${DRIVE}/**/*.part/*")) {
+      try { utimesSync(file, time / 1000, time / 1000); } catch {}
+    }
+  }`;
+
 /** Armonic in a container of its own. It starts with an empty library and an empty drive. */
 export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed" | "runFirst">) {
   const port = await freePort();
@@ -41,6 +49,13 @@ export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed
       const inSongs = found.split("\n").filter((path) => /^\.\/[0-9a-f]{12}/.test(path));
       return inSongs.map((path) => path.replace(/^\.\/[0-9a-f]{12}/, "song")).sort();
     },
+
+    /**
+     * From here on, the drive keeps changing the time at which every new file was written. Real
+     * network drives do that once, when they replace the time with one from their own clock.
+     */
+    correctTimestamps: () =>
+      docker("exec", "--detach", "--user", "root", container, "node", "-e", CORRECTS_TIMESTAMPS),
 
     async restart() {
       await docker("restart", "--time", "5", container);
