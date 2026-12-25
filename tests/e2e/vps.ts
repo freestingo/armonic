@@ -7,6 +7,7 @@ const FOLDER = "/opt/armonic";
 /** Stands in for GitHub: a registry with versions, and the key that GitHub would sign them with. */
 const GITHUB = "10.99.0.1";
 const VERSIONS = `${GITHUB}:5000/armonic`;
+const IMAGE = process.env.ARMONIC_IMAGE ?? "armonic:test";
 
 /** Starts normally, unless there's a file called "stuck" in the folder of the database. */
 export const STARTS_UNLESS_STUCK = `CMD ["sh", "-c", "test ! -e /data/stuck && exec node .output/server/index.mjs"]`;
@@ -30,7 +31,6 @@ export async function startVps() {
   const compose = await readFile("deploy/compose.yaml", "utf8");
   const cosign = find(script, /ghcr\.io\/sigstore\/cosign\/cosign:\S+@sha256:[0-9a-f]{64}/);
   const dockerCli = find(compose, /docker:\S+-cli@sha256:[0-9a-f]{64}/);
-  const image = process.env.ARMONIC_IMAGE ?? "armonic:test";
 
   await docker([
     ...["run", "--detach", "--privileged", "--name", name, "--hostname", "vps"],
@@ -49,7 +49,7 @@ export async function startVps() {
     async release(version: string, { command = "", signed = true } = {}) {
       await vps.run(`
         docker build --quiet --tag ${VERSIONS}:${version} - >/dev/null <<'END'
-FROM ${image}
+FROM ${IMAGE}
 ENV APP_VERSION=${version}
 # A layer of its own gives the version a date of its own, as every build on GitHub does.
 RUN date > /tmp/built
@@ -66,7 +66,7 @@ END
     /** Makes a published version the one that servers find. */
     async makeLatest(version: string) {
       await vps.run(`
-        docker run --rm --interactive ${image} node --input-type=module - <<'END'
+        docker run --rm --interactive ${IMAGE} node --input-type=module - <<'END'
           const versions = "http://${GITHUB}:5000/v2/armonic/manifests";
           const accept = "application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json";
           const version = await fetch(versions + "/${version}", { headers: { accept } });
@@ -150,7 +150,7 @@ END`),
   try {
     await vps.waitForDocker();
     await Promise.all([
-      vps.run(`docker -H unix:///laptop.sock save ${image} | docker load`),
+      vps.run(`docker -H unix:///laptop.sock save ${IMAGE} | docker load`),
       ...[cosign, dockerCli, "registry:3.1.3"].map((tool) => vps.run(`docker pull -q ${tool}`)),
     ]);
     await vps.run(`
@@ -166,7 +166,7 @@ END
       chmod +x /usr/local/bin/*
       docker run -d --restart always --name registry -p ${GITHUB}:5000:5000 registry:3.1.3 >/dev/null
       github generate-key-pair
-      docker run -d --restart always -p ${GITHUB}:80:8000 -v /github/cosign.pub:/cosign.pub:ro ${image} \
+      docker run -d --restart always -p ${GITHUB}:80:8000 -v /github/cosign.pub:/cosign.pub:ro ${IMAGE} \
         node -e 'require("http").createServer((_, r) => r.end(require("fs").readFileSync("/cosign.pub"))).listen(8000)'`);
     await docker(["cp", "deploy/.", `${name}:${FOLDER}`]);
     await vps.run(`cat > ${FOLDER}/compose.override.yaml <<'END'
@@ -191,6 +191,14 @@ END`);
 }
 
 export type Vps = Awaited<ReturnType<typeof startVps>>;
+
+/** When the image under test was built, and one that differs from it only in its version. */
+export async function buildDates() {
+  const next = await docker(["build", "--quiet", "--build-arg", "APP_VERSION=next", "."]);
+  const dates = await docker(["image", "inspect", "--format", "{{.Created}}", IMAGE, next]);
+  const [tested = Number.NaN, afterwards = Number.NaN] = dates.split("\n").map(Date.parse);
+  return { tested, afterwards };
+}
 
 function docker(args: string[], input = ""): Promise<string> {
   return new Promise((resolve, reject) => {

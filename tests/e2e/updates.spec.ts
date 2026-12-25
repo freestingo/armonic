@@ -1,7 +1,7 @@
 import { caption } from "./film";
 import { test as base, expect } from "./fixtures";
 import { openPiano } from "./piano-page";
-import { BROKEN, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
+import { BROKEN, buildDates, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
 
 const test = base.extend<object, { vps: Vps }>({
   vps: [
@@ -40,6 +40,11 @@ test("At most ten minutes after a merge, the new version runs on my VPS without 
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("2");
   await caption(page, "The VPS installed it by itself");
+
+  // The VPS only installs newer versions. A merge that changes nothing in the app, such as a new
+  // sentence in the documents, has to count as newer too.
+  const { tested, afterwards } = await buildDates();
+  expect(afterwards).toBeGreaterThan(tested);
 });
 
 test("If a new version doesn't start properly, the previous one returns with its database and the app tells me", async ({

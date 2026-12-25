@@ -44,6 +44,6 @@ The owner approves changes by watching videos and reading summaries, not by read
 - **Loaders run in the browser as well as on the server.** Code that must stay on the server goes into a server function or a server route.
 - **The app runs on Nitro 3**, which puts the whole server into `.output`. It only became stable in December 2026, so check its current documentation.
 - **Packages have exact versions that are at least a week old, by default.** pnpm enforces the week. Don't follow it blindly: when waiting would cost real development or user experience, make an exception on purpose. Check that the release is genuine, list the exact version with its reason in `pnpm-workspace.yaml`, and mention it in the PR.
-- **GitHub actions are pinned to a commit.** A test checks this. Check changed workflows with [actionlint](https://github.com/rhysd/actionlint), because some of them only run after the merge.
+- **GitHub actions are pinned to a commit.** A test checks this. Check changed workflows with [actionlint](https://github.com/rhysd/actionlint), because some of them only run after the merge. Its version 1.7.12 wrongly rejects `queue`, which GitHub has supported since May 2026.
 - **The reviewer always runs from `main`.** Changes to `.github/review/` or `.github/workflows/review.yml` only take effect after they're merged.
 - **The piano roll, the audio and the job queue stay free of framework imports**, so that the framework can be replaced.
