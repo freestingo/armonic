@@ -1,6 +1,23 @@
+import { createWriteStream } from "node:fs";
 import { open } from "node:fs/promises";
+import { pipeline } from "node:stream/promises";
 import { parseFile } from "music-metadata";
 import { type CheckedFile, judge, type Problem, READING } from "~/songs/audio-file";
+
+/**
+ * Writes what arrives to a file. When this is over, the file is closed, also if the connection
+ * broke. Network drives don't really delete an open file, so its folder would stay behind.
+ */
+export async function store(data: ReadableStream<Uint8Array>, path: string) {
+  const file = createWriteStream(path, { flush: true });
+  try {
+    await pipeline(data, file);
+  } finally {
+    if (!file.closed) {
+      await new Promise((closed) => file.once("close", closed));
+    }
+  }
+}
 
 /**
  * Looks inside a file that has arrived, like `checkFile` does in the browser. It doesn't use

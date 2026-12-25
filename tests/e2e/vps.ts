@@ -122,6 +122,9 @@ END`);
       });
     },
 
+    /** The key that the updater has made for the laptop. */
+    laptopKey: () => vps.run(`sed -n 's/^LAPTOP_KEY=//p' ${FOLDER}/.env`),
+
     /** Adds a song, like the page does. */
     async addSong(title: string) {
       const address = `${vps.url}/api/songs?${new URLSearchParams({ name: title, kind: "solo" })}`;
@@ -134,7 +137,8 @@ END`);
 
     /** Nothing can be downloaded until GitHub is connected again. */
     disconnectGitHub: () => vps.run("docker update --restart no registry && docker stop registry"),
-    reconnectGitHub: () => vps.run("docker start registry"),
+    reconnectGitHub: () =>
+      vps.run("docker update --restart always registry && docker start registry"),
 
     /** Connects a network drive. It has to be connected again after every start of the server. */
     connectDrive: () =>
@@ -167,8 +171,11 @@ END`);
       vps.run(`docker -H unix:///laptop.sock save ${IMAGE} | docker load`),
       ...[cosign, dockerCli, "registry:3.1.3"].map((tool) => vps.run(`docker pull -q ${tool}`)),
     ]);
+    // The folder belongs to a normal user, like in docs/install.md.
     await vps.run(`
       mkdir /github ${FOLDER}
+      adduser -D -u 1000 owner
+      chown owner ${FOLDER}
       cat > /usr/local/bin/github <<'END'
 #!/bin/sh
 exec docker run --rm --user 0 -e COSIGN_PASSWORD= -v /github:/github -w /github ${cosign} "$@"

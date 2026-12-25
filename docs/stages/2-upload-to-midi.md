@@ -4,7 +4,7 @@ Status: **approved by the owner on 25 December 2026, in progress**
 
 At the end of this stage, the owner can add a song from any device. Their laptop takes it apart, and they download the backing track, the isolated piano and the MIDI file. The falling notes follow in stage 3.
 
-Each line becomes one end-to-end test and one title card in the video, except for what only a real laptop can show (L1 to L3). Lines marked with * go beyond [the plan](../plan.md). The owner approved them all in [issue 8](https://github.com/freestingo/armonic/issues/8) and asked for S4, whose second sentence is the AI's suggestion.
+Each line becomes one end-to-end test and one title card in the video, except for what only a real laptop can show (L1 to L3). Lines marked with * go beyond [the plan](../plan.md). The owner approved them all in [issue 8](https://github.com/freestingo/armonic/issues/8) and asked for S4, whose second sentence is the AI's suggestion. S5 came later that day, with their approval.
 
 ## Adding a song
 
@@ -55,6 +55,7 @@ Each line becomes one end-to-end test and one title card in the video, except fo
 | S2* | If the folder with the audio files can't be reached, the app says so and accepts no new songs. Otherwise they could end up in the wrong place. |
 | S3* | If Armonic updates itself while the laptop is working on a song, the work goes on afterwards. |
 | S4 | I choose in the app in which folder the audio files are kept, such as `armonic/stems` on a network drive. If I choose another folder later, new songs go there, and the songs I already have stay where they are. |
+| S5* | If Armonic is restarting when I open one of its pages, such as during an update, I see a clear message and can try again. |
 
 ## The checks
 
@@ -62,7 +63,7 @@ Each line becomes one end-to-end test and one title card in the video, except fo
 |---|---|
 | C1 | Every PR sends a 10-second clip through the real models on GitHub, from the upload to the finished files. If too many notes are wrong, the PR can't be merged. |
 
-In U3, a connection also counts as broken if it stands still for a minute. U6 was planned for stage 4, but until then every mistake and every test would have stayed in the list.
+In U3, a connection also counts as broken if it stands still for a minute. U6 was planned for stage 4, but until then every mistake and every test would have stayed in the list. S5 is about pages that are opened from within Armonic. If Armonic isn't open yet, the browser shows its own message, because nobody else can answer.
 
 ## What the owner needs to do
 
@@ -75,7 +76,7 @@ In U3, a connection also counts as broken if it stands still for a minute. U6 wa
 | PR | Contents | Criteria |
 |---|---|---|
 | 1 | Adding, listing and deleting songs, the folder for the audio files, the database and its nightly copy | U1 to U6, S1, S2, S4 |
-| 2 | Processing songs, with a stand-in for the laptop | P1 to P7, R1, R4, L4, S3 |
+| 2 | Processing songs, with a stand-in for the laptop | P1 to P7, R1, R4, L4, S3, S5 |
 | 3 | The real models | R2, R3, C1 |
 | 4 | The worker on the laptop | L1 to L3, and P3 with the real laptop |
 

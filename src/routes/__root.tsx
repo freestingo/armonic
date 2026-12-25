@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import styles from "~/styles.css?url";
 
 export const Route = createRootRoute({
+  // The server only sends an empty frame, and the browser builds the page. If the page came
+  // ready-made, its buttons would be visible for a moment before they react.
+  ssr: false,
   head: () => ({
     meta: [
       { charSet: "utf-8" },

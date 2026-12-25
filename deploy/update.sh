@@ -127,6 +127,12 @@ main() {
   flock -n 9 || return 0
 
   touch .env
+  # It holds the laptop's key, so it's only for the owner of this folder.
+  chown "$(stat -c %u:%g .)" .env
+  chmod 600 .env
+  if ! grep -q '^LAPTOP_KEY=' .env; then
+    echo "LAPTOP_KEY=$(od -An -N 32 -t x1 /dev/urandom | tr -d ' \n')" >> .env
+  fi
   mkdir -p updates
   # Both have to belong to the app's user. If Docker was faster, they belong to the administrator.
   for folder in armonic-data $(grep -q '^AUDIO_ROOT=' .env || echo audio); do

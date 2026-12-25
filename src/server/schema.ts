@@ -1,6 +1,6 @@
 import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { AudioFormat } from "~/songs/audio-file";
-import type { Kind } from "~/songs/song";
+import type { Kind, Stage } from "~/songs/song";
 
 /** What the queries know about the tables. The tables themselves are made by CHANGES. */
 export const songs = sqliteTable("songs", {
@@ -14,6 +14,10 @@ export const songs = sqliteTable("songs", {
   addedAt: integer("added_at", { mode: "timestamp_ms" }).notNull(),
   /** The folder for the audio files at that time. The song has a folder of its own inside it. */
   folder: text().notNull(),
+  /** What has to happen next. */
+  stage: text().$type<Stage>().notNull(),
+  /** Why that didn't work. The song then waits until someone tries again. */
+  problem: text(),
 });
 
 export const settings = sqliteTable("settings", {
@@ -40,4 +44,8 @@ export const CHANGES = [
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
   ) STRICT;`,
+  `ALTER TABLE songs ADD COLUMN stage TEXT NOT NULL DEFAULT 'separate'
+    CHECK (stage IN ('separate', 'transcribe', 'done'));
+  ALTER TABLE songs ADD COLUMN problem TEXT;
+  UPDATE songs SET stage = 'transcribe' WHERE kind = 'solo';`,
 ];

@@ -46,6 +46,21 @@ describe("the database", () => {
     after.close();
   });
 
+  it("lets the songs wait for the laptop that were added before there was one", async () => {
+    const file = join(folder, "armonic.db");
+    const sqlite = new DatabaseSync(file);
+    sqlite.exec(`${CHANGES[0]} PRAGMA user_version = 1;
+      INSERT INTO songs VALUES ('a', 'A mix', 'mix', 'mp3', 60, 'Ada', 1, '/drive');
+      INSERT INTO songs VALUES ('b', 'Solo piano', 'solo', 'mp3', 60, NULL, 2, '/drive');`);
+    sqlite.close();
+    const database = openDatabase(file);
+    expect(await database.select().from(songs)).toMatchObject([
+      { title: "A mix", addedBy: "Ada", stage: "separate", problem: null },
+      { title: "Solo piano", addedBy: null, stage: "transcribe", problem: null },
+    ]);
+    database.close();
+  });
+
   it("isn't touched by a version that is too old for it", () => {
     const file = join(folder, "armonic.db");
     openDatabase(file).close();

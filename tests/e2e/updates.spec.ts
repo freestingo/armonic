@@ -1,5 +1,7 @@
-import { caption } from "./film";
+import { readFileSync } from "node:fs";
+import { caption, look } from "./film";
 import { test as base, expect } from "./fixtures";
+import { standInLaptop } from "./laptop";
 import { openPiano } from "./piano-page";
 import { chooseFolder, song, songs } from "./songs-page";
 import { BROKEN, buildDates, IGNORES_STOP, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
@@ -31,7 +33,12 @@ const test = base.extend<object, { vps: Vps }>({
 // The tests follow each other on the same server.
 test.describe.configure({ mode: "serial" });
 // A small window, so that the version is large enough to read in the film.
-test.use({ viewport: { width: 800, height: 450 } });
+test.use({
+  viewport: { width: 800, height: 450 },
+  // The page keeps asking for news. While a version is replaced, nobody answers, and the
+  // browser logs that.
+  expectedProblems: [/Failed to load resource: net::ERR_/],
+});
 
 test("At most ten minutes after a merge, the new version runs on my VPS without me doing anything", async ({
   page,
@@ -228,4 +235,35 @@ test("If a network drive only arrives after a restart of the server, Armonic fin
   await openPiano(page);
   await expect(song(page, "Morning train")).toBeVisible();
   await caption(page, "Armonic has found it");
+});
+
+test("If Armonic updates itself while the laptop is working on a song, the work goes on afterwards", async ({
+  page,
+  vps,
+}) => {
+  // The laptop needs the key from this file. Only the owner of the folder can read it.
+  expect(await vps.run("stat -c '%U %a' /opt/armonic/.env")).toBe("owner 600");
+  const laptop = standInLaptop(vps.url, { key: await vps.laptopKey() });
+  await vps.addSong("Night walk");
+  await laptop.takeStep();
+  await laptop.report(0.3);
+  await openPiano(page);
+  const working = songs(page).filter({ hasText: "Writing down the notes" });
+  await expect(working.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "30");
+  await look(page);
+
+  await caption(page, "Version 11 is merged while the laptop is working");
+  await vps.release("11");
+  await vps.waitForVersion("11");
+  await laptop.report(0.6);
+  await page.reload();
+  await expect(page.getByTestId("version")).toHaveText("11");
+  await expect(working.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "60");
+  await caption(page, "The laptop simply goes on");
+
+  await laptop.finishStep({ "piano.mid": readFileSync("tests/songs/prelude.mid") });
+  await expect(songs(page).filter({ hasText: "Done" })).toHaveCount(1);
+  // It got this step only once, so nothing had to be repeated.
+  expect(laptop.given).toEqual(["transcribe"]);
+  await look(page);
 });

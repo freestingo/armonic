@@ -3,6 +3,7 @@ import { type AddressInfo, createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { test as base } from "./fixtures";
+import { KEY } from "./laptop";
 import { chooseFolder } from "./songs-page";
 
 /** Where the test's Armonic may keep audio files, like a network drive on a real server. */
@@ -14,11 +15,13 @@ const docker = async (...args: string[]) =>
 
 const CORRECTS_TIMESTAMPS = `
   const { globSync, utimesSync } = require("node:fs");
-  for (let time = 1; ; time++) {
+  let time = 0;
+  setInterval(() => {
+    time += 0.001;
     for (const file of globSync("${DRIVE}/**/*.part/*")) {
-      try { utimesSync(file, time / 1000, time / 1000); } catch {}
+      try { utimesSync(file, time, time); } catch {}
     }
-  }`;
+  }, 2);`;
 
 /** Armonic in a container of its own. It starts with an empty library and an empty drive. */
 export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed" | "runFirst">) {
@@ -35,6 +38,7 @@ export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed
   const root = allowed ? ["--env", `AUDIO_ROOT=${DRIVE}`] : [];
   const container = await docker(
     ...["run", "--detach", "--init", ...network, ...first, ...root],
+    ...["--env", `LAPTOP_KEY=${KEY}`],
     process.env.ARMONIC_IMAGE ?? "armonic:test",
   );
   const armonic = {
@@ -54,12 +58,26 @@ export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed
      * From here on, the drive keeps changing the time at which every new file was written. Real
      * network drives do that once, when they replace the time with one from their own clock.
      */
-    correctTimestamps: () =>
-      docker("exec", "--detach", "--user", "root", container, "node", "-e", CORRECTS_TIMESTAMPS),
+    async correctTimestamps() {
+      const asRoot = ["exec", "--detach", "--user", "root", container];
+      await docker(...asRoot, "node", "-e", CORRECTS_TIMESTAMPS);
+      // The test only means something once the drive really does it.
+      await armonic.run(`
+        cd ${DRIVE} && mkdir try.part && touch try.part/file && first=$(stat -c %y try.part/file)
+        while [ "$(stat -c %y try.part/file)" = "$first" ]; do sleep 0.05; done
+        rm -r try.part`);
+    },
+
+    stop: () => docker("stop", "--time", "5", container),
+
+    async start() {
+      await docker("start", container);
+      await armonic.waitUntilHealthy();
+    },
 
     async restart() {
-      await docker("restart", "--time", "5", container);
-      await armonic.waitUntilHealthy();
+      await armonic.stop();
+      await armonic.start();
     },
 
     async waitUntilHealthy() {
