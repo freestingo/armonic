@@ -42,8 +42,8 @@ You choose this folder in the app, under **Settings**. The installation only say
 To use another disk or a network drive, make a folder for Armonic on it. The user with the number 1000 needs to be able to write there. Then name the folder in `/opt/armonic/.env`:
 
 ```bash
-mkdir /mnt/drive/armonic && sudo chown 1000:1000 /mnt/drive/armonic
-echo AUDIO_ROOT=/mnt/drive/armonic >> /opt/armonic/.env
+sudo mkdir /mnt/drive/armonic && sudo chown 1000:1000 /mnt/drive/armonic
+echo AUDIO_ROOT=/mnt/drive/armonic | sudo tee -a /opt/armonic/.env
 ```
 
 If Armonic runs already, this is how it finds out. `flock` makes sure that you and the updater don't get in each other's way:
