@@ -5,7 +5,7 @@
 //
 // It needs ffmpeg, and only has to run again to change the songs.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const OUTPUT = "tests/songs";
 const RATE = 48000;
@@ -47,9 +47,47 @@ for (const [format, encoding] of Object.entries(formats)) {
     ...["-map_metadata", "-1", "-metadata", `title=Prelude (${format.toUpperCase()})`],
   );
 }
+// Three recordings that a test can tell apart by their pitch: the keys A3, A4 and A5.
+for (const key of [57, 69, 81]) {
+  const frequency = 440 * 2 ** ((key - 69) / 12);
+  make(
+    `${OUTPUT}/tone-${key}.flac`,
+    ...["-f", "lavfi", "-i", `sine=frequency=${frequency}:sample_rate=22050:duration=6`],
+    ...["-c:a", "flac", "-sample_fmt", "s16"],
+  );
+}
 // Something that Armonic doesn't take: a video, although it has sound.
 make(
   `${OUTPUT}/video.mp4`,
   ...["-f", "lavfi", "-i", "color=teal:size=64x64:rate=5:duration=1"],
   ...["-f", "lavfi", "-i", "sine=duration=1", "-c:v", "libx264", "-c:a", "aac", "-b:a", "32k"],
+);
+
+// The same notes as a MIDI file, with the pedal held down during each half of a bar. This is
+// what the laptop's stand-in hands in as its result.
+const TICKS = 480;
+const bytes = (value, count) => [
+  ...Buffer.from(value.toString(16).padStart(count * 2, "0"), "hex"),
+];
+const events = notes.flatMap((key, i) => [
+  { at: i * 120, data: [0x90, key, 70 + (i % 8) * 5] },
+  { at: i * 120 + 110, data: [0x80, key, 0] },
+  ...(i % 8 === 0 ? [{ at: i * 120, data: [0xb0, 64, 127] }] : []),
+  ...(i % 8 === 7 ? [{ at: i * 120 + 115, data: [0xb0, 64, 0] }] : []),
+]);
+events.sort((a, b) => a.at - b.at);
+let time = 0;
+// A quarter note lasts four steps, so one step is 120 ticks.
+const track = [0, 0xff, 0x51, 3, ...bytes(Math.round(STEP * 4 * 1e6), 3)];
+for (const { at, data } of events) {
+  track.push(at - time, ...data);
+  time = at;
+}
+track.push(0, 0xff, 0x2f, 0);
+writeFileSync(
+  `${OUTPUT}/prelude.mid`,
+  Buffer.from([
+    ...[...Buffer.from("MThd"), ...bytes(6, 4), ...bytes(0, 2), ...bytes(1, 2), ...bytes(TICKS, 2)],
+    ...[...Buffer.from("MTrk"), ...bytes(track.length, 4), ...track],
+  ]),
 );

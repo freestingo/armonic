@@ -1,7 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const UPDATES = "**/updates.spec.ts";
-const SONGS = ["**/songs.spec.ts", "**/folder.spec.ts", "**/safety.spec.ts", "**/tour.spec.ts"];
+const SONGS = [
+  "**/songs.spec.ts",
+  "**/folder.spec.ts",
+  "**/processing.spec.ts",
+  "**/safety.spec.ts",
+  "**/tour.spec.ts",
+];
 
 export default defineConfig({
   testDir: "tests/e2e",

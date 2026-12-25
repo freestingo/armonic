@@ -118,7 +118,12 @@ const OWN_CLOCK = `
   }`;
 
 test.describe("over several nights", () => {
-  test.use({ runFirst: OWN_CLOCK });
+  test.use({
+    runFirst: OWN_CLOCK,
+    // The page keeps asking for news. While Armonic restarts, nobody answers, and the browser
+    // logs that.
+    expectedProblems: [/Failed to load resource: net::ERR_/],
+  });
 
   test("Every night, the database is copied to the folder with the audio files. The copies of the last 14 days are kept", async ({
     page,

@@ -12,10 +12,14 @@ function text(value: unknown): string {
 }
 
 export const getLibrary = createServerFn({ method: "GET" }).handler(async () => {
-  const { library, folder } = armonic();
+  const { library, folder, processing } = armonic();
   const [songs, folderState] = await Promise.all([library.songs(), folder.state()]);
-  return { songs, folder: folderState };
+  return { songs, folder: folderState, laptop: processing.laptop() };
 });
+
+export const tryAgain = createServerFn({ method: "POST" })
+  .validator(text)
+  .handler(({ data }) => armonic().library.setProblem(data, null));
 
 export const deleteSong = createServerFn({ method: "POST" })
   .validator(text)

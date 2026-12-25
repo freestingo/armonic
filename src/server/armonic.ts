@@ -4,6 +4,7 @@ import { AudioFolder } from "./audio-folder";
 import { openDatabase } from "./database";
 import { DatabaseCopies } from "./database-copies";
 import { Library } from "./library";
+import { Processing } from "./processing";
 
 let running: ReturnType<typeof start> | undefined;
 
@@ -24,12 +25,14 @@ function start() {
     process.env.AUDIO_ROOT || (import.meta.env.DEV ? join(data, "audio") : undefined),
   );
   const library = new Library(database, folder);
+  const processing = new Processing(database, folder);
   const copies = new DatabaseCopies(database, folder, data);
   library.clearUnfinished().catch((error) => console.error("Unfinished uploads remain:", error));
   void copies.start();
   return {
     folder,
     library,
+    processing,
     copies,
     /** Uses another folder from now on, with everything that belongs to it. */
     async chooseFolder(path: string) {

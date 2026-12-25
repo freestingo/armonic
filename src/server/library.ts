@@ -1,15 +1,13 @@
 import { randomBytes } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { access, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { pipeline } from "node:stream/promises";
 import { desc, eq, inArray } from "drizzle-orm";
 import type { Problem } from "~/songs/audio-file";
-import type { Kind, Song } from "~/songs/song";
+import { type Kind, RESULTS, type Song, type Step } from "~/songs/song";
 import { type AudioFolder, reason } from "./audio-folder";
 import type { Database } from "./database";
 import { songs } from "./schema";
-import { checkStoredFile } from "./stored-file";
+import { checkStoredFile, store } from "./stored-file";
 
 type NewSong = {
   /** The name of the file, for songs that don't know their title. */
@@ -38,9 +36,9 @@ export class Library {
 
   /** The newest ones first. */
   songs(): Promise<Song[]> {
-    const { id, title, kind, seconds, addedBy, addedAt } = songs;
+    const { id, title, kind, seconds, addedBy, addedAt, stage, problem } = songs;
     return this.#database
-      .select({ id, title, kind, seconds, addedBy, addedAt })
+      .select({ id, title, kind, seconds, addedBy, addedAt, stage, problem })
       .from(songs)
       .orderBy(desc(addedAt));
   }
@@ -61,7 +59,7 @@ export class Library {
     try {
       await mkdir(unfinished);
       const file = join(unfinished, "upload");
-      await pipeline(data, createWriteStream(file, { flush: true }));
+      await store(data, file);
       if ((await stat(file)).size !== size) {
         return {
           because: "file",
@@ -74,9 +72,10 @@ export class Library {
       }
       await rename(file, join(unfinished, `original.${checked.format}`));
       await rename(unfinished, place);
-      await this.#database
-        .insert(songs)
-        .values({ id, kind, addedBy, addedAt: new Date(), folder: folder.path, ...checked });
+      await this.#database.insert(songs).values({
+        ...{ id, kind, addedBy, addedAt: new Date(), folder: folder.path, ...checked },
+        stage: kind === "mix" ? "separate" : "transcribe",
+      });
       return { id };
     } catch (error) {
       await remove(place);
@@ -85,6 +84,55 @@ export class Library {
       await remove(unfinished);
       this.#arriving.delete(unfinished);
     }
+  }
+
+  /** The song with this number, and where its files are. */
+  async find(id: string) {
+    const [song] = await this.#database.select().from(songs).where(eq(songs.id, id));
+    return song && { ...song, place: join(song.folder, id) };
+  }
+
+  /** Takes a result from the laptop. It only gets its name once it has arrived completely. */
+  async saveResult(
+    place: string,
+    name: string,
+    data: ReadableStream<Uint8Array>,
+    size: number,
+  ): Promise<Problem | undefined> {
+    const file = join(place, name);
+    try {
+      await store(data, file + UNFINISHED);
+      if ((await stat(file + UNFINISHED)).size !== size) {
+        return { problem: "The file didn't arrive completely." };
+      }
+      await rename(file + UNFINISHED, file);
+      return undefined;
+    } catch (error) {
+      return { problem: reason(error) };
+    } finally {
+      await remove(file + UNFINISHED);
+    }
+  }
+
+  /** Goes on to the next step, if everything that this one makes is there. */
+  async finishStep(id: string, step: Step): Promise<Problem | undefined> {
+    const song = await this.find(id);
+    if (song?.stage !== step) {
+      return { problem: "The song isn't at this step any more." };
+    }
+    try {
+      await Promise.all(RESULTS[step].map((name) => access(join(song.place, name))));
+    } catch {
+      return { problem: "Some results of this step are missing." };
+    }
+    const stage = step === "separate" ? "transcribe" : "done";
+    await this.#database.update(songs).set({ stage }).where(eq(songs.id, id));
+    return undefined;
+  }
+
+  /** Notes why a step failed, or that it should be tried again. */
+  async setProblem(id: string, problem: string | null) {
+    await this.#database.update(songs).set({ problem }).where(eq(songs.id, id));
   }
 
   /** Deletes a song and its files. If that doesn't work, it stays in the list to try again. */

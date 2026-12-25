@@ -94,7 +94,7 @@ The updater replaces the app, but not the two files from step 1. When they chang
 | `armonic-data/` | Armonic's database |
 | `audio/` | The audio files, unless you chose another place for them |
 | `ts/` | The login to Tailscale. Keep it private. |
-| `.env` | The installed version, and `AUDIO_ROOT` if you set it |
+| `.env` | The installed version, the key for the laptop, and `AUDIO_ROOT` if you set it. Keep it private. |
 | `updates/` | What went wrong with the last update, if anything |
 | `before-update/` | Only there during an update: what's needed to go back |
 

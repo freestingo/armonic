@@ -23,6 +23,13 @@ describe("the installation on a server", () => {
     ]);
   });
 
+  it("gives the laptop's key to the app, and keeps it to itself otherwise", () => {
+    expect(compose.match(/LAPTOP_KEY/g)).toHaveLength(2);
+    expect(compose).toContain("LAPTOP_KEY: $" + "{LAPTOP_KEY:-}");
+    expect(update).toMatch(/chmod 600 \.env\n/);
+    expect(update).not.toMatch(/say .*LAPTOP_KEY/);
+  });
+
   it("is explained in the section that the app links to", () => {
     const [, section] =
       readFileSync("src/components/songs.tsx", "utf8").match(/docs\/install\.md#([a-z-]+)"/) ?? [];

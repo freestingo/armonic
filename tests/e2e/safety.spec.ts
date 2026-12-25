@@ -75,3 +75,45 @@ test.describe("without a place for audio files", () => {
     await look(page);
   });
 });
+
+test.describe("while Armonic restarts", () => {
+  // The browser logs every request that nobody answers, and why the page couldn't be loaded.
+  test.use({ expectedProblems: [/Failed to load resource|Failed to fetch|Invariant failed/] });
+
+  test("If Armonic is restarting when I open one of its pages, such as during an update, I see a clear message and can try again", async ({
+    page,
+    armonic,
+  }) => {
+    const message = page.getByRole("alert");
+    const tryAgain = page.getByRole("button", { name: "Try again" });
+    await openSongs(page);
+    await addSong(page, prelude("mp3"));
+    await expect(songs(page)).toHaveCount(1);
+
+    await caption(page, "Armonic stops, as it does for a moment during an update");
+    await armonic.stop();
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(message).toContainText("Armonic may be restarting");
+    await look(page);
+    await tryAgain.click();
+    await expect(tryAgain).toBeEnabled();
+    await expect(message).toContainText("Armonic may be restarting");
+
+    await caption(page, "Armonic runs again");
+    await armonic.start();
+    await tryAgain.click();
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await look(page);
+
+    // While Armonic restarts, Tailscale answers in its place, with an empty page.
+    await caption(page, "The same through Tailscale, which answers while Armonic is gone");
+    await page.route("**/_serverFn/**", (route) => route.fulfill({ status: 502 }));
+    await page.getByRole("link", { name: "Songs" }).click();
+    await expect(message).toContainText("Armonic may be restarting");
+    await look(page);
+    await page.unroute("**/_serverFn/**");
+    await tryAgain.click();
+    await expect(song(page, "Prelude (MP3)")).toBeVisible();
+    await look(page);
+  });
+});

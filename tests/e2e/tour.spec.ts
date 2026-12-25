@@ -1,11 +1,13 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "./armonic";
 import { look } from "./film";
+import { standInLaptop } from "./laptop";
 import { key, openPiano, pressAndHold } from "./piano-page";
 import { pickFile, prelude, song } from "./songs-page";
 
 // Shown on every PR, so that you can see and hear that the main features still work.
 // Every new feature gets a short moment here. It may last a minute at most.
-test("Tour of the main features", async ({ page, sound }) => {
+test("Tour of the main features", async ({ page, armonic, sound }) => {
   await openPiano(page);
   await look(page);
   await pickFile(page, prelude("mp3"));
@@ -14,6 +16,18 @@ test("Tour of the main features", async ({ page, sound }) => {
   await expect(song(page, "Prelude (MP3)")).toBeVisible();
   // While the question fades out, it still covers the keys.
   await expect(page.locator("[data-slot=dialog-overlay]")).toHaveCount(0);
+  await look(page);
+
+  const laptop = standInLaptop(armonic.url);
+  const recording = readFileSync(prelude("flac"));
+  await laptop.takeStep();
+  await laptop.report(0.6, 9 * 60);
+  await expect(song(page, "Prelude (MP3)")).toContainText("Isolating the piano");
+  await look(page);
+  await laptop.finishStep({ "backing.flac": recording, "piano.flac": recording });
+  await laptop.takeStep();
+  await laptop.finishStep({ "piano.mid": readFileSync("tests/songs/prelude.mid") });
+  await expect(song(page, "Prelude (MP3)")).toContainText("Done");
   await look(page);
 
   // The first bars of Bach's Prelude in C major, played softly and then louder.

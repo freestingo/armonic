@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { audioClock } from "~/audio/clock";
 import { Piano } from "./piano";
 
 export type PianoState =
@@ -12,13 +13,9 @@ export function usePiano() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt has to load again
   useEffect(() => {
     const abort = new AbortController();
-    const context = new AudioContext({ latencyHint: "interactive" });
+    const context = audioClock();
     const output = new GainNode(context, { gain: 0.8 });
     output.connect(context.destination);
-    // Browsers keep a page silent until someone touches it. Waking up fails if the page
-    // starts over at that very moment, as "Try again" does. Then the new sound wakes up.
-    const wakeUp = () => void context.resume().catch(() => {});
-    window.addEventListener("pointerdown", wakeUp, { capture: true });
 
     setState({ status: "loading", share: 0 });
     Piano.load({
@@ -41,8 +38,7 @@ export function usePiano() {
     );
     return () => {
       abort.abort();
-      window.removeEventListener("pointerdown", wakeUp, { capture: true });
-      void context.close();
+      output.disconnect();
     };
   }, [attempt]);
 

@@ -66,6 +66,8 @@ services:
       # The only place on this server where Armonic may keep audio files. To use another disk or a
       # network drive, set AUDIO_ROOT in .env. In the app, you then choose a folder inside of it.
       AUDIO_ROOT: ${AUDIO_ROOT:-/opt/armonic/audio}
+      # Only the laptop that has this key can fetch songs and hand in results. The updater makes it.
+      LAPTOP_KEY: ${LAPTOP_KEY:-}
     volumes:
       - ./armonic-data:/data
       - ./updates:/updates:ro
