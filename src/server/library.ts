@@ -1,14 +1,15 @@
 import { randomBytes } from "node:crypto";
-import { createWriteStream, openAsBlob } from "node:fs";
+import { createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { desc, eq, inArray } from "drizzle-orm";
-import { checkFile, type Problem } from "~/songs/audio-file";
+import type { Problem } from "~/songs/audio-file";
 import type { Kind, Song } from "~/songs/song";
 import { type AudioFolder, reason } from "./audio-folder";
 import type { Database } from "./database";
 import { songs } from "./schema";
+import { checkStoredFile } from "./stored-file";
 
 type NewSong = {
   /** The name of the file, for songs that don't know their title. */
@@ -67,7 +68,7 @@ export class Library {
           problem: "The file didn't arrive completely, so it wasn't added.",
         };
       }
-      const checked = await checkFile(await openAsBlob(file), name);
+      const checked = await checkStoredFile(file, name);
       if ("problem" in checked) {
         return { because: "file", ...checked };
       }

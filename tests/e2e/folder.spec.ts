@@ -91,6 +91,20 @@ test("If the folder with the audio files can't be reached, the app says so and a
   await look(page);
 });
 
+test("I can add songs on a network drive that has a clock of its own", async ({
+  page,
+  armonic,
+}) => {
+  await openSongs(page);
+  await caption(page, "The drive corrects the time of every new file");
+  await armonic.correctTimestamps();
+  for (const format of ["mp3", "m4a", "flac", "wav", "ogg"]) {
+    await addSong(page, prelude(format));
+    await expect(song(page, `Prelude (${format.toUpperCase()})`)).toContainText("0:07");
+  }
+  await look(page);
+});
+
 /** The server's clock starts at the time in the file /clock, if there is one. */
 const OWN_CLOCK = `
   import { existsSync, readFileSync } from "node:fs";
