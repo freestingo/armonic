@@ -1,6 +1,6 @@
 # Armonic: plan for version 1
 
-Agreed on 24 December 2026. This is the reference for what gets built and why. The acceptance criteria for the first stage are in [stages/1-foundation.md](stages/1-foundation.md).
+Agreed on 24 December 2026. This is the reference for what gets built and why. The acceptance criteria are in [stages/](stages/), one file per stage.
 
 In this document, "the owner" is the person who runs Armonic and approves changes, and "the AI" is the Claude session that writes them.
 
@@ -12,7 +12,7 @@ Armonic turns the piano part of a recording into MIDI and shows it as notes fall
 
 In version 1:
 
-- Upload a song and say whether it is solo piano or a mix. A mix is first split into piano and everything else. Solo piano goes straight to transcription.
+- Upload a song of up to 30 minutes and say whether it is solo piano or a mix. A mix is first split into piano and everything else. Solo piano goes straight to transcription.
 - Watch the notes fall onto a full keyboard, with a thin strip showing the whole song for jumping around. The view shows which keys are pressed, which notes still ring on the sustain pedal, and whether the pedal is down.
 - Play, pause, resume, stop, rewind, change speed without changing pitch, and loop a passage.
 - Set the volume of the backing track, the isolated piano and the MIDI piano separately. Solo piano songs have two sliders instead: original and MIDI.
@@ -41,7 +41,7 @@ flowchart LR
 |---|---|---|
 | Web app and server | VPS, in Docker with a Tailscale sidecar | TanStack Start (client-rendered), Nitro, React, TypeScript, Tailwind, shadcn/ui |
 | Database | The VPS's own disk, because SQLite is unreliable on network drives | SQLite through Drizzle |
-| Audio folder | Any folder chosen at installation, including a network drive | Originals as uploaded, stems as FLAC |
+| Audio folder | A folder that the owner chooses in the app, such as one on a network drive. The installation says which part of the server Armonic may use | Originals as uploaded, stems as FLAC |
 | Worker | The owner's laptop, in Docker | Python, `audio-separator`, Transkun |
 
 ### What happens to a song
@@ -128,9 +128,9 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | Stage | Result |
 |---|---|
 | 1. Foundation | The whole workflow, proven on a piano keyboard that can be clicked and heard |
-| 2. Upload to MIDI | Upload a song, let the laptop process it, download the backing track, piano and MIDI |
+| 2. Upload to MIDI | Upload and delete songs, let the laptop process them, download the backing track, piano and MIDI |
 | 3. Study view | Falling notes, overview strip, pedal, original and MIDI together, speed, looping, volume sliders |
-| 4. Finishing touches | Renaming and deleting songs, phone layout |
+| 4. Finishing touches | Renaming songs, phone layout |
 
 ## Decisions
 
@@ -151,6 +151,9 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | Our own update script | A ready-made updater | It has to copy the database first and bring it back with the old version |
 | A separate identity for the AI | An agreement not to merge | Merging puts changes live, so GitHub should enforce approval |
 | Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |
+| The folder for audio files is chosen in the app | Only at installation | Not everyone has the same setup |
+| Armonic only sees the part of the server that the installation names | Every folder on the server | A network drive often holds private files of other apps too |
+| Songs of up to 30 minutes | No limit | A longer one would keep the laptop busy for more than three hours |
 
 ## Not proven yet
 

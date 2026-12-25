@@ -16,6 +16,7 @@ export default defineConfig({
     nitro({
       compressPublicAssets: true,
       compatibilityDate: "2026-12-24",
+      serverEntry: "src/nitro/server.ts",
       // The recordings never change. A new set gets a new folder.
       routeRules: {
         "/piano/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },

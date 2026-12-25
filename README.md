@@ -2,7 +2,7 @@
 
 Armonic turns the piano part of any recording into MIDI and shows it as notes falling onto a keyboard, so you can study every note. You host it yourself and reach it through [Tailscale](https://tailscale.com).
 
-It's at an early stage: so far, it's a piano that you can click and hear. [The plan](docs/plan.md) explains what's coming and why.
+It's at an early stage: so far, you can collect songs and play a piano. Turning the songs into MIDI comes next. [The plan](docs/plan.md) explains what's coming and why.
 
 ## Install it
 

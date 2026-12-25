@@ -62,9 +62,15 @@ services:
     container_name: app-armonic
     network_mode: service:tailscale
     init: true
+    environment:
+      # The only place on this server where Armonic may keep audio files. To use another disk or a
+      # network drive, set AUDIO_ROOT in .env. In the app, you then choose a folder inside of it.
+      AUDIO_ROOT: ${AUDIO_ROOT:-/opt/armonic/audio}
     volumes:
       - ./armonic-data:/data
       - ./updates:/updates:ro
+      # The same path inside and outside, so that the app shows folders as the server knows them.
+      - ${AUDIO_ROOT:-/opt/armonic/audio}:${AUDIO_ROOT:-/opt/armonic/audio}
     depends_on:
       - tailscale
     restart: always

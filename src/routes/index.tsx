@@ -1,7 +1,12 @@
-import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { SettingsIcon } from "lucide-react";
+import { Notice } from "~/components/notice";
 import { PianoKeyboard } from "~/components/piano-keyboard";
+import { Songs } from "~/components/songs";
+import { Button, buttonVariants } from "~/components/ui/button";
 import { usePiano } from "~/piano/use-piano";
+import { getLibrary } from "~/server/library.functions";
 import { type FailedUpdate, failedUpdate } from "~/server/updates";
 import { appVersion } from "~/server/version";
 
@@ -11,23 +16,40 @@ const getStatus = createServerFn({ method: "GET" }).handler(async () => ({
 }));
 
 export const Route = createFileRoute("/")({
-  loader: () => getStatus(),
+  loader: async () => {
+    const [status, library] = await Promise.all([getStatus(), getLibrary()]);
+    return { ...status, library };
+  },
   component: Home,
 });
 
 function Home() {
-  const { version, failedUpdate } = Route.useLoaderData();
+  const { version, failedUpdate, library } = Route.useLoaderData();
   const { state, retry } = usePiano();
   return (
-    <main className="flex min-h-dvh flex-col">
-      <header className="flex items-baseline justify-between gap-6 px-6 py-5">
+    <main className="flex h-dvh min-h-112 flex-col">
+      <header className="flex items-center justify-between gap-6 px-6 py-4">
         <h1 className="text-xl font-semibold tracking-tight">Armonic</h1>
-        <p className="truncate text-xs text-muted">
-          Version <span data-testid="version">{version}</span>
-        </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <p className="truncate text-xs text-muted-foreground">
+            Version <span data-testid="version">{version}</span>
+          </p>
+          <Link
+            to="/settings"
+            aria-label="Settings"
+            className={buttonVariants({ variant: "ghost", size: "icon" })}
+          >
+            <SettingsIcon />
+          </Link>
+        </div>
       </header>
-      {failedUpdate && <FailedUpdateNotice {...failedUpdate} />}
-      <div className="grid flex-1 place-content-center justify-items-center gap-4 px-6 text-center">
+      {failedUpdate && (
+        <div className="px-6 pb-4">
+          <FailedUpdateNotice {...failedUpdate} />
+        </div>
+      )}
+      <Songs {...library} />
+      <PianoKeyboard piano={state.status === "ready" ? state.piano : undefined}>
         {state.status === "loading" && (
           <>
             <p role="status">Getting the piano ready…</p>
@@ -39,28 +61,24 @@ function Home() {
             <p role="alert">
               The piano sounds couldn't be loaded. Check your connection to Armonic.
             </p>
-            <button type="button" className="action" onClick={retry}>
+            <Button variant="outline" size="sm" onClick={retry}>
               Try again
-            </button>
+            </Button>
           </>
         )}
         {state.status === "ready" && (
-          <p className="max-w-prose text-muted">
+          <p className="truncate text-muted-foreground">
             Click a key to hear it. The closer to its front edge, the louder it plays.
           </p>
         )}
-      </div>
-      <PianoKeyboard piano={state.status === "ready" ? state.piano : undefined} />
+      </PianoKeyboard>
     </main>
   );
 }
 
 function FailedUpdateNotice({ version, at }: FailedUpdate) {
   return (
-    <aside
-      aria-label="Failed update"
-      className="mx-6 rounded-lg border border-accent bg-accent/10 px-4 py-3"
-    >
+    <Notice label="Failed update">
       The update to version {version} didn't work, so the previous version is back with its
       database.
       {/* The server may be in another time zone. */}
@@ -75,6 +93,6 @@ function FailedUpdateNotice({ version, at }: FailedUpdate) {
         .
       </ClientOnly>{" "}
       The next version will be installed as usual.
-    </aside>
+    </Notice>
   );
 }

@@ -13,7 +13,8 @@ WORKDIR /app
 # Nitro puts everything the server needs into this folder.
 COPY --from=build /app/.output ./.output
 ARG APP_VERSION=development
-ENV NODE_ENV=production APP_VERSION=$APP_VERSION
+ENV NODE_ENV=production APP_VERSION=$APP_VERSION DATA_FOLDER=/data
+RUN install --directory --owner node /data
 LABEL org.opencontainers.image.source="https://github.com/freestingo/armonic" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.revision=$APP_VERSION
