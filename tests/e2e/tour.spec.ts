@@ -12,6 +12,8 @@ test("Tour of the main features", async ({ page, sound }) => {
   await look(page);
   await page.getByRole("dialog").getByRole("button", { name: "A mix" }).click();
   await expect(song(page, "Prelude (MP3)")).toBeVisible();
+  // While the question fades out, it still covers the keys.
+  await expect(page.locator("[data-slot=dialog-overlay]")).toHaveCount(0);
   await look(page);
 
   // The first bars of Bach's Prelude in C major, played softly and then louder.
