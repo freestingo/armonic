@@ -66,7 +66,7 @@ Accuracy matters more than speed. Processing may take hours.
 **Separation uses BS-RoFormer SW**, run through the MIT-licensed `audio-separator` library.
 
 - It replaced Demucs after a listening test on "Brother to Brother", a dense song with both piano and keyboards. Demucs' piano stem was almost silent in six of the seven places sampled. RoFormer's was far better and kept the pads and strings out.
-- It needs about 30 minutes for a 4-minute song on the owner's laptop (4 cores, no NVIDIA GPU) and about 2 GB of memory.
+- It takes eight times as long as the song on the owner's laptop (4 cores, no NVIDIA GPU), so about 32 minutes for 4 minutes of music. That was measured in Docker, with a whole song of 7:19. It needs about 1.5 GB of memory, and up to 4 GB for the longest songs.
 - Armonic takes the model from the library, but feeds it itself. The library changes the volume of what it returns, so the two parts would never add up to the original. It would also need over 7 GB of memory for a song of 30 minutes, and couldn't say how far it is.
 - The two parts have the same rate and the same number of bits as the original, up to 24. MP3 and similar files count as 16-bit. That's what makes "exactly" possible.
 - Its original trainer is unknown and it has no stated licence, so the weights never go into the repo or a Docker image. The worker downloads them when it needs them for the first time, and checks them: 699,412,152 bytes, SHA-256 `24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e`. Their original download page is gone, so the owner should keep a private copy.
@@ -78,6 +78,7 @@ Accuracy matters more than speed. Processing may take hours.
 - It hears the pedal by the other strings, which hum along while they are free. Without that hum, it finds hardly any pedal.
 - How long a key was held is its weakest point. In the first measurements, it was off by a tenth of a second on average.
 - It takes about 3 minutes for a 4-minute song. It doesn't run with the newest versions of PyTorch any more.
+- It writes down whatever is in the piano track. If the separation leaves another instrument in there, that turns into notes too, such as many short ones on the same key.
 
 ## Study view and sound
 
@@ -103,7 +104,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 ## Tests
 
 - **App tests use a stand-in worker.** It uses the same API as the real worker but returns results prepared in advance. It can fail, stall or vanish on command.
-- **Every PR also runs the real models once**, on a 10-second clip, from the upload to the finished files, and later to the study view. That takes a few minutes on GitHub, next to the other tests.
+- **Every PR also runs the real models once**, on a 10-second clip, from the upload to the finished files, and later to the study view. That takes about three minutes on GitHub, next to the other tests.
 - **Test songs are generated.** They start as MIDI written for the purpose, played with sampled instruments and mixed with drums, bass and pads. There is no copyright problem, and the right notes are known, so accuracy can be measured. [The pass mark](stages/2-upload-to-midi.md#the-pass-mark) comes from the first measurements.
 - **Generated songs are cleaner than real ones.** They show when transcription gets worse, not how good it is on a dense recording. Before a model changes, the owner compares a few real songs by ear. Those stay on the laptop, outside the repo.
 - **Videos have sound.** Playwright records silent video, so the page also records its own audio output and the two are merged. This works on a machine without a sound card. They are shown on GitHub Pages, from the `videos` branch, because GitHub doesn't let automated accounts attach files to a PR.
