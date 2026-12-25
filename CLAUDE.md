@@ -37,7 +37,8 @@ The owner approves changes by watching videos and reading summaries, not by read
 - **Prove that a new test can fail.** Break the app on purpose and run it. That has exposed weak tests more than once.
 - **The update tests install Armonic on a throwaway server** with its own Docker, using the real files from `deploy/`. They take over a minute. Run only them with `pnpm exec playwright test --project=updates --no-deps`.
 - **A merge goes live within minutes**, but changes to `deploy/` don't install themselves. Say so in the PR. After the merge, they have to be copied to the server as described in `docs/install.md`.
-- **Import `test` from `tests/e2e/fixtures.ts`** in every end-to-end test. It fails the test if the page logs an error, crashes or contacts another website.
+- **Import `test` from `tests/e2e/fixtures.ts`** in every end-to-end test. It fails the test if the page logs an error, crashes or contacts another website. Tests that change the library or something on the server import it from `tests/e2e/armonic.ts` instead, which adds an Armonic of their own, with an empty library, in a container that they can change.
+- **The database only changes through `CHANGES`** in `src/server/schema.ts`. Add to the end of that list, because servers have already run the others.
 - **Tests can hear.** The `sound` fixture records what the page plays, so that a test can measure pitch, loudness, delay and clicks. Prove audible things with it.
 - **`pnpm film` makes the videos for the PR**, from the tests that `main` doesn't have yet and from `tests/e2e/tour.spec.ts`. It needs ffmpeg. Give every main feature a short moment in the tour, which may last a minute at most. Watch the videos before you mark a PR as ready.
 - **TanStack Start is newer than you may remember.** Read the guide that ships with the installed version first: `node_modules/@tanstack/react-start/skills/react-start/SKILL.md`.

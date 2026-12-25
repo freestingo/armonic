@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const UPDATES = "**/updates.spec.ts";
+const SONGS = ["**/songs.spec.ts", "**/folder.spec.ts", "**/tour.spec.ts"];
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -20,13 +21,21 @@ export default defineConfig({
     video: process.env.FILM ? "off" : "retain-on-failure",
   },
   projects: [
-    { name: "app", testIgnore: UPDATES, use: { ...devices["Desktop Chrome"] } },
-    // These install a whole server. That's a lot of work for the machine, and would disturb
-    // the tests that measure sound, so they wait until those are done.
+    { name: "app", testIgnore: [UPDATES, ...SONGS], use: { ...devices["Desktop Chrome"] } },
+    // Each of these starts an Armonic of its own, and the updates even install a whole server.
+    // That's a lot of work for the machine, and would disturb the tests that measure sound, so
+    // they wait until those are done.
+    {
+      name: "songs",
+      testMatch: SONGS,
+      dependencies: ["app"],
+      timeout: 60_000,
+      use: { ...devices["Desktop Chrome"] },
+    },
     {
       name: "updates",
       testMatch: UPDATES,
-      dependencies: ["app"],
+      dependencies: ["songs"],
       timeout: 90_000,
       use: { ...devices["Desktop Chrome"] },
     },

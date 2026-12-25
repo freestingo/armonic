@@ -1,18 +1,22 @@
 import { caption } from "./film";
 import { test as base, expect } from "./fixtures";
 import { openPiano } from "./piano-page";
-import { BROKEN, buildDates, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
+import { chooseFolder, song, songs } from "./songs-page";
+import { BROKEN, buildDates, IGNORES_STOP, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
 
 const test = base.extend<object, { vps: Vps }>({
   vps: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright insists on this argument
-    async ({}, use) => {
+    async ({ browser }, use) => {
       const vps = await startVps();
       try {
         // Like in docs/install.md, except for the login to Tailscale.
         await vps.release("1");
         await vps.run("cd /opt/armonic && docker compose up --detach updater");
         await vps.waitForVersion("1");
+        const page = await browser.newPage();
+        await page.goto(`${vps.url}/settings`);
+        await chooseFolder(page, "stems");
+        await page.close();
         await use(vps);
       } finally {
         await vps.remove();
@@ -35,7 +39,8 @@ test("At most ten minutes after a merge, the new version runs on my VPS without 
   await expect(page.getByTestId("version")).toHaveText("1");
 
   await caption(page, "Version 2 is merged");
-  await vps.release("2");
+  // The next update then finds a database like the one a crash leaves behind.
+  await vps.release("2", { command: IGNORES_STOP });
   await vps.waitForVersion("2");
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("2");
@@ -64,7 +69,7 @@ test("If a new version doesn't start properly, the previous one returns with its
   const today = new Date().toLocaleString("en-GB", { day: "numeric", month: "long" });
   await expect(notice).toContainText(`That was on ${today}`);
   await expect(page.getByTestId("version")).toHaveText("2");
-  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  await expect(songs(page)).toHaveText([/Prelude in C/]);
   expect(await vps.run("cat /opt/armonic/updates/failed.log")).toContain("Something is wrong");
   await caption(page, "Version 2 is back, and the database too");
 
@@ -74,7 +79,7 @@ test("If a new version doesn't start properly, the previous one returns with its
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("4");
   await expect(notice).toHaveCount(0);
-  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  await expect(songs(page)).toHaveText([/Prelude in C/]);
   const log = await vps.run("docker logs updater-armonic 2>&1");
   expect(log.split("Installing version 3")).toHaveLength(2);
   // Old versions don't fill the disk.
@@ -127,7 +132,7 @@ test("If the VPS loses power in the middle of an update, the previous version re
   await expect(page.getByRole("complementary", { name: "Failed update" })).toContainText(
     "The update to version 6 didn't work",
   );
-  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  await expect(songs(page)).toHaveText([/Prelude in C/]);
   await caption(page, "Version 4 is back, and the database too");
 });
 
@@ -164,6 +169,42 @@ test("If even the previous version doesn't start any more, the next version stil
   await vps.waitForVersion("9");
   await page.reload();
   await expect(page.getByTestId("version")).toHaveText("9");
-  expect(await vps.songs()).toEqual(["Prelude in C"]);
+  await expect(songs(page)).toHaveText([/Prelude in C/]);
   await caption(page, "Armonic is back, and the database too");
+});
+
+test("If a network drive only arrives after a restart of the server, Armonic finds it without me doing anything", async ({
+  page,
+  vps,
+}) => {
+  await vps.connectDrive();
+  await vps.run(`
+    cd /opt/armonic
+    docker compose stop updater
+    echo AUDIO_ROOT=/mnt/drive/armonic >> .env
+    docker compose up --detach`);
+  // The folder that was chosen before isn't inside of the new one.
+  await vps.waitForFolder(false);
+  await page.goto("/settings");
+  await chooseFolder(page, "stems");
+  await vps.addSong("Night train");
+  await openPiano(page);
+  await expect(song(page, "Night train")).toBeVisible();
+
+  const notice = page.getByRole("complementary", { name: "Audio files" });
+  await caption(page, "The server restarts, and Armonic is faster than the network drive");
+  await vps.cutPower();
+  await vps.waitForFolder(false);
+  await openPiano(page);
+  await expect(notice).toContainText("/mnt/drive/armonic/stems");
+  await caption(page, "Now the network drive is there too");
+  await vps.connectDrive();
+  await vps.waitForMessage("The folder with the audio files is back, so the app starts again");
+  await vps.waitForFolder(true);
+  await openPiano(page);
+  await expect(notice).toHaveCount(0);
+  await vps.addSong("Morning train");
+  await openPiano(page);
+  await expect(song(page, "Morning train")).toBeVisible();
+  await caption(page, "Armonic has found it");
 });

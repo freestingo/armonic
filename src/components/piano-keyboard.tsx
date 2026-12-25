@@ -1,11 +1,20 @@
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { KEYS, type Key, touchFromPosition } from "~/piano/keys";
 import type { Note, Piano } from "~/piano/piano";
 
 const percent = (share: number) => `${share * 100}%`;
 
-/** The 88 keys. Without a piano they're visible, but can't be played yet. */
-export function PianoKeyboard({ piano }: { piano: Piano | undefined }) {
+/**
+ * The 88 keys. Without a piano they're visible, but can't be played yet. The children are shown
+ * above them, where the names of the notes appear while keys are held.
+ */
+export function PianoKeyboard({
+  piano,
+  children,
+}: {
+  piano: Piano | undefined;
+  children: ReactNode;
+}) {
   const sounding = useRef(new Map<number, Note>());
   const [held, setHeld] = useState<ReadonlyMap<number, Key>>(new Map());
 
@@ -47,7 +56,10 @@ export function PianoKeyboard({ piano }: { piano: Piano | undefined }) {
   const heldKeys = new Set(held.values());
   return (
     <div>
-      <div className="relative mx-3 h-9" aria-live="polite">
+      {heldKeys.size === 0 && (
+        <div className="flex h-11 items-center justify-center gap-3 px-6 text-sm">{children}</div>
+      )}
+      <div className={heldKeys.size > 0 ? "relative mx-3 h-11" : "sr-only"} aria-live="polite">
         {[...heldKeys].map((key) => (
           <span
             key={key.midi}

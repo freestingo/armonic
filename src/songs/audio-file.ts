@@ -1,0 +1,50 @@
+import { type IFormat, parseBlob } from "music-metadata";
+import { clock } from "./clock";
+
+export type AudioFormat = "mp3" | "m4a" | "flac" | "wav" | "ogg";
+/** What's in a file that Armonic takes, or why it doesn't take it. */
+export type CheckedFile = { title: string; format: AudioFormat; seconds: number };
+export type Problem = { problem: string };
+
+const LONGEST = 30 * 60;
+
+/**
+ * Looks inside an audio file. The browser does this before an upload, so that nobody waits for
+ * nothing, and the server does it again, because it can't rely on that.
+ */
+export async function checkFile(file: Blob, name: string): Promise<CheckedFile | Problem> {
+  const about = await parseBlob(file, { duration: true, skipCovers: true }).catch(() => undefined);
+  const format = about && (await formatOf(about.format, file));
+  const seconds = about?.format.duration;
+  if (!format || !seconds) {
+    return {
+      problem: "Armonic takes MP3, M4A, FLAC, WAV and OGG files, and this isn't one of them.",
+    };
+  }
+  // Some formats add a moment of silence at the end, which shouldn't count.
+  if (seconds >= LONGEST + 1) {
+    return { problem: `It's ${clock(seconds)} long, and a song can be up to 30 minutes long.` };
+  }
+  const title = about.common.title?.trim() || name.replace(/\.[^.]*$/, "").trim() || name;
+  return { title: title.slice(0, 200), format, seconds };
+}
+
+/** Goes by what's in the file. Its name could say anything. */
+async function formatOf(about: IFormat, file: Blob): Promise<AudioFormat | undefined> {
+  if (about.hasVideo) {
+    return undefined;
+  }
+  switch (about.container) {
+    case "FLAC":
+      return "flac";
+    case "WAVE":
+      return "wav";
+    case "Ogg":
+      return "ogg";
+    case "MPEG":
+      return about.codec?.endsWith("Layer 3") ? "mp3" : undefined;
+    default:
+      // M4A files name many kinds of containers, but all of them start like this.
+      return (await file.slice(4, 8).text()) === "ftyp" ? "m4a" : undefined;
+  }
+}

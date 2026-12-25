@@ -1,0 +1,36 @@
+import { createServerFn } from "@tanstack/react-start";
+import { armonic } from "./armonic";
+import { freeSpace } from "./audio-folder";
+
+// The pages call these like normal functions, but they run on the server.
+
+function text(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new Error("This has to be a text");
+  }
+  return value;
+}
+
+export const getLibrary = createServerFn({ method: "GET" }).handler(async () => {
+  const { library, folder } = armonic();
+  const [songs, folderState] = await Promise.all([library.songs(), folder.state()]);
+  return { songs, folder: folderState };
+});
+
+export const deleteSong = createServerFn({ method: "POST" })
+  .validator(text)
+  .handler(({ data }) => armonic().library.delete(data));
+
+export const getSettings = createServerFn({ method: "GET" }).handler(async () => {
+  const { folder, copies } = armonic();
+  const state = await folder.state();
+  return {
+    folder: state,
+    freeSpace: state.status === "ready" ? await freeSpace(state.path) : undefined,
+    lastCopy: (await copies.days()).at(-1),
+  };
+});
+
+export const chooseFolder = createServerFn({ method: "POST" })
+  .validator(text)
+  .handler(({ data }) => armonic().chooseFolder(data));

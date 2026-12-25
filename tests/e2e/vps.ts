@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { type AddressInfo, createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
+import { freePort } from "./armonic";
+import { silence } from "./songs-page";
 
 const FOLDER = "/opt/armonic";
 /** Stands in for GitHub: a registry with versions, and the key that GitHub would sign them with. */
@@ -12,6 +13,12 @@ const IMAGE = process.env.ARMONIC_IMAGE ?? "armonic:test";
 /** Starts normally, unless there's a file called "stuck" in the folder of the database. */
 export const STARTS_UNLESS_STUCK = `CMD ["sh", "-c", "test ! -e /data/stuck && exec node .output/server/index.mjs"]`;
 
+/**
+ * Runs normally, but doesn't react when it's asked to stop. Docker then kills it, and what's in
+ * the database is as a crash leaves it.
+ */
+export const IGNORES_STOP = `CMD ["sh", "-c", "trap '' TERM; node .output/server/index.mjs & wait"]`;
+
 /** Commands for a version that doesn't start properly. Both of them ruin the database first. */
 export const BROKEN = {
   crashes: `CMD ["sh", "-c", "echo broken > /data/armonic.db; echo Something is wrong; exit 1"]`,
@@ -21,8 +28,8 @@ export const BROKEN = {
 /**
  * A throwaway server with its own Docker, on which Armonic is installed with the real
  * files from deploy/. Only three things differ from a real one: versions come from the
- * stand-in for GitHub, the browser gets in without Tailscale, and it looks for new
- * versions every two seconds instead of every two minutes.
+ * stand-in for GitHub, the browser gets in without Tailscale, and everything that waits on a
+ * real server waits for less time here.
  */
 export async function startVps() {
   const name = `armonic-test-vps-${process.pid}`;
@@ -93,41 +100,46 @@ END`);
       );
     },
 
+    /** What Armonic says about itself, if it runs. */
+    health: (): Promise<{ version: string; unreachableFolder?: string } | undefined> =>
+      fetch(`${vps.url}/api/health`).then(
+        (response) => response.json(),
+        () => undefined,
+      ),
+
     /** Waits until Armonic runs in this version. */
     async waitForVersion(version: string) {
-      await until(`version ${version} runs`, async () => {
-        const health = await fetch(`${vps.url}/api/health`).then(
-          (response) => response.json(),
-          () => undefined,
-        );
-        return health?.version === version;
+      await until(`version ${version} runs`, async () => (await vps.health())?.version === version);
+    },
+
+    /** Waits until Armonic runs and can reach the folder with the audio files, or until it can't. */
+    async waitForFolder(reachable: boolean) {
+      await until(`the folder is ${reachable ? "within" : "out of"} reach`, async () => {
+        const health = await vps.health();
+        return health !== undefined && !health.unreachableFolder === reachable;
       });
     },
 
-    /** Adds a song to a database like the one Armonic will have, and leaves it as a crash would. */
+    /** Adds a song, like the page does. */
     async addSong(title: string) {
-      const killed = 137;
-      await vps.run(`docker exec -i app-armonic node - <<'END' || [ $? = ${killed} ]
-        const { DatabaseSync } = require("node:sqlite");
-        const database = new DatabaseSync("/data/armonic.db");
-        database.exec("PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS songs (title TEXT)");
-        database.prepare("INSERT INTO songs VALUES (?)").run(${JSON.stringify(title)});
-        process.kill(process.pid, "SIGKILL");
-END`);
+      const address = `${vps.url}/api/songs?${new URLSearchParams({ name: title, kind: "solo" })}`;
+      const body = new Uint8Array(silence("", 1).buffer);
+      const answer = await fetch(address, { method: "POST", headers: { origin: vps.url }, body });
+      if (answer.status !== 201) {
+        throw new Error(`The song wasn't added: ${await answer.text()}`);
+      }
     },
-
-    songs: async (): Promise<string[]> =>
-      JSON.parse(
-        await vps.run(`docker exec -i app-armonic node - <<'END'
-        const { DatabaseSync } = require("node:sqlite");
-        const songs = new DatabaseSync("/data/armonic.db").prepare("SELECT title FROM songs").all();
-        console.log(JSON.stringify(songs.map((song) => song.title)));
-END`),
-      ),
 
     /** Nothing can be downloaded until GitHub is connected again. */
     disconnectGitHub: () => vps.run("docker update --restart no registry && docker stop registry"),
     reconnectGitHub: () => vps.run("docker start registry"),
+
+    /** Connects a network drive. It has to be connected again after every start of the server. */
+    connectDrive: () =>
+      vps.run(`
+        install -d /srv/drive /mnt/drive
+        install -d -o 1000 -g 1000 /srv/drive/armonic
+        mount --bind /srv/drive /mnt/drive`),
 
     /** Switches the server off without warning, and on again. */
     async cutPower() {
@@ -176,6 +188,8 @@ services:
     entrypoint: ["sleep", "infinity"]
     healthcheck: { disable: true }
     ports: ["8080:3000"]
+  app:
+    stop_grace_period: 2s
   updater:
     command: ["sh", "-c", "while :; do sh update.sh; sleep 2; done"]
     environment:
@@ -233,14 +247,6 @@ async function until(what: string, isTrue: () => Promise<boolean>, seconds = 60)
     }
   }
   throw new Error(`Waited ${seconds} seconds until ${what}`);
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
 }
 
 function find(text: string, pattern: RegExp): string {

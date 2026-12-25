@@ -1,0 +1,85 @@
+# Stage 2: add a song and get its piano as MIDI
+
+Status: **approved by the owner on 25 December 2026, in progress**
+
+At the end of this stage, the owner can add a song from any device. Their laptop takes it apart, and they download the backing track, the isolated piano and the MIDI file. The falling notes follow in stage 3.
+
+Each line becomes one end-to-end test and one title card in the video, except for what only a real laptop can show (L1 to L3). Lines marked with * go beyond [the plan](../plan.md). The owner approved them all in [issue 8](https://github.com/freestingo/armonic/issues/8) and asked for S4, whose second sentence is the AI's suggestion.
+
+## Adding a song
+
+| | Criterion |
+|---|---|
+| U1 | When I choose an audio file and say whether it's a mix or solo piano, it's uploaded and appears in the list of songs. |
+| U2 | I can add MP3, M4A, FLAC, WAV and OGG files. Anything else is refused, and I see why. |
+| U3 | While a song uploads, I see how far it is. If the connection breaks, I see that and can try again, and no half song ends up in the list. |
+| U4* | A song can be up to 30 minutes long. A longer file is refused, because it would keep the laptop busy for more than three hours. |
+| U5 | The list shows each song's title, who added it and when. |
+| U6* | I can delete a song with all its files, after confirming it. |
+
+## While the laptop works
+
+| | Criterion |
+|---|---|
+| P1 | For each song, I see what's happening: waiting, isolating the piano, writing down the notes, done or failed. The list changes by itself. |
+| P2* | While a song is being processed, I see roughly how much longer it takes. |
+| P3 | If my laptop is asleep, off or offline, the app says that it's waiting for the laptop. When the laptop is back, the work goes on by itself. |
+| P4 | If the laptop restarts in the middle of a song, only the step it was working on starts over. |
+| P5 | If a song fails, I see the reason in plain words and can try again. |
+| P6 | Several songs are processed one after the other, in the order they were added. |
+| P7 | If Armonic on the VPS and on the laptop have versions that don't fit together, songs wait, and the app says why. |
+
+## The result
+
+| | Criterion |
+|---|---|
+| R1 | When a mix is done, I can download the backing track, the isolated piano and the MIDI file. For solo piano, I can download the MIDI file. The files are named after the song. |
+| R2 | The backing track and the isolated piano add up to exactly the original. |
+| R3 | The MIDI file has the right notes at the right time, how hard each one was struck, and the pedal. This is measured with songs made for the purpose, whose notes are known. The pass mark comes from the first measurements, and the owner approves it. |
+| R4* | I can listen to the original, the backing track and the isolated piano right in the app, one at a time, to hear whether the separation worked. |
+
+## The laptop
+
+| | Criterion |
+|---|---|
+| L1 | Once I've installed the worker by following written steps, it starts by itself together with Docker Desktop. |
+| L2 | The worker updates itself after a merge, but never in the middle of a song. |
+| L3* | I can keep using my laptop while it works on a song, because the worker leaves one of the four processor cores free. |
+| L4 | Only my laptop can fetch songs to work on and hand in results. That takes a secret key, which only the laptop and the VPS have. |
+
+## Keeping songs safe
+
+| | Criterion |
+|---|---|
+| S1 | Every night, the database is copied to the folder with the audio files. The copies of the last 14 days are kept. |
+| S2* | If the folder with the audio files can't be reached, the app says so and accepts no new songs. Otherwise they could end up in the wrong place. |
+| S3* | If Armonic updates itself while the laptop is working on a song, the work goes on afterwards. |
+| S4 | I choose in the app in which folder the audio files are kept, such as `armonic/stems` on a network drive. If I choose another folder later, new songs go there, and the songs I already have stay where they are. |
+
+## The checks
+
+| | Criterion |
+|---|---|
+| C1 | Every PR sends a 10-second clip through the real models on GitHub, from the upload to the finished files. If too many notes are wrong, the PR can't be merged. |
+
+In U3, a connection also counts as broken if it stands still for a minute. U6 was planned for stage 4, but until then every mistake and every test would have stayed in the list.
+
+## What the owner needs to do
+
+1. Install the worker on the laptop once, following written steps.
+2. Keep a private copy of the RoFormer model (700 MB). Nobody knows how long it will stay online.
+3. At the end, listen to a few real songs and decide whether the result is good enough.
+
+## Order of work
+
+| PR | Contents | Criteria |
+|---|---|---|
+| 1 | Adding, listing and deleting songs, the folder for the audio files, the database and its nightly copy | U1 to U6, S1, S2, S4 |
+| 2 | Processing songs, with a stand-in for the laptop | P1 to P7, R1, R4, L4, S3 |
+| 3 | The real models | R2, R3, C1 |
+| 4 | The worker on the laptop | L1 to L3, and P3 with the real laptop |
+
+## Not in this stage
+
+- The falling notes, playing the original and the MIDI together, changing the speed and looping (stage 3)
+- Renaming songs and the phone layout (stage 4). Uploading and downloading already work on a phone, but the page isn't made for it yet.

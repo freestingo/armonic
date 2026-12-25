@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { basename } from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
 import type { Heard } from "./sound";
 
@@ -15,6 +16,13 @@ export async function caption(page: Page, text: string) {
   }
 }
 
+/** Gives the viewer time to read the page. It does nothing unless the test is filmed. */
+export async function look(page: Page) {
+  if (FILMING) {
+    await page.waitForTimeout(1800);
+  }
+}
+
 /**
  * Films a test with its sound: a title card with the test's title, then the test itself.
  * `pnpm film` turns the scenes into the videos shown on a PR.
@@ -27,7 +35,9 @@ export async function filmTest(
 ) {
   await mkdir(FOLDER, { recursive: true });
   testInfo.setTimeout(testInfo.timeout + 60_000);
-  const scene = `${FOLDER}/${String(testInfo.line).padStart(4, "0")}-${testInfo.testId}`;
+  // The scenes follow each other in this order.
+  const place = `${basename(testInfo.file)}-${String(testInfo.line).padStart(4, "0")}`;
+  const scene = `${FOLDER}/${place}`;
   let firstFrame = 0;
   await page.screencast.start({
     path: `${scene}.webm`,

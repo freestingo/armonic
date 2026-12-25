@@ -78,6 +78,13 @@ go_back() {
   fi
 }
 
+# The folder with the audio files, if the app says that it can't be reached. An app that says
+# nothing may never stop the updater, because then only the next version can help.
+unreachable_folder() {
+  docker exec tailscale-armonic wget -q -T 10 -O - http://127.0.0.1:3000/api/health 2> /dev/null |
+    sed -n 's/.*"unreachableFolder":"\([^"]*\)".*/\1/p' || true
+}
+
 keep_running() {
   if [ -z "$(installed)" ]; then
     return
@@ -95,6 +102,15 @@ keep_running() {
     say "Tailscale can't reach the app, so the app starts again"
     compose up --detach --no-deps --force-recreate app
   fi
+  # Docker only looks for that folder when the app starts. After a restart of the server, a network
+  # drive can arrive later than that, and the app would never see it. A new container does.
+  folder=$(unreachable_folder)
+  if [ -n "$folder" ] &&
+    compose run --rm --no-deps --entrypoint test app -e "$folder/armonic-folder.txt" 2> /dev/null &&
+    [ -n "$(unreachable_folder)" ]; then
+    say "The folder with the audio files is back, so the app starts again"
+    compose up --detach --no-deps --force-recreate app
+  fi
 }
 
 main() {
@@ -104,10 +120,12 @@ main() {
 
   touch .env
   mkdir -p updates
-  if [ ! -d armonic-data ]; then
-    mkdir armonic-data
-    chown 1000:1000 armonic-data # the app's user
-  fi
+  for folder in armonic-data $(grep -q '^AUDIO_ROOT=' .env || echo audio); do
+    if [ ! -d "$folder" ]; then
+      mkdir "$folder"
+      chown 1000:1000 "$folder" # the app's user
+    fi
+  done
 
   if [ -d before-update ]; then
     say "The last update was interrupted"

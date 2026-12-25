@@ -1,10 +1,18 @@
-import { expect, test } from "./fixtures";
+import { expect, test } from "./armonic";
+import { look } from "./film";
 import { key, openPiano, pressAndHold } from "./piano-page";
+import { pickFile, prelude, song } from "./songs-page";
 
 // Shown on every PR, so that you can see and hear that the main features still work.
 // Every new feature gets a short moment here. It may last a minute at most.
 test("Tour of the main features", async ({ page, sound }) => {
   await openPiano(page);
+  await look(page);
+  await pickFile(page, prelude("mp3"));
+  await look(page);
+  await page.getByRole("dialog").getByRole("button", { name: "A mix" }).click();
+  await expect(song(page, "Prelude (MP3)")).toBeVisible();
+  await look(page);
 
   // The first bars of Bach's Prelude in C major, played softly and then louder.
   const bars = ["C4 E4 G4 C5 E5 G4 C5 E5", "C4 D4 A4 D5 F5 A4 D5 F5", "B3 D4 G4 D5 F5 G4 D5 F5"];
@@ -17,7 +25,7 @@ test("Tour of the main features", async ({ page, sound }) => {
   }
 
   const heard = await sound.heard();
-  for (const pressed of heard.presses) {
+  for (const pressed of heard.presses.slice(-notes.length)) {
     expect(heard.level(pressed + 40, pressed + 160)).toBeGreaterThan(-50);
   }
 });
