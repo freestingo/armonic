@@ -29,6 +29,7 @@ test.describe("before a folder is chosen", () => {
     await page.getByRole("textbox", { name: "Folder" }).fill("../../etc");
     await page.getByRole("button", { name: "Use this folder" }).click();
     await expect(page.getByRole("alert")).toContainText(`inside ${DRIVE}`);
+    await look(page);
 
     await chooseFolder(page, "armonic/stems");
     await expect(page.getByRole("status")).toContainText(`${DRIVE}/armonic/stems`);
@@ -138,12 +139,13 @@ test.describe("over several nights", () => {
     await expect(last).toContainText("15 March");
     await look(page);
 
-    // If the database is ever lost, Armonic can go on with a copy of it.
+    await caption(page, "The database gets lost, and last night's copy takes its place");
     await armonic.run(`rm /data/armonic.db* && cp ${copies}/${day(15)} /data/armonic.db`);
     await armonic.run("chown node /data/armonic.db");
     await restartAt("2027-03-16T02:59:58Z");
     await page.goto("/");
     await expect(song(page, "Prelude (MP3)")).toBeVisible();
+    await look(page);
     await expect.poll(kept).toEqual(Array.from({ length: 14 }, (_, i) => day(i + 3)));
   });
 });

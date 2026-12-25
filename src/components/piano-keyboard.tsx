@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { KEYS, type Key, touchFromPosition } from "~/piano/keys";
 import type { Note, Piano } from "~/piano/piano";
@@ -56,20 +57,28 @@ export function PianoKeyboard({
   const heldKeys = new Set(held.values());
   return (
     <div>
-      {heldKeys.size === 0 && (
-        <div className="flex h-11 items-center justify-center gap-3 px-6 text-sm">{children}</div>
-      )}
-      <div className={heldKeys.size > 0 ? "relative mx-3 h-11" : "sr-only"} aria-live="polite">
-        {[...heldKeys].map((key) => (
-          <span
-            key={key.midi}
-            data-testid="note-name"
-            className="key-label"
-            style={{ left: percent(key.left + key.width / 2) }}
-          >
-            {key.name}
-          </span>
-        ))}
+      <div className="relative h-11">
+        {/* This stays away for a moment after every note, or it would flicker while someone plays. */}
+        <div
+          className={cn(
+            "flex h-full items-center justify-center gap-3 px-6 text-sm transition-opacity",
+            heldKeys.size > 0 ? "opacity-0 duration-0" : "delay-1500 duration-500",
+          )}
+        >
+          {children}
+        </div>
+        <div className="pointer-events-none absolute inset-x-3 inset-y-0" aria-live="polite">
+          {[...heldKeys].map((key) => (
+            <span
+              key={key.midi}
+              data-testid="note-name"
+              className="key-label"
+              style={{ left: percent(key.left + key.width / 2) }}
+            >
+              {key.name}
+            </span>
+          ))}
+        </div>
       </div>
       <fieldset
         aria-label="Piano"
