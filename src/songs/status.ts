@@ -35,7 +35,10 @@ export function timeLeft(seconds: number): string {
   if (minutes < 60) {
     return `about ${minutes} ${minutes === 1 ? "minute" : "minutes"} left`;
   }
-  const hours = Math.floor(minutes / 60);
-  const rest = Math.round((minutes % 60) / 10) * 10;
-  return `about ${hours} h ${rest === 60 ? 50 : rest} min left`;
+  const tens = Math.round(minutes / 10) * 10;
+  const [hours, rest] = [Math.floor(tens / 60), tens % 60];
+  if (rest > 0) {
+    return `about ${hours} h ${rest} min left`;
+  }
+  return `about ${hours} ${hours === 1 ? "hour" : "hours"} left`;
 }

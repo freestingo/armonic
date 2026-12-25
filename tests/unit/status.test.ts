@@ -32,13 +32,17 @@ describe("the status of a song", () => {
 });
 
 it("says roughly how much time is left", () => {
-  expect([59, 60, 89, 740, 3570, 4000, 7170].map(timeLeft)).toEqual([
+  const minutes = [0.9, 1, 1.4, 12.3, 59.4, 59.5, 66, 117, 124, 210];
+  expect(minutes.map((some) => timeLeft(some * 60))).toEqual([
     "less than a minute left",
     "about 1 minute left",
     "about 1 minute left",
     "about 12 minutes left",
-    "about 1 h 0 min left",
+    "about 59 minutes left",
+    "about 1 hour left",
     "about 1 h 10 min left",
-    "about 2 h 0 min left",
+    "about 2 hours left",
+    "about 2 hours left",
+    "about 3 h 30 min left",
   ]);
 });
