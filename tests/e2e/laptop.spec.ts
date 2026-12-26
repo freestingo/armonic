@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { type Armonic, MOVABLE_CLOCK, startArmonic } from "./armonic";
 import { caption, look } from "./film";
 import { test as base, expect } from "./fixtures";
+import { buildDates } from "./machine";
 import { addSong, chooseFolder, openSongs, silence, song } from "./songs-page";
 import { CRASHES, type Laptop, startLaptop } from "./throwaway-laptop";
 
@@ -114,6 +115,10 @@ test("The worker updates itself after a merge, but never in the middle of a song
   ]);
   // Old versions don't fill the disk.
   await expect.poll(laptop.versions).toEqual(["2"]);
+
+  // The laptop only installs newer versions, so every version needs a date of its own.
+  const { first, second } = await buildDates("worker");
+  expect(second).toBeGreaterThan(first);
 });
 
 test("If a new version of the worker doesn't start, the previous one goes on", async ({

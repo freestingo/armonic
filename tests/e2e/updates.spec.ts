@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { caption, look } from "./film";
 import { test as base, expect } from "./fixtures";
 import { standInLaptop } from "./laptop";
+import { buildDates } from "./machine";
 import { openPiano } from "./piano-page";
 import { chooseFolder, song, songs } from "./songs-page";
-import { BROKEN, buildDates, IGNORES_STOP, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
+import { BROKEN, IGNORES_STOP, STARTS_UNLESS_STUCK, startVps, type Vps } from "./vps";
 
 const test = base.extend<object, { vps: Vps }>({
   vps: [
@@ -57,7 +58,7 @@ test("At most ten minutes after a merge, the new version runs on my VPS without 
 
   // The VPS only installs newer versions. A merge that changes nothing in the app, such as a new
   // sentence in the documents, has to count as newer too.
-  const { first, second } = await buildDates();
+  const { first, second } = await buildDates(".");
   expect(second).toBeGreaterThan(first);
 });
 

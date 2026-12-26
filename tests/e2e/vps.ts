@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { freePort } from "./armonic";
-import { APP, COSIGN, DOCKER_CLI, docker, find, startMachine, until } from "./machine";
+import { APP, COSIGN, DOCKER_CLI, find, startMachine, until } from "./machine";
 import { silence } from "./songs-page";
 
 const FOLDER = "/opt/armonic";
@@ -113,17 +113,3 @@ END`);
 }
 
 export type Vps = Awaited<ReturnType<typeof startVps>>;
-
-/** When two images were built, one after the other, that differ in nothing but their version. */
-export async function buildDates(folder = ".") {
-  const images: string[] = [];
-  for (const name of ["first", "second"]) {
-    // A new version every time, so that no earlier test run has built it already.
-    const version = `APP_VERSION=${name}-${Date.now()}`;
-    images.push(await docker(["build", "--quiet", "--build-arg", version, folder]));
-  }
-  const dates = await docker(["image", "inspect", "--format", "{{.Created}}", ...images]);
-  await docker(["image", "rm", "--force", ...images]);
-  const [first = Number.NaN, second = Number.NaN] = dates.split("\n").map(Date.parse);
-  return { first, second };
-}

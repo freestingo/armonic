@@ -30,9 +30,13 @@ main() {
   # The worker locks this file during a song, and the updater during an update.
   [ -e /state/song ] || touch /state/song
 
-  if [ -z "$(running)" ] && docker image inspect "$installed" > /dev/null 2>&1; then
-    say "The worker isn't running, so it starts again"
-    start || say "It didn't start properly"
+  if [ -z "$(running)" ]; then
+    if docker image inspect "$installed" > /dev/null 2>&1; then
+      say "The worker isn't running, so it starts again"
+      start || say "It didn't start properly"
+    else
+      say "Downloading the worker, which can take a few minutes"
+    fi
   fi
 
   docker pull --quiet "$newest" > /dev/null

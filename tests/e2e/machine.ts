@@ -160,6 +160,20 @@ END
   return machine;
 }
 
+/** When two images were built, one after the other, that differ in nothing but their version. */
+export async function buildDates(folder: string) {
+  const images: string[] = [];
+  for (const name of ["first", "second"]) {
+    // A new version every time, so that no earlier test run has built it already.
+    const version = `APP_VERSION=${name}-${Date.now()}`;
+    images.push(await docker(["build", "--quiet", "--build-arg", version, folder]));
+  }
+  const dates = await docker(["image", "inspect", "--format", "{{.Created}}", ...images]);
+  await docker(["image", "rm", "--force", ...images]);
+  const [first = Number.NaN, second = Number.NaN] = dates.split("\n").map(Date.parse);
+  return { first, second };
+}
+
 export function docker(args: string[], input = ""): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn("docker", args);

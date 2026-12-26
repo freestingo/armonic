@@ -43,7 +43,7 @@ The commands are for PowerShell on Windows. On Linux, write `curl` instead of `c
    docker compose up --detach updater
    ```
 
-   After a few minutes, `docker logs worker-armonic` says that it has found Armonic. Songs that are waiting then get processed, one after the other. Before the first mix, the worker downloads the model that isolates the piano (700 MB).
+   The updater then downloads the worker, which takes a few minutes. `docker logs updater-worker-armonic` tells when it runs, and `docker logs worker-armonic` whether it has found Armonic. Songs that are waiting then get processed, one after the other. Before the first mix, the worker downloads the model that isolates the piano (700 MB).
 
 From now on, it starts by itself together with Docker Desktop.
 
