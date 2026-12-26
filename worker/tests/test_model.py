@@ -111,11 +111,15 @@ def test_a_website_that_always_starts_over_does_not_spoil_the_file(shaky, tmp_pa
     assert (folder / "model.ckpt").read_bytes() == FILES["model.ckpt"]
 
 
-def test_it_gives_up_when_nothing_arrives_any_more(shaky, tmp_path):
+def test_it_gives_up_after_minutes_in_which_nothing_arrived(shaky, tmp_path, monkeypatch):
+    pauses = []
+    monkeypatch.setattr(model, "PAUSE", 1)
+    monkeypatch.setattr(model.time, "sleep", pauses.append)
     shaky.sends = 0
     with pytest.raises(Problem, match="couldn't be downloaded"):
         model.fetch(tmp_path, shaky.address, CONTENT)
-    assert 5 <= len(shaky.asked) <= 20
+    assert len(shaky.asked) == len(pauses) + 1
+    assert 3 * 60 < sum(pauses) < 5 * 60
 
 
 def test_it_does_not_insist_on_a_file_that_is_gone(website, tmp_path):

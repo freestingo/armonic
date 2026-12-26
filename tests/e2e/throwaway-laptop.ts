@@ -18,10 +18,13 @@ COPY --parents --from=${process.env.WORKER_IMAGE ?? "armonic-worker:test"} \
  * has a tenth of the size. Copying them to the throwaway laptop would take minutes.
  */
 async function buildTwin() {
-  const [packages, twin] = ["armonic-worker:few-packages", "armonic-worker:twin"];
+  // Names of their own, because another test run may be building one at the same moment.
+  const twin = `armonic-worker:twin-${process.pid}`;
+  const packages = `${twin}-packages`;
   await docker(["build", "--quiet", "--tag", packages, "-"], FEW_PACKAGES);
   const swapped = ["--build-context", `packages=docker-image://${packages}`];
   await docker(["build", "--quiet", "--tag", twin, ...swapped, "worker"]);
+  await docker(["image", "rm", packages]);
   return twin;
 }
 
@@ -88,10 +91,11 @@ export const CRASHES = `CMD ["sh", "-c", "echo Something is wrong; exit 1"]`;
 export async function startLaptop(armonic: string) {
   const cosign = find(await readFile("deploy/laptop/update.sh", "utf8"), COSIGN);
   const dockerCli = find(await readFile("deploy/laptop/compose.yaml", "utf8"), DOCKER_CLI);
+  const twin = await buildTwin();
   const machine = await startMachine({
-    ...{ role: "laptop", image: await buildTwin(), repository: "armonic-worker" },
+    ...{ role: "laptop", image: twin, repository: "armonic-worker" },
     ...{ updater: "updater-worker-armonic", tools: [cosign, dockerCli] },
-  });
+  }).finally(() => docker(["image", "rm", twin]));
   return {
     ...machine,
 

@@ -18,10 +18,10 @@ _CONTENT = {
     WEIGHTS: "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e",
     CONFIG: "b558996f1e25eb48798bd6502505a5de94c4f966d6edfb1a0420f06cc40b501a",
 }
-# If a download breaks off, it goes on after this many seconds, and after twice as many each time
-# that nothing arrives. With this many attempts in a row, it gives up after about four minutes.
+# If a download breaks off, it goes on after this many seconds, and waits twice as long each time
+# that nothing arrives. After this many attempts in vain, which take four minutes, it gives up.
 PAUSE = 1
-_ATTEMPTS = 9
+_ATTEMPTS = 8
 
 
 def fetch(models: Path, source: str = _SOURCE, content: dict[str, str] = _CONTENT) -> Path:
