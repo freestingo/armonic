@@ -203,11 +203,11 @@ export async function until(what: string, isTrue: () => Promise<boolean>, second
   throw new Error(`Waited ${seconds} seconds until ${what}`);
 }
 
-/** Finds the exact version of somebody else's image in the files of an installation. */
+/** Finds something in the files of an installation or in its guide, such as an exact version. */
 export function find(text: string, pattern: RegExp): string {
   const [found] = text.match(pattern) ?? [];
   if (!found) {
-    throw new Error(`Nothing in deploy/ matches ${pattern}`);
+    throw new Error(`Nothing matches ${pattern}`);
   }
   return found;
 }

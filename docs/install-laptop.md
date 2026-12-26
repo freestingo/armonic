@@ -29,11 +29,13 @@ The commands are for PowerShell on Windows. On Linux, write `curl` instead of `c
    Set-Content .env "ARMONIC_URL=https://armonic.<your tailnet>.ts.net"
    ```
 
-4. Get the key for the laptop. This command prints it on the server, and makes sure that Armonic knows it too:
+4. Get the key for the laptop. This command prints it on the server:
 
    ```bash
-   cd /opt/armonic && flock .update-lock docker compose up --detach && grep LAPTOP_KEY .env
+   docker exec app-armonic env | grep LAPTOP_KEY=.
    ```
+
+   If it prints nothing, Armonic doesn't know the key yet. Run `cd /opt/armonic && flock .update-lock docker compose up --detach` there, and try again.
 
    Back on the laptop, open the file with `notepad .env` and add that line at the end. Keep it private, because whoever has it can fetch your songs.
 

@@ -60,8 +60,12 @@ export async function startVps() {
       });
     },
 
-    /** The key that the updater has made for the laptop. */
-    laptopKey: () => vps.run(`sed -n 's/^LAPTOP_KEY=//p' ${FOLDER}/.env`),
+    /** The key that the updater has made for the laptop, with the command from the guide. */
+    async laptopKey() {
+      const guide = await readFile("docs/install-laptop.md", "utf8");
+      const line = await vps.run(find(guide, /docker exec app-armonic .+/));
+      return line.replace(/^LAPTOP_KEY=/, "");
+    },
 
     /** Adds a song, like the page does. */
     async addSong(title: string) {
