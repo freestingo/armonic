@@ -3,7 +3,7 @@ import { type Armonic, MOVABLE_CLOCK, startArmonic } from "./armonic";
 import { caption, fastForward, look } from "./film";
 import { test as base, expect } from "./fixtures";
 import { buildDates } from "./machine";
-import { showCores } from "./proof";
+import { showCores, showHistory } from "./proof";
 import { addSong, chooseFolder, openSongs, silence, song } from "./songs-page";
 import { CRASHES, type Laptop, startLaptop } from "./throwaway-laptop";
 
@@ -35,7 +35,8 @@ const test = base.extend<{ laptopLogs: undefined }, { armonic: Armonic; laptop: 
         await laptop.remove();
       }
     },
-    { scope: "worker", timeout: 180_000 },
+    // It has to be ready before the film begins, not only when a test asks for it.
+    { scope: "worker", auto: true, timeout: 180_000 },
   ],
   baseURL: async ({ armonic }, use) => use(armonic.url),
   laptopLogs: [
@@ -50,9 +51,9 @@ const test = base.extend<{ laptopLogs: undefined }, { armonic: Armonic; laptop: 
 });
 // The tests follow each other on the same laptop.
 test.describe.configure({ mode: "serial" });
-// A small window, so that the text is large enough to read in the film.
+// A small window, so that the text is large enough to read in the film. It fits two songs.
 test.use({
-  viewport: { width: 800, height: 450 },
+  viewport: { width: 960, height: 540 },
   // On Linux, switching the throwaway laptop off or on changes the network of this computer too,
   // and Chrome then drops the page's request for news.
   expectedProblems: [/Failed to load resource: net::ERR_NETWORK_CHANGED/],
@@ -90,6 +91,7 @@ test("Once I've installed the worker by following written steps, it starts by it
   await laptop.switchOn();
   await isBusyWith(page, "Night train", WRITING);
   await expect(notice(page)).toHaveCount(0);
+  await look(page);
   await laptop.finishStep();
   await expect(song(page, "Night train")).toContainText("Done");
   await look(page);
@@ -99,6 +101,7 @@ test("The worker updates itself after a merge, but never in the middle of a song
   page,
   laptop,
 }) => {
+  const { length: before } = await laptop.history();
   await openSongs(page);
   await addSong(page, silence("Evening walk.wav", 2), "A mix");
   await addSong(page, silence("Morning walk.wav", 2), "Solo piano");
@@ -123,11 +126,16 @@ test("The worker updates itself after a merge, but never in the middle of a song
   await laptop.finishStep();
   await expect(song(page, "Morning walk")).toContainText("Done");
   await look(page);
-  expect((await laptop.diary()).slice(-3)).toEqual([
+  const history = (await laptop.history()).slice(before);
+  expect(history.map((line) => line.replace(/^\S+ /, ""))).toEqual([
     "Version 1 isolates the piano",
+    "Version 2 waits until the song is over",
     "Version 1 writes down the notes",
+    "Installing version 2",
+    "Version 2 runs",
     "Version 2 writes down the notes",
   ]);
+  await showHistory(page, history);
   // Old versions don't fill the disk.
   await expect.poll(laptop.versions).toEqual(["2"]);
 
@@ -164,6 +172,7 @@ test("If a new version of the worker doesn't start, the previous one goes on", a
   page,
   laptop,
 }) => {
+  const { length: before } = await laptop.history();
   await openSongs(page);
   await caption(page, "Version 3 is broken on purpose");
   await laptop.release("3", { command: CRASHES });
@@ -174,18 +183,20 @@ test("If a new version of the worker doesn't start, the previous one goes on", a
   await caption(page, "Version 2 is back, and works on the next song");
   await laptop.finishStep();
   await expect(song(page, "Rainy day")).toContainText("Done");
-  expect((await laptop.diary()).at(-1)).toBe("Version 2 writes down the notes");
+  expect(await laptop.diary()).toMatch(/Version 2 writes down the notes$/);
   expect((await laptop.updaterLog()).split("Installing version 3")).toHaveLength(2);
 
   await laptop.release("4");
   await laptop.waitForMessage("Version 4 runs");
   await caption(page, "Version 4 works, so it gets installed");
+  await showHistory(page, (await laptop.history()).slice(before));
 });
 
 test("A version of the worker that didn't come from an approved change isn't installed", async ({
   page,
   laptop,
 }) => {
+  const { length: before } = await laptop.history();
   await openSongs(page);
   await caption(page, "Someone publishes version 5 without approval");
   await laptop.release("5", { signed: false });
@@ -199,6 +210,7 @@ test("A version of the worker that didn't come from an approved change isn't ins
   await isBusyWith(page, "Quiet night", WRITING);
   await laptop.finishStep();
   await expect(song(page, "Quiet night")).toContainText("Done");
-  expect((await laptop.diary()).at(-1)).toBe("Version 4 writes down the notes");
+  expect(await laptop.diary()).toMatch(/Version 4 writes down the notes$/);
   await caption(page, "The laptop refuses both, and version 4 goes on");
+  await showHistory(page, (await laptop.history()).slice(before));
 });

@@ -48,7 +48,8 @@ PLACE = Path(os.environ["MODELS_FOLDER"])
 
 def take_a_while(step, progress):
     with (PLACE / "diary").open("a") as diary:
-        diary.write(f"Version {os.environ['APP_VERSION']} {step}\\n")
+        now = time.strftime("%F %T", time.gmtime())
+        diary.write(f"{now} Version {os.environ['APP_VERSION']} {step}\\n")
     hard_work = [sys.executable, "-c", "while True: pass"]
     helpers = [subprocess.Popen(hard_work) for _ in range(8 if (PLACE / "greedy").exists() else 0)]
     progress(0)
@@ -105,7 +106,7 @@ export async function startLaptop(armonic: string) {
     ...{ role: "laptop", image: twin, repository: "armonic-worker" },
     ...{ updater: "updater-worker-armonic", tools: [cosign, dockerCli] },
   }).finally(() => docker(["image", "rm", twin]));
-  return {
+  const laptop = {
     ...machine,
 
     release: (version: string, { command = "", signed = true } = {}) =>
@@ -137,14 +138,18 @@ END
     setGreedy: (greedy: boolean) =>
       machine.run(`docker exec worker-armonic ${greedy ? "touch" : "rm"} /models/greedy`),
 
-    /** How many cores the worker uses, for every second and on average. */
+    /**
+     * How many cores the worker uses, for every second and on average. This looks at it from
+     * outside, because inside, the limit would slow down the measuring too.
+     */
     async coresUsed(seconds: number) {
-      const counted = await machine.run(`docker exec --interactive worker-armonic sh <<'END'
+      const counted = await machine.run(`
+        id=$(docker inspect --format '{{.Id}}' worker-armonic)
+        work=$(find /sys/fs/cgroup -path "*$id*" -name cpu.stat | head -n 1)
         for second in $(seq 0 ${seconds}); do
-          echo "$(cut -d ' ' -f 1 /proc/uptime) $(sed -n 's/^usage_usec //p' /sys/fs/cgroup/cpu.stat)"
+          echo "$(cut -d ' ' -f 1 /proc/uptime) $(sed -n 's/^usage_usec //p' "$work")"
           sleep 1
-        done
-END`);
+        done`);
       const moments = counted.split("\n").map((line) => {
         const [time = Number.NaN, work = Number.NaN] = line.split(" ").map(Number);
         return { time, work: work / 1e6 };
@@ -163,10 +168,34 @@ END`);
           docker logs --tail 40 $part 2>&1 || true
         done`),
 
-    /** Which version of the worker has started which step, one after the other. */
-    diary: async () =>
-      (await machine.run("docker exec worker-armonic cat /models/diary")).split("\n"),
+    /** Which version of the worker has started which step, and when. */
+    diary: () => machine.run("docker exec worker-armonic cat /models/diary"),
+
+    /**
+     * What the updater and the worker have written down since the laptop was installed, in the
+     * right order, such as "08:50:12 Version 2 runs".
+     */
+    async history() {
+      // The updater repeats some things every time it looks for a version.
+      const updater = new Map<string, string>();
+      let now = "";
+      for (const line of (await machine.updaterLog()).split("\n")) {
+        const { time, text } = line.match(MOMENT)?.groups ?? {};
+        now = time ?? now;
+        const said = text ?? `  ${line}`;
+        updater.set(said, updater.get(said) ?? `${now} ${said}`);
+      }
+      const lines = [...updater.values(), ...(await laptop.diary()).split("\n")];
+      const day = "2026-12-26 ".length;
+      return lines
+        .sort((a, b) => a.slice(0, 19).localeCompare(b.slice(0, 19)))
+        .map((line) => line.slice(day));
+    },
   };
+  return laptop;
 }
+
+/** How the updater and the worker's diary begin a line. */
+const MOMENT = /^(?<time>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (?<text>.*)$/;
 
 export type Laptop = Awaited<ReturnType<typeof startLaptop>>;

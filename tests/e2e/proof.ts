@@ -14,7 +14,8 @@ const STYLE = `
   p { margin: 0 0 10px; }
   .row { display: grid; grid-template-columns: 215px 1fr; align-items: center; opacity: 0.35; }
   .row.heard { opacity: 1; font-weight: 600; }
-  td, th { padding: 1px 28px 1px 0; text-align: left; font-size: 16px; }`;
+  td, th { padding: 1px 28px 1px 0; text-align: left; font-size: 16px; }
+  pre { margin: 14px 0; font: 17px/1.7 ui-monospace, "DejaVu Sans Mono", monospace; white-space: pre-wrap; }`;
 
 /** Shows both parts, plays them one after the other and together, and says what's left over. */
 export async function showSum(
@@ -250,19 +251,31 @@ export async function showCores(page: Page, cores: { each: number[]; average: nu
   const lines = [1, 2, 3, 4].map(
     (core) =>
       `<line x1="0" x2="${width}" y1="${y(core)}" y2="${y(core)}" stroke="#a1a1aa"/>
-      <text x="${width + 12}" y="${y(core - 0.5) + 6}" font-size="17">Core ${core}</text>`,
+      <text x="${width + 12}" y="${y(core - 0.5) + 9}" font-size="25">Core ${core}</text>`,
   );
   await openProof(
     page,
     `<h1>It wanted eight cores. How many did it get?</h1>
     <p>Measured every second. On average: <b>${cores.average.toFixed(2)}</b></p>
-    <svg width="${width + 80}" height="${height + 4}" viewBox="0 -2 ${width + 80} ${height + 4}">
+    <svg width="100%" viewBox="0 -2 ${width + 100} ${height + 4}">
       <rect width="${width}" height="${y(3)}" fill="#dcfce7"/>
       ${bars.join("")}${lines.join("")}
-      <text x="14" y="${y(3.4)}" font-size="22" fill="#15803d">Stays free for everything else</text>
+      <text x="16" y="${y(3.4)}" font-size="32" fill="#15803d">Stays free for everything else</text>
     </svg>`,
   );
   await page.waitForTimeout(5000);
+}
+
+/** Shows what the laptop wrote down during a test, with the time of every line. */
+export async function showHistory(page: Page, history: string[]) {
+  if (!FILMING) {
+    return;
+  }
+  await openProof(page, "<h1>What the laptop wrote down</h1><pre></pre>");
+  await page.locator("pre").evaluate((place, text) => {
+    place.textContent = text;
+  }, history.join("\n"));
+  await page.waitForTimeout(3000 + 1000 * history.length);
 }
 
 /** An empty page of the test's Armonic, so that nothing else makes a sound. */
