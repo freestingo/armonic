@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 5</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/5">Pull request 5</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=c3834c8" src="new-tests.mp4?v=c3834c8"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">When I open Armonic, I see a full 88-key piano, from the lowest A to the highest C, that fits my laptop screen without scrolling</button></li>
+<li><button type="button" data-at="6.77">When I press a key with the mouse, I hear that note from a real piano recording without a noticeable delay, and the key lights up. Only the first press after opening Armonic may take a moment longer</button></li>
+<li><button type="button" data-at="20.57">While I hold the key, the note rings and fades like a real piano. When I let go, it stops softly, without a click</button></li>
+<li><button type="button" data-at="33.77">Pressing near the front edge of a key plays louder than pressing near the back, and uses a different recording, not just more volume</button></li>
+<li><button type="button" data-at="44.9">While I hold a key, I see the name of its note, such as F♯4</button></li>
+<li><button type="button" data-at="52.97">If I press a key, drag the mouse away and let go, the note stops and the key goes dark</button></li>
+<li><button type="button" data-at="61.63">While the piano sounds are loading, I see that Armonic is getting ready. If loading fails, I see a message and can try again</button></li>
+<li><button type="button" data-at="72.2">The piano works without contacting any website other than my own Armonic</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=c3834c8" src="tour.mp4?v=c3834c8"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/c3834c87ed9c8d354e53dee70dbf406a025a8fa3">c3834c8</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 14</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/14">Pull request 14</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=2cf353e" src="new-tests.mp4?v=2cf353e"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">Once I've installed the worker by following written steps, it starts by itself together with Docker Desktop</button></li>
+<li><button type="button" data-at="40.27">The worker updates itself after a merge, but never in the middle of a song</button></li>
+<li><button type="button" data-at="85.07">I can keep using my laptop while it works on a song, because the worker leaves one of the four processor cores free</button></li>
+<li><button type="button" data-at="112.96">If a new version of the worker doesn't start, the previous one goes on</button></li>
+<li><button type="button" data-at="160.93">A version of the worker that didn't come from an approved change isn't installed</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=2cf353e" src="tour.mp4?v=2cf353e"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/2cf353e9a876a3cd4150d5420c379e95f0bcb2ad">2cf353e</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

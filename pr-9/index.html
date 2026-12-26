@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 9</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/9">Pull request 9</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=06a0406" src="new-tests.mp4?v=06a0406"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">I choose in the app in which folder the audio files are kept, such as armonic/stems on a network drive. If I choose another folder later, new songs go there, and the songs I already have stay where they are</button></li>
+<li><button type="button" data-at="19.9">If the folder with the audio files can't be reached, the app says so and accepts no new songs. Otherwise they could end up in the wrong place</button></li>
+<li><button type="button" data-at="42.13">Every night, the database is copied to the folder with the audio files. The copies of the last 14 days are kept</button></li>
+<li><button type="button" data-at="66">Other websites that I visit can't add songs, delete them or change the folder</button></li>
+<li><button type="button" data-at="84.8">If the installation doesn't say where audio files may go, the app takes no songs and shows the way to the guide</button></li>
+<li><button type="button" data-at="91.46">When I choose an audio file and say whether it's a mix or solo piano, it's uploaded and appears in the list of songs</button></li>
+<li><button type="button" data-at="104.56">I can add MP3, M4A, FLAC, WAV and OGG files. Anything else is refused, and I see why</button></li>
+<li><button type="button" data-at="118.5">While a song uploads, I see how far it is. If the connection breaks, I see that and can try again, and no half song ends up in the list</button></li>
+<li><button type="button" data-at="141.33">A song can be up to 30 minutes long. A longer file is refused, because it would keep the laptop busy for more than three hours</button></li>
+<li><button type="button" data-at="152.16">The list shows each song's title, who added it and when</button></li>
+<li><button type="button" data-at="160.53">I can delete a song with all its files, after confirming it</button></li>
+<li><button type="button" data-at="172.03">An upload may take as long as it needs</button></li>
+<li><button type="button" data-at="185.93">However many songs there are, the piano stays in view</button></li>
+<li><button type="button" data-at="195.53">If a new version runs, but can't open the database, the previous one returns with its database</button></li>
+<li><button type="button" data-at="226.16">If a network drive only arrives after a restart of the server, Armonic finds it without me doing anything</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=06a0406" src="tour.mp4?v=06a0406"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/06a040654f380c357aae657cc4a6642219cc1fcc">06a0406</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>
