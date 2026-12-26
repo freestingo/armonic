@@ -42,7 +42,7 @@ flowchart LR
 | Web app and server | VPS, in Docker with a Tailscale sidecar | TanStack Start (client-rendered), Nitro, React, TypeScript, Tailwind, shadcn/ui |
 | Database | The VPS's own disk, because SQLite is unreliable on network drives | SQLite through Drizzle |
 | Audio folder | A folder that the owner chooses in the app, such as one on a network drive. The installation says which part of the server Armonic may use | Originals as uploaded, stems as FLAC |
-| Worker | The owner's laptop, in Docker | Python, `audio-separator`, Transkun |
+| Worker | The owner's laptop, in Docker. It uses the laptop's own Tailscale | Python, `audio-separator`, Transkun |
 
 ### What happens to a song
 
@@ -78,7 +78,7 @@ Accuracy matters more than speed. Processing may take hours.
 - It hears the pedal by the other strings, which hum along while they are free. Without that hum, it finds hardly any pedal.
 - How long a key was held is its weakest point. In the first measurements, it was off by a tenth of a second on average.
 - It takes about 3 minutes for a 4-minute song. It doesn't run with the newest versions of PyTorch any more.
-- It writes down whatever is in the piano track. If the separation leaves another instrument in there, that turns into notes too, such as many short ones on the same key.
+- It writes down whatever it hears in the piano track. If a fast tremolo effect makes the volume swing, a held chord turns into many short notes. That happens in one passage of "Brother to Brother".
 
 ## Study view and sound
 
@@ -115,7 +115,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 - The image that ships is the one the tests ran against.
 - GitHub signs each image, and the signature says which workflow and branch it came from. The machines only install images from the checks on `main`. Otherwise a PR could publish one and put it live without the owner's approval, because every branch may upload images.
 - The script copies the database before each update. If the new version doesn't come up healthy, the previous image and database return and the app shows a notice.
-- The worker only updates between songs.
+- The worker only updates between songs. It locks a file for the whole song, and the updater needs the same lock. GitHub only publishes a new version of it if something in `worker/` has changed.
 - The database is also copied to the audio folder every night, and copies are kept for 14 days.
 - The first installation on each machine is done by hand.
 
@@ -155,6 +155,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | A web page with the videos of each PR | Attaching them to the PR | GitHub only lets people attach files, and a person's token could also approve PRs |
 | Automatic updates | Updating by hand | No chores, and both machines stay in step |
 | Our own update script | A ready-made updater | It has to copy the database first and bring it back with the old version |
+| The worker uses the laptop's own Tailscale | A Tailscale container next to it, like on the server | Containers in Docker Desktop reach the tailnet anyway, and there's less to install |
 | A separate identity for the AI | An agreement not to merge | Merging puts changes live, so GitHub should enforce approval |
 | Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |
 | The folder for audio files is chosen in the app | Only at installation | Not everyone has the same setup |
@@ -165,7 +166,6 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 
 | Open point | Settled in |
 |---|---|
-| A Tailscale sidecar in Docker Desktop on Windows | Stage 2 |
 | Jobs carrying on after the laptop sleeps | Stage 2 |
 | Whether an electric piano ends up in the piano stem | Stage 2 |
 | Keeping the original and the MIDI within 20 ms | Stage 3 |

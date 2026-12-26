@@ -14,7 +14,8 @@ const STYLE = `
   p { margin: 0 0 10px; }
   .row { display: grid; grid-template-columns: 215px 1fr; align-items: center; opacity: 0.35; }
   .row.heard { opacity: 1; font-weight: 600; }
-  td, th { padding: 1px 28px 1px 0; text-align: left; font-size: 16px; }`;
+  td, th { padding: 1px 28px 1px 0; text-align: left; font-size: 16px; }
+  pre { margin: 14px 0; font: 17px/1.7 ui-monospace, "DejaVu Sans Mono", monospace; white-space: pre-wrap; }`;
 
 /** Shows both parts, plays them one after the other and together, and says what's left over. */
 export async function showSum(
@@ -233,6 +234,48 @@ function picture(known: Music, found: Music, { missed, invented }: Accuracy): st
     <rect x="850" y="463" width="14" height="10" fill="${orange}"/><text x="870" y="473" font-size="14">found</text>
     <rect x="940" y="463" width="14" height="10" fill="${red}"/><text x="960" y="473" font-size="14">missed or invented</text>
   </svg>`;
+}
+
+/** Shows how many of four processor cores the worker has used, for every second. */
+export async function showCores(page: Page, cores: { each: number[]; average: number }) {
+  if (!FILMING) {
+    return;
+  }
+  const [width, height] = [1120, 440];
+  const y = (used: number) => height - (used / 4) * height;
+  const step = width / cores.each.length;
+  const bars = cores.each.map(
+    (used, i) =>
+      `<rect x="${i * step}" y="${y(used)}" width="${step - 2}" height="${height - y(used)}" fill="#c2410c"/>`,
+  );
+  const lines = [1, 2, 3, 4].map(
+    (core) =>
+      `<line x1="0" x2="${width}" y1="${y(core)}" y2="${y(core)}" stroke="#a1a1aa"/>
+      <text x="${width + 12}" y="${y(core - 0.5) + 9}" font-size="25">Core ${core}</text>`,
+  );
+  await openProof(
+    page,
+    `<h1>It wanted eight cores. How many did it get?</h1>
+    <p>Measured every second. On average: <b>${cores.average.toFixed(2)}</b></p>
+    <svg width="100%" viewBox="0 -2 ${width + 100} ${height + 4}">
+      <rect width="${width}" height="${y(3)}" fill="#dcfce7"/>
+      ${bars.join("")}${lines.join("")}
+      <text x="16" y="${y(3.4)}" font-size="32" fill="#15803d">Stays free for everything else</text>
+    </svg>`,
+  );
+  await page.waitForTimeout(5000);
+}
+
+/** Shows what the laptop wrote down during a test, with the time of every line. */
+export async function showHistory(page: Page, history: string[]) {
+  if (!FILMING) {
+    return;
+  }
+  await openProof(page, "<h1>What the laptop wrote down</h1><pre></pre>");
+  await page.locator("pre").evaluate((place, text) => {
+    place.textContent = text;
+  }, history.join("\n"));
+  await page.waitForTimeout(3000 + 1000 * history.length);
 }
 
 /** An empty page of the test's Armonic, so that nothing else makes a sound. */

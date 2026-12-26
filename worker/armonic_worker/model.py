@@ -1,6 +1,7 @@
 """The model that isolates the piano. To use another one, change what's written here."""
 
 import hashlib
+import time
 from pathlib import Path
 
 import requests
@@ -17,6 +18,10 @@ _CONTENT = {
     WEIGHTS: "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e",
     CONFIG: "b558996f1e25eb48798bd6502505a5de94c4f966d6edfb1a0420f06cc40b501a",
 }
+# If a download breaks off, it goes on after this many seconds, and waits twice as long each time
+# that nothing arrives. After this many attempts in vain, which take four minutes, it gives up.
+PAUSE = 1
+_ATTEMPTS = 8
 
 
 def fetch(models: Path, source: str = _SOURCE, content: dict[str, str] = _CONTENT) -> Path:
@@ -39,16 +44,37 @@ def fetch(models: Path, source: str = _SOURCE, content: dict[str, str] = _CONTEN
 
 
 def _download(address: str, file: Path) -> None:
+    """It's large, and the laptop may fall asleep or lose its connection in the middle of it."""
     print(f"Downloading {address}", flush=True)
-    try:
-        with requests.get(address, stream=True, timeout=60) as answer, file.open("wb") as output:
-            answer.raise_for_status()
-            for block in answer.iter_content(1 << 20):
-                output.write(block)
-    except requests.RequestException as error:
-        raise Problem(
-            f"The model that isolates the piano couldn't be downloaded. ({error})"
-        ) from error
+    file.write_bytes(b"")
+    in_vain = 0
+    while True:
+        before = file.stat().st_size
+        try:
+            _download_rest(address, file, before)
+            return
+        except requests.RequestException as error:
+            in_vain = 0 if file.stat().st_size > before else in_vain + 1
+            refused = error.response is not None and error.response.status_code < 500
+            if refused or in_vain == _ATTEMPTS:
+                raise Problem(
+                    f"The model that isolates the piano couldn't be downloaded. ({error})"
+                ) from error
+        time.sleep(PAUSE * 2**in_vain)
+
+
+def _download_rest(address: str, file: Path, start: int) -> None:
+    headers = {"Range": f"bytes={start}-", "Accept-Encoding": "identity"}
+    with (
+        requests.get(address, headers=headers, stream=True, timeout=60) as answer,
+        file.open("ab") as output,
+    ):
+        answer.raise_for_status()
+        if answer.status_code != requests.codes.partial_content:
+            output.truncate(0)  # This website can only start over.
+        # What has arrived of a block is lost if the connection breaks, so they're small.
+        for block in answer.iter_content(1 << 16):
+            output.write(block)
 
 
 def _fingerprint(file: Path) -> str:

@@ -1,0 +1,46 @@
+# The worker for Armonic, on a laptop with Docker Desktop. See docs/install-laptop.md.
+name: armonic-worker
+
+services:
+  # Isolates the piano of each song and writes down its notes. Nothing can connect to it.
+  worker:
+    # The updater gives this name to the version that it has installed.
+    image: ghcr.io/freestingo/armonic-worker:installed
+    pull_policy: never
+    container_name: worker-armonic
+    init: true
+    # Leaves one of four processor cores free for everything else on the laptop. More threads than
+    # cores would only slow the models down.
+    cpus: ${CORES:-3}
+    environment:
+      OMP_NUM_THREADS: ${CORES:-3}
+      ARMONIC_URL: ${ARMONIC_URL:?write it into the file .env}
+      LAPTOP_KEY: ${LAPTOP_KEY:?write it into the file .env}
+    volumes:
+      # The worker downloads the model that isolates the piano into this place, unless it's there.
+      - ${MODELS_FOLDER:-models}:/models
+      - state:/state:ro
+    logging: &small-log
+      options:
+        max-size: 1m
+        max-file: "3"
+    restart: always
+
+  # Looks for a new version every two minutes. It controls Docker, so nothing can connect to it.
+  updater:
+    image: docker:29.10.1-cli@sha256:960ff7847fdf81be967b26b92fb38d89a2c887452d9c4e235e82b39737183967
+    container_name: updater-worker-armonic
+    init: true
+    working_dir: /armonic-worker
+    command: ["sh", "-c", "while :; do sh update.sh; sleep 120; done"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/armonic-worker:ro
+      - state:/state
+    logging: *small-log
+    restart: always
+
+volumes:
+  models:
+  # What the worker and the updater tell each other.
+  state:

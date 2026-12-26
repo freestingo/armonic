@@ -1,7 +1,12 @@
 """A step from start to finish. Small programs stand in for the ones with the models."""
 
+import fcntl
+import os
+import subprocess
 import sys
+import threading
 import time
+from contextlib import contextmanager
 
 import pytest
 
@@ -17,8 +22,10 @@ assert (folder / "original.mp3").read_bytes() == b"music"
 print('{"share": 0}', flush=True)
 (folder / "backing.flac").write_text("backing")
 (folder / "piano.flac").write_text("piano")
+(folder / "piano.mid").write_text("notes")
 print('{"share": 1}', flush=True)
 """
+NOTES = STEP | {"stage": "transcribe"}
 
 
 @pytest.fixture
@@ -108,6 +115,120 @@ def test_the_work_goes_on_while_armonic_is_away(armonic, server, program):
     assert armonic.requests()[-1] == "POST songs/abc/finish"
     # It keeps trying to report, so that the app knows about it as soon as it's back.
     assert len(armonic.told("POST songs/abc/progress")) > 2
+
+
+class TestUpdates:
+    """deploy/laptop/update.sh takes the same lock before it replaces the worker."""
+
+    @pytest.fixture
+    def lock(self, tmp_path, monkeypatch):
+        file = tmp_path / "song"
+        file.touch()
+        monkeypatch.setattr(worker, "LOCK", file)
+
+        @contextmanager
+        def take():
+            with file.open() as opened:
+                fcntl.flock(opened, fcntl.LOCK_EX)
+                yield
+
+        return take
+
+    def test_an_update_waits_until_the_whole_song_is_done(self, armonic, server, program, lock):
+        program(SAVES_RESULTS)
+        armonic.answers["POST work"].append((200, NOTES))
+        before_the_update = []
+
+        def update():
+            while not armonic.requests():
+                time.sleep(0.01)
+            with lock():
+                before_the_update.extend(armonic.requests())
+
+        updater = threading.Thread(target=update)
+        updater.start()
+        worker.work_on_song(server, STEP)
+        updater.join(5)
+        assert before_the_update == [
+            "GET songs/abc/original.mp3",
+            "PUT songs/abc/backing.flac",
+            "PUT songs/abc/piano.flac",
+            "POST songs/abc/finish",
+            "POST work",
+            "GET songs/abc/original.mp3",
+            "PUT songs/abc/piano.mid",
+            "POST songs/abc/finish",
+        ]
+
+    def test_an_update_does_not_wait_any_longer_than_that(self, armonic, server, program, lock):
+        program(SAVES_RESULTS)
+        # Armonic has gone away, but nothing of the song is left to do.
+        armonic.always["POST work"] = (502, b"")
+        start = time.monotonic()
+        worker.work_on_song(server, NOTES)
+        assert time.monotonic() - start < 5
+        assert "POST work" not in armonic.requests()
+
+    def test_a_song_that_failed_is_over_too(self, armonic, server, program, lock):
+        program("raise SystemExit(1)")
+        armonic.always["POST work"] = (502, b"")
+        worker.work_on_song(server, STEP)
+        assert armonic.requests() == ["GET songs/abc/original.mp3", "POST songs/abc/fail"]
+
+    def test_no_song_starts_during_an_update(self, armonic, server, program, lock):
+        program(SAVES_RESULTS)
+        working = threading.Thread(target=worker.work_on_song, args=(server, NOTES))
+        with lock():
+            working.start()
+            time.sleep(0.5)
+            assert armonic.asked == []
+        working.join(5)
+        assert armonic.requests()[-1] == "POST songs/abc/finish"
+
+
+class TestStart:
+    """The program as Docker runs it."""
+
+    @pytest.fixture
+    def start(self):
+        running = []
+
+        worker.STARTED.unlink(missing_ok=True)
+
+        def run(**settings: str) -> subprocess.Popen:
+            process = subprocess.Popen(
+                [sys.executable, "-u", "-m", "armonic_worker"],
+                env={"PATH": os.environ["PATH"], **settings},
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            running.append(process)
+            return process
+
+        yield run
+        for process in running:
+            process.kill()
+            process.wait()
+
+    def test_it_says_when_it_has_found_armonic(self, armonic, start):
+        armonic.answers["POST work"].append((401, {"problem": "Wrong key"}))
+        output = start(ARMONIC_URL=armonic.address, LAPTOP_KEY="secret").stdout
+        assert output.readline() == f"Looking for Armonic at {armonic.address}\n"
+        assert "keep trying. Wrong key" in output.readline()
+        assert output.readline() == "Armonic is back.\n"
+        assert output.readline() == "Found it. Songs that are waiting get processed now.\n"
+        # That's how the updater knows that a new version works.
+        assert worker.STARTED.exists()
+
+    @pytest.mark.parametrize("settings", [{}, {"ARMONIC_URL": "https://x"}, {"LAPTOP_KEY": "y"}])
+    def test_it_explains_which_settings_it_needs(self, start, settings):
+        process = start(**settings)
+        said, _ = process.communicate(timeout=10)
+        assert "ARMONIC_URL" in said
+        assert "LAPTOP_KEY" in said
+        assert process.returncode != 0
+        assert not worker.STARTED.exists()
 
 
 def test_a_real_step_explains_a_damaged_recording(armonic, tmp_path):

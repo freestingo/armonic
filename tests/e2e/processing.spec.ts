@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { DRIVE, expect, test } from "./armonic";
+import { DRIVE, expect, MOVABLE_CLOCK, test } from "./armonic";
 import { caption, look } from "./film";
 import { standInLaptop } from "./laptop";
 import { openPiano } from "./piano-page";
@@ -168,16 +168,6 @@ test("Only my laptop can fetch songs to work on and hand in results. That takes 
   expect(await armonic.songsIn("armonic/stems")).toEqual(["song", "song/original.mp3"]);
 });
 
-/** The server's clock runs ahead by as many milliseconds as the file /ahead says. */
-const MOVABLE_CLOCK = `
-  import { existsSync, readFileSync } from "node:fs";
-  const RealDate = Date;
-  const ahead = () => (existsSync("/ahead") ? Number(readFileSync("/ahead", "utf8")) : 0);
-  globalThis.Date = class extends RealDate {
-    constructor(...args) { super(...(args.length ? args : [RealDate.now() + ahead()])); }
-    static now() { return RealDate.now() + ahead(); }
-  };`;
-
 test.describe("while the laptop sleeps", () => {
   test.use({ runFirst: MOVABLE_CLOCK });
 
@@ -196,7 +186,7 @@ test.describe("while the laptop sleeps", () => {
 
     await caption(page, "The laptop falls asleep");
     laptop.vanish();
-    await armonic.run("echo 31000 > /ahead");
+    await armonic.moveClock(31);
     await expect(notice).toContainText("Waiting for the laptop");
     await expect(song(page, "Prelude (OGG)")).toContainText("Waiting");
     await look(page);

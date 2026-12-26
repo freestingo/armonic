@@ -2,16 +2,16 @@
 //
 //   pnpm film
 //
-// It needs ffmpeg and the image built by `pnpm image`. If there are new tests with the real
-// models, it builds the worker's image too. The result is a web page in videos/page/, with a
-// comment for the PR that links to it.
+// It needs ffmpeg and the image built by `pnpm image`. If there are new tests with the worker for
+// the laptop, it builds that image too. The result is a web page in videos/page/, with a comment
+// for the PR that links to it.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { commentWithLink, videoPage } from "./video-page.mjs";
 
 const TESTS = "tests/e2e";
 const TOUR = "Tour of the main features";
-const REAL_MODELS = "models.spec.ts";
+const WITH_WORKER = ["models.spec.ts", "laptop.spec.ts"];
 const TOUR_LIMIT = 60;
 const PAGE = "videos/page";
 // The recorder sees the screen a little late, so the sound has to wait for the picture.
@@ -114,7 +114,7 @@ function fastForward(recorded, { speed, waits }) {
 rmSync("videos", { recursive: true, force: true });
 mkdirSync(PAGE, { recursive: true });
 const news = newTests();
-if (news.some(({ file }) => file === REAL_MODELS)) {
+if (news.some(({ file }) => WITH_WORKER.includes(file))) {
   run(process.execPath, ["scripts/build-image.mjs", "worker"], { stdio: "inherit" });
 }
 const titles = news.map(({ title }) => title);

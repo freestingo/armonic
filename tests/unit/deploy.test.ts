@@ -4,6 +4,16 @@ import { describe, expect, it } from "vitest";
 const compose = readFileSync("deploy/compose.yaml", "utf8");
 const update = readFileSync("deploy/update.sh", "utf8");
 
+/** Other people's images that an installation uses. */
+const imagesIn = (...files: string[]) =>
+  [...files.join("\n").matchAll(/(?:image:|cosign=)\s*(?:&\w+ )?(\S+)/g)]
+    .map((match) => match[1] ?? "")
+    .filter((image) => !image.startsWith("*") && !image.startsWith("$"));
+const hasExactVersion = (image: string) => /:\S+@sha256:[0-9a-f]{64}$/.test(image);
+/** One service of a compose file. */
+const serviceIn = (file: string, name: string) =>
+  file.match(new RegExp(`^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}\\S|^\\S)`, "m"))?.[1] ?? "";
+
 describe("the installation on a server", () => {
   it("opens no port and no public address, so that only Tailscale leads to Armonic", () => {
     expect(compose).not.toMatch(/^\s*["']?ports["']?:/m);
@@ -12,7 +22,7 @@ describe("the installation on a server", () => {
   });
 
   it("shows the app its own folders, and nothing else of the server", () => {
-    const app = compose.match(/^ {2}app:\n([\s\S]*?)(?=^ {2}\S|^\S)/m)?.[1] ?? "";
+    const app = serviceIn(compose, "app");
     const volumes = app.match(/^ {4}volumes:\n((?: {6}.*\n)+)/m)?.[1] ?? "";
     const audio = app.match(/^ {6}AUDIO_ROOT: (\S+)$/m)?.[1];
     expect(audio).toMatch(/^\$\{AUDIO_ROOT:-\/opt\/armonic\/audio\}$/);
@@ -52,10 +62,62 @@ describe("the installation on a server", () => {
   });
 
   it("uses exact versions of other people's images", () => {
-    const images = [...`${compose}\n${update}`.matchAll(/(?:image:|cosign=)\s*(?:&\w+ )?(\S+)/g)]
-      .map((match) => match[1] ?? "")
-      .filter((image) => !image.startsWith("*") && !image.startsWith("$"));
+    const images = imagesIn(compose, update);
     expect(images).toHaveLength(3);
-    expect(images.filter((image) => !/:\S+@sha256:[0-9a-f]{64}$/.test(image))).toEqual([]);
+    expect(images.filter((image) => !hasExactVersion(image))).toEqual([]);
+  });
+});
+
+describe("the installation on a laptop", () => {
+  const laptop = readFileSync("deploy/laptop/compose.yaml", "utf8");
+  const updater = readFileSync("deploy/laptop/update.sh", "utf8");
+  const guide = readFileSync("docs/install-laptop.md", "utf8");
+  const worker = serviceIn(laptop, "worker");
+
+  it("only trusts what the server trusts too, and checks it in the same way", () => {
+    const trust = (script: string) => script.match(/^(signed_by|cosign)=.*$/gm);
+    expect(trust(updater)).toHaveLength(2);
+    expect(trust(updater)).toEqual(trust(update));
+  });
+
+  it("uses exact versions of other people's images", () => {
+    const own = /^ghcr\.io\/freestingo\/armonic-worker:installed$/;
+    const images = imagesIn(laptop, updater).filter((image) => !own.test(image));
+    expect(images).toHaveLength(2);
+    expect(images.filter((image) => !hasExactVersion(image))).toEqual([]);
+  });
+
+  it("starts exactly the version that the updater has checked, and never fetches another", () => {
+    const [, image] = worker.match(/^ {4}image: (\S+)$/m) ?? [];
+    expect(updater).toContain(`\ninstalled=${image}\n`);
+    expect(worker).toContain("\n    pull_policy: never\n");
+  });
+
+  it("opens no port, and only lets the updater control Docker", () => {
+    expect(laptop).not.toMatch(/^\s*["']?ports["']?:/m);
+    expect(laptop).not.toMatch(/network_mode|privileged/);
+    expect(laptop.match(/docker\.sock:/g)).toHaveLength(1);
+    expect(serviceIn(laptop, "updater")).toContain("docker.sock:");
+  });
+
+  it("doesn't let the worker use more cores than it has threads", () => {
+    const [, cores] = worker.match(/^ {4}cpus: (.+)$/m) ?? [];
+    expect(cores).toBe("$" + "{CORES:-3}");
+    expect(worker).toContain(`\n      OMP_NUM_THREADS: ${cores}\n`);
+  });
+
+  it("starts together with Docker, both parts of it", () => {
+    expect(laptop.match(/^ {4}restart: always$/gm)).toHaveLength(2);
+  });
+
+  it("has a guide that explains every setting and downloads every file", () => {
+    const settings = [...laptop.matchAll(/\$\{(\w+)/g)].map(([, name]) => name ?? "");
+    expect([...new Set(settings)].sort()).toEqual([
+      ...["ARMONIC_URL", "CORES", "LAPTOP_KEY", "MODELS_FOLDER"],
+    ]);
+    expect(settings.filter((name) => !guide.includes(name))).toEqual([]);
+    for (const file of ["compose.yaml", "update.sh"]) {
+      expect(guide).toContain(`/freestingo/armonic/main/deploy/laptop/${file}\n`);
+    }
   });
 });

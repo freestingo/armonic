@@ -21,9 +21,14 @@ ARG APP_VERSION=development
 # PyTorch wants to know the user's name and home, also if the container runs as another user.
 ENV PATH=/worker/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 MODELS_FOLDER=/models \
     USER=worker HOME=/tmp
+# It comes after APP_VERSION, so every version gets a layer and a date of its own here, even if
+# nothing else has changed. Laptops only install a version that is newer than theirs.
 RUN install --directory --owner 1000 /models
 LABEL org.opencontainers.image.source="https://github.com/freestingo/armonic" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.revision=$APP_VERSION
 USER 1000
+# Only says that the program has started. After an update, the updater waits for that.
+HEALTHCHECK --interval=1m --timeout=5s --start-period=30s --start-interval=1s \
+  CMD ["test", "-e", "/tmp/started"]
 CMD ["python", "-m", "armonic_worker"]
