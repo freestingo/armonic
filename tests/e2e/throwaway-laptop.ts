@@ -6,12 +6,14 @@ const FOLDER = "/home/owner/armonic-worker";
 
 /** Everything that the worker needs while something else stands in for the models. */
 const FEW_PACKAGES = `
-FROM scratch
-COPY --parents --from=${process.env.WORKER_IMAGE ?? "armonic-worker:test"} \
-  /worker/.venv/pyvenv.cfg /worker/.venv/bin/python* \
+FROM ${process.env.WORKER_IMAGE ?? "armonic-worker:test"} AS all
+USER root
+RUN mkdir /few && cp --archive --parents .venv/pyvenv.cfg .venv/bin/python* \
   ${["requests", "urllib3", "idna", "certifi", "charset_normalizer"]
-    .map((name) => `/worker/.venv/lib/python*/site-packages/${name}`)
-    .join(" ")} /`;
+    .map((name) => `.venv/lib/python*/site-packages/${name}`)
+    .join(" ")} /few
+FROM scratch
+COPY --from=all /few /worker`;
 
 /**
  * A twin of the worker's image, from the same Dockerfile. Without the packages for the models, it
