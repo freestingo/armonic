@@ -103,6 +103,40 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+  # The real models are slow, so they only get ten seconds of music, and a machine of their own.
+  # The worker downloads the model itself, like it does on a laptop.
+  models:
+    name: Real models on a 10-second clip
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Style and tests of the worker
+        run: pnpm check:worker
+      - name: Build both Docker images
+        run: pnpm image && pnpm image:worker
+      - name: Install the test browser
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: From the upload to the notes
+        run: pnpm test:models
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: models-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+
   # Publishes the tested image. The servers look for it themselves, so GitHub has no access to
   # them. Any branch could upload an image, so they only install what this file signed on main.
   publish:
@@ -212,7 +246,7 @@ jobs:
   all:
     name: All checks
     if: always()
-    needs: [code, app, videos]
+    needs: [code, app, models, videos]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

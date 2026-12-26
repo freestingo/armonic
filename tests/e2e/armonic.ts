@@ -10,7 +10,7 @@ import { chooseFolder } from "./songs-page";
 export const DRIVE = "/mnt/drive";
 
 const run = promisify(execFile);
-const docker = async (...args: string[]) =>
+export const docker = async (...args: string[]) =>
   (await run("docker", args, { encoding: "utf8", maxBuffer: 1 << 26 })).stdout.trim();
 
 const CORRECTS_TIMESTAMPS = `
@@ -106,7 +106,7 @@ export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed
   return armonic;
 }
 
-type Armonic = Awaited<ReturnType<typeof startArmonic>>;
+export type Armonic = Awaited<ReturnType<typeof startArmonic>>;
 type Options = {
   /** The folder on the drive that's chosen before the test starts, or null to leave that open. */
   folder: string | null;

@@ -245,7 +245,8 @@ test("If Armonic updates itself while the laptop is working on a song, the work 
   expect(await vps.run("stat -c '%U %a' /opt/armonic/.env")).toBe("owner 600");
   const laptop = standInLaptop(vps.url, { key: await vps.laptopKey() });
   await vps.addSong("Night walk");
-  await laptop.takeStep();
+  await vps.addSong("Day walk");
+  const step = await laptop.takeStep();
   await laptop.report(0.3);
   await openPiano(page);
   const working = songs(page).filter({ hasText: "Writing down the notes" });
@@ -263,7 +264,9 @@ test("If Armonic updates itself while the laptop is working on a song, the work 
 
   await laptop.finishStep({ "piano.mid": readFileSync("tests/songs/prelude.mid") });
   await expect(songs(page).filter({ hasText: "Done" })).toHaveCount(1);
-  // It got this step only once, so nothing had to be repeated.
-  expect(laptop.given).toEqual(["transcribe"]);
+  // The new version also hands out the next song.
+  const next = await laptop.takeStep();
+  expect(next?.song).toMatch(/^[0-9a-f]{12}$/);
+  expect(next?.song).not.toBe(step?.song);
   await look(page);
 });

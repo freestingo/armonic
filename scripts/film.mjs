@@ -2,14 +2,16 @@
 //
 //   pnpm film
 //
-// It needs ffmpeg and the image built by `pnpm image`. The result is a web page in
-// videos/page/, with a comment for the PR that links to it.
+// It needs ffmpeg and the image built by `pnpm image`. If there are new tests with the real
+// models, it builds the worker's image too. The result is a web page in videos/page/, with a
+// comment for the PR that links to it.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { commentWithLink, videoPage } from "./video-page.mjs";
 
 const TESTS = "tests/e2e";
 const TOUR = "Tour of the main features";
+const REAL_MODELS = "models.spec.ts";
 const TOUR_LIMIT = 60;
 const PAGE = "videos/page";
 // The recorder sees the screen a little late, so the sound has to wait for the picture.
@@ -23,7 +25,7 @@ function titlesIn(source) {
   return [...calls].map((call) => call[2].replace(/\\(.)/g, "$1"));
 }
 
-function newTitles() {
+function newTests() {
   const isTest = (file) => file.endsWith(".spec.ts");
   const onMain = run("git", ["ls-tree", "-r", "--name-only", "origin/main", TESTS])
     .split("\n")
@@ -31,8 +33,10 @@ function newTitles() {
     .flatMap((file) => titlesIn(run("git", ["show", `origin/main:${file}`])));
   return readdirSync(TESTS)
     .filter(isTest)
-    .flatMap((file) => titlesIn(readFileSync(`${TESTS}/${file}`, "utf8")))
-    .filter((title) => title !== TOUR && !onMain.includes(title));
+    .flatMap((file) =>
+      titlesIn(readFileSync(`${TESTS}/${file}`, "utf8")).map((title) => ({ title, file })),
+    )
+    .filter(({ title }) => title !== TOUR && !onMain.includes(title));
 }
 
 /** Films the tests with these titles, and merges the scenes into one video. */
@@ -56,7 +60,8 @@ function film(titles, output) {
           `${path}.webm`,
         ]),
       );
-      return { path, seconds, ...JSON.parse(readFileSync(`${path}.json`, "utf8")) };
+      const about = JSON.parse(readFileSync(`${path}.json`, "utf8"));
+      return { path, recorded: seconds, ...about, ...fastForward(seconds, about.faster) };
     });
   if (scenes.length !== titles.length) {
     throw new Error(`Filmed ${scenes.length} of ${titles.length} tests`);
@@ -66,8 +71,9 @@ function film(titles, output) {
   const parts = scenes.map((scene, i) => {
     const delay = Math.max(0, Math.round(scene.soundStartsAfter + PICTURE_DELAY));
     return (
-      `[${2 * i}:v]fps=30,scale=1280:720:flags=lanczos,setsar=1,format=yuv420p[v${i}];` +
-      `[${2 * i + 1}:a]adelay=${delay}:all=1,aresample=48000,apad,atrim=0:${scene.seconds}[a${i}];`
+      `[${2 * i}:v]${scene.video}fps=30,scale=1280:720:flags=lanczos,setsar=1,format=yuv420p[v${i}];` +
+      `[${2 * i + 1}:a]adelay=${delay}:all=1,aresample=48000,apad,atrim=0:${scene.recorded}` +
+      `${scene.sound}[a${i}];`
     );
   });
   const order = scenes.map((_, i) => `[v${i}][a${i}]`).join("");
@@ -86,9 +92,32 @@ function film(titles, output) {
   });
 }
 
+/**
+ * How to show the waits of a scene faster: the filters for its picture and its sound, and how many
+ * seconds remain. There's nothing to hear during a wait, so the sound simply loses that time.
+ */
+function fastForward(recorded, { speed, waits }) {
+  const at = (milliseconds) => (milliseconds / 1000).toFixed(3);
+  let [video, sound, seconds] = ["", "", recorded];
+  // From the last to the first, so that the others stay where they are.
+  for (const wait of waits.toReversed()) {
+    const [from, to] = [at(wait.from), at(wait.to)];
+    const lost = at((wait.to - wait.from) * (1 - 1 / speed));
+    const during = `(${from}+(T-${from})/${speed})/TB`;
+    video += `setpts='if(lt(T,${from}),PTS,if(lt(T,${to}),${during},PTS-${lost}/TB))',`;
+    sound += `,aselect='not(between(t,${from},${from}+${lost}))',asetpts=N/SR/TB`;
+    seconds -= Number(lost);
+  }
+  return { video, sound, seconds };
+}
+
 rmSync("videos", { recursive: true, force: true });
 mkdirSync(PAGE, { recursive: true });
-const titles = newTitles();
+const news = newTests();
+if (news.some(({ file }) => file === REAL_MODELS)) {
+  run(process.execPath, ["scripts/build-image.mjs", "worker"], { stdio: "inherit" });
+}
+const titles = news.map(({ title }) => title);
 const scenes = titles.length > 0 ? film(titles, `${PAGE}/new-tests.mp4`) : [];
 const [tour] = film([TOUR], `${PAGE}/tour.mp4`);
 if (tour.seconds > TOUR_LIMIT) {

@@ -16,7 +16,7 @@ import { sendFile } from "./send-file";
  *   POST songs/<number>/fail       this step didn't work, and why
  *
  * The answer 503 means that it should try the same again later. After 409 and 410 it should ask
- * for other work.
+ * for other work. After any other refusal, the song has failed.
  */
 export async function answerLaptop(
   request: Request,
@@ -74,7 +74,7 @@ export async function answerLaptop(
       }
       const refused = await library.finishStep(id, step);
       processing.stepEnded();
-      return refused ? refuse(409, refused.problem) : done();
+      return refused ? refuse(refused.because === "step" ? 409 : 412, refused.problem) : done();
     }
     case "fail":
       await library.setProblem(id, String(said.reason ?? "").slice(0, 500) || "Unknown reason");

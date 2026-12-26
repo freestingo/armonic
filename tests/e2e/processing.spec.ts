@@ -3,7 +3,7 @@ import { DRIVE, expect, test } from "./armonic";
 import { caption, look } from "./film";
 import { standInLaptop } from "./laptop";
 import { openPiano } from "./piano-page";
-import { addSong, openSongs, prelude, silence, song } from "./songs-page";
+import { addSong, openSongs, prelude, save, silence, song } from "./songs-page";
 
 /** What the real worker would hand in. The stand-in always returns the same short files. */
 const separated = {
@@ -250,35 +250,23 @@ test("When a mix is done, I can download the backing track, the isolated piano a
   await laptop.takeStep();
   await laptop.finishStep(transcribed);
 
-  const save = async (title: string, what: string) => {
-    await song(page, title).getByRole("button", { name: "Download" }).click();
-    const file = page.getByRole("menuitem", { name: what });
-    await expect(file).toBeVisible();
-    await look(page);
-    const saving = page.waitForEvent("download");
-    await file.click();
-    const download = await saving;
-    // While this menu fades out, there would be two if the next one opened already.
-    await expect(page.getByRole("menu")).toHaveCount(0);
-    return { name: download.suggestedFilename(), content: readFileSync(await download.path()) };
-  };
   await expect(song(page, "Prelude (MP3)")).toContainText("Done");
-  expect(await save("Prelude (MP3)", "Backing track")).toEqual({
+  expect(await save(page, "Prelude (MP3)", "Backing track")).toEqual({
     name: "Prelude (MP3) (backing track).flac",
     content: separated["backing.flac"],
   });
-  expect(await save("Prelude (MP3)", "Isolated piano")).toEqual({
+  expect(await save(page, "Prelude (MP3)", "Isolated piano")).toEqual({
     name: "Prelude (MP3) (piano).flac",
     content: separated["piano.flac"],
   });
   const midi = { content: transcribed["piano.mid"] };
-  expect(await save("Prelude (MP3)", "MIDI")).toEqual({
+  expect(await save(page, "Prelude (MP3)", "MIDI")).toEqual({
     name: "Prelude (MP3) (piano).mid",
     ...midi,
   });
   await caption(page, "Saved: Prelude (MP3) (backing track).flac, (piano).flac and (piano).mid");
   await expect(song(page, "Prelude (OGG)")).toContainText("Done");
-  expect(await save("Prelude (OGG)", "MIDI")).toEqual({
+  expect(await save(page, "Prelude (OGG)", "MIDI")).toEqual({
     name: "Prelude (OGG) (piano).mid",
     ...midi,
   });
@@ -331,6 +319,9 @@ test("I can listen without touching the mouse", async ({ page, sound }) => {
   await caption(page, "From here on, only with the keyboard");
   await page.getByRole("button", { name: "Listen" }).press("Enter");
   const player = song(page, "One tone").locator("audio");
+  // For its first few hundredths of a second, the browser's player doesn't know what to play, and
+  // ignores every key. Nobody gets there that fast. After that, it's idle.
+  await expect(player).toHaveJSProperty("networkState", 1);
   await player.press("Space");
   const played = () => player.evaluate((audio: HTMLAudioElement) => audio.currentTime);
   await expect.poll(played).toBeGreaterThan(1);

@@ -15,10 +15,14 @@
     "check:types": "tsc --noEmit",
     "check:style": "biome check",
     "fix:style": "biome check --write",
+    "fix:worker": "docker run --rm --volume ./worker:/worker --workdir /worker --env UV_PROJECT_ENVIRONMENT=/tmp/venv ghcr.io/astral-sh/uv:0.13.15-python3.12-trixie-slim sh -c \"uv lock && uv run --only-group dev ruff check --fix && uv run --only-group dev ruff format\"",
     "test:unit": "vitest run tests/unit",
     "test:packages": "vitest run tests/packages",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=app --project=songs --project=updates",
+    "test:models": "playwright test --project=models",
+    "check:worker": "docker build --target checks worker",
     "image": "node scripts/build-image.mjs",
+    "image:worker": "node scripts/build-image.mjs worker",
     "film": "node scripts/film.mjs"
   },
   "dependencies": {

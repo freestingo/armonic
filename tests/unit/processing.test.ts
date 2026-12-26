@@ -45,6 +45,16 @@ describe("the work for the laptop", () => {
     expect(await processing.nextStep(PROTOCOL)).toBeUndefined();
   });
 
+  it("says which recording to use: the isolated piano of a mix, but solo piano as it is", async () => {
+    await addSong("mix", 1);
+    expect(await processing.nextStep(PROTOCOL)).toMatchObject({ recording: "original.mp3" });
+    await database.update(songs).set({ stage: "transcribe" });
+    expect(await processing.nextStep(PROTOCOL)).toMatchObject({ recording: "piano.flac" });
+    await database.delete(songs);
+    await addSong("solo", 2, "solo");
+    expect(await processing.nextStep(PROTOCOL)).toMatchObject({ recording: "original.mp3" });
+  });
+
   it("goes on with the step that wasn't finished when the laptop starts again", async () => {
     await addSong("first", 1, "mix", "transcribe");
     expect(await processing.nextStep(PROTOCOL)).toMatchObject({ stage: "transcribe" });

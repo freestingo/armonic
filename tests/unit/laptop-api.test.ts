@@ -57,7 +57,8 @@ describe("the laptop's conversation with the server", () => {
   it("takes a mix from the recording to the notes", async () => {
     const id = await addSong("mix");
     expect(await (await ask("POST work", work)).json()).toEqual({
-      ...{ song: id, stage: "separate", format: "mp3" },
+      ...{ song: id, stage: "separate", recording: "original.mp3" },
+      seconds: expect.closeTo(7.5, 0),
     });
     const recording = await ask(`GET songs/${id}/original.mp3`);
     expect(Buffer.from(await recording.arrayBuffer())).toEqual(prelude);
@@ -65,12 +66,16 @@ describe("the laptop's conversation with the server", () => {
     expect(parts.processing.laptop().working).toEqual({ song: id, share: 0.5, secondsLeft: 60 });
 
     expect(await status(`PUT songs/${id}/backing.flac`, some("backing"))).toBe(204);
-    expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(409);
+    // Something is still missing, which isn't the same as a step that's already over.
+    expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(412);
     expect(await status(`PUT songs/${id}/piano.flac`, some("piano"))).toBe(204);
     expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(204);
+    expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(409);
     expect(parts.processing.laptop().working).toBeUndefined();
 
-    expect(await (await ask("POST work", work)).json()).toMatchObject({ stage: "transcribe" });
+    expect(await (await ask("POST work", work)).json()).toMatchObject({
+      ...{ stage: "transcribe", recording: "piano.flac" },
+    });
     expect(await (await ask(`GET songs/${id}/piano.flac`)).text()).toBe("piano");
     expect(await status(`PUT songs/${id}/piano.mid`, some("notes"))).toBe(204);
     expect(await status(`POST songs/${id}/finish`, { stage: "transcribe" })).toBe(204);

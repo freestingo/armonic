@@ -1,4 +1,4 @@
-import recorded from "./recorded-keys.json";
+import recorded from "./recorded-keys.json" with { type: "json" };
 
 type Level = keyof typeof recorded;
 

@@ -12,3 +12,7 @@ playwright-report/
 .claude/settings.local.json
 videos/
 .data/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/

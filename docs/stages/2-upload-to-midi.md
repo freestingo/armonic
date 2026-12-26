@@ -63,6 +63,25 @@ Each line becomes one end-to-end test and one title card in the video, except fo
 |---|---|
 | C1 | Every PR sends a 10-second clip through the real models on GitHub, from the upload to the finished files. If too many notes are wrong, the PR can't be merged. |
 
+### The pass mark
+
+For R3 and C1, the real models get ten seconds of music that were written for this. They have 62 notes: soft and loud, slow and fast, with and without the pedal. One version is a mix with drums, bass and strings, and the other is solo piano. This is what the first measurements on GitHub showed, and what every PR has to reach. The owner approves these numbers by merging the PR that adds them.
+
+| | Mix | Solo piano | Pass mark |
+|---|---|---|---|
+| Notes that were found | 62 of 62 | 62 of 62 | at least 95% |
+| Notes that nobody played | 0 | 1 | at most 5% |
+| How early or late they start, on average | 4.0 ms | 3.5 ms | at most 10 ms |
+| How much too long or too short they are, on average | 0.11 s | 0.10 s | at most 0.2 s |
+| How well loud and soft notes are told apart, from 0 to 1 | 0.92 | 0.93 | at least 0.85 |
+| How often it's right whether the pedal is down | 87% | 88% | at least 80% |
+
+A note counts as found if it's the right key and starts at most 50 ms early or late.
+
+This music is cleaner than a real recording. It shows whether the models have got worse, but not how good they are on a dense song. The owner's ears decide about that at the end of this stage.
+
+### Notes
+
 In U3, a connection also counts as broken if it stands still for a minute. U6 was planned for stage 4, but until then every mistake and every test would have stayed in the list. S5 is about pages that are opened from within Armonic. If Armonic isn't open yet, the browser shows its own message, because nobody else can answer.
 
 ## What the owner needs to do

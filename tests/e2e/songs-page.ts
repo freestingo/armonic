@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
+import { look } from "./film";
 
 export type TestFile = string | { name: string; mimeType: string; buffer: Buffer };
 
@@ -25,6 +27,20 @@ export async function pickFile(page: Page, file: TestFile) {
 export async function addSong(page: Page, file: TestFile, kind = "A mix") {
   await pickFile(page, file);
   await page.getByRole("dialog").getByRole("button", { name: kind }).click();
+}
+
+/** Downloads one of the results of a song, such as "MIDI". */
+export async function save(page: Page, title: string, what: string) {
+  await song(page, title).getByRole("button", { name: "Download" }).click();
+  const file = page.getByRole("menuitem", { name: what });
+  await expect(file).toBeVisible();
+  await look(page);
+  const saving = page.waitForEvent("download");
+  await file.click();
+  const download = await saving;
+  // While this menu fades out, there would be two if the next one opened already.
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  return { name: download.suggestedFilename(), content: readFileSync(await download.path()) };
 }
 
 /** Sends a file straight to the server, past the checks that the page makes before an upload. */
