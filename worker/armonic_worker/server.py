@@ -100,7 +100,7 @@ class Server:
         # A wrong key can be temporary too: maybe Armonic doesn't know the new one yet.
         if answer.status_code == 401 or answer.status_code >= 500:
             raise Unreachable(problem)
-        raise Problem(f"Armonic answered: {problem}")
+        raise Problem(f"The laptop couldn't go on, because Armonic said: {problem}")
 
 
 def _problem(answer: requests.Response) -> str:

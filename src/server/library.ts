@@ -19,6 +19,7 @@ type NewSong = {
   size: number;
 };
 type Refusal = Problem & { because: "file" | "folder" };
+type Unfinished = Problem & { because: "step" | "results" };
 
 const UNFINISHED = ".part";
 
@@ -115,15 +116,15 @@ export class Library {
   }
 
   /** Goes on to the next step, if everything that this one makes is there. */
-  async finishStep(id: string, step: Step): Promise<Problem | undefined> {
+  async finishStep(id: string, step: Step): Promise<Unfinished | undefined> {
     const song = await this.find(id);
     if (song?.stage !== step) {
-      return { problem: "The song isn't at this step any more." };
+      return { because: "step", problem: "The song isn't at this step any more." };
     }
     try {
       await Promise.all(RESULTS[step].map((name) => access(join(song.place, name))));
     } catch {
-      return { problem: "Some results of this step are missing." };
+      return { because: "results", problem: "Some results of this step are missing." };
     }
     const stage = step === "separate" ? "transcribe" : "done";
     await this.#database.update(songs).set({ stage }).where(eq(songs.id, id));

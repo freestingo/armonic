@@ -73,6 +73,15 @@ def test_a_mistake_in_the_worker_itself_does_not_stop_it(armonic, server, progra
     assert "backing.flac" in said["reason"]
 
 
+def test_a_song_whose_results_got_lost_fails_instead_of_starting_over(armonic, server, program):
+    program(SAVES_RESULTS)
+    lost = (412, {"problem": "Some results of this step are missing."})
+    armonic.always["POST songs/abc/finish"] = lost
+    worker.work(server, STEP)
+    [said] = armonic.told("POST songs/abc/fail")
+    assert said["reason"].endswith("Some results of this step are missing.")
+
+
 def test_too_little_memory_has_a_reason_of_its_own():
     assert steps.reason(MemoryError()) == steps.OUT_OF_MEMORY
     pytorch = "DefaultCPUAllocator: can't allocate memory: you tried to allocate 99 bytes"

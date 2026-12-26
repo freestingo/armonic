@@ -66,9 +66,11 @@ describe("the laptop's conversation with the server", () => {
     expect(parts.processing.laptop().working).toEqual({ song: id, share: 0.5, secondsLeft: 60 });
 
     expect(await status(`PUT songs/${id}/backing.flac`, some("backing"))).toBe(204);
-    expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(409);
+    // Something is still missing, which isn't the same as a step that's already over.
+    expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(412);
     expect(await status(`PUT songs/${id}/piano.flac`, some("piano"))).toBe(204);
     expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(204);
+    expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(409);
     expect(parts.processing.laptop().working).toBeUndefined();
 
     expect(await (await ask("POST work", work)).json()).toMatchObject({
