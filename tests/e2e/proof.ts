@@ -235,15 +235,15 @@ function picture(known: Music, found: Music, { missed, invented }: Accuracy): st
   </svg>`;
 }
 
-/** Shows how many of the four cores the worker has used, for every five seconds of its work. */
-export async function showCores(page: Page, cores: number[]) {
+/** Shows how many of four processor cores the worker has used, for every second. */
+export async function showCores(page: Page, cores: { each: number[]; average: number }) {
   if (!FILMING) {
     return;
   }
   const [width, height] = [1120, 440];
   const y = (used: number) => height - (used / 4) * height;
-  const step = width / cores.length;
-  const bars = cores.map(
+  const step = width / cores.each.length;
+  const bars = cores.each.map(
     (used, i) =>
       `<rect x="${i * step}" y="${y(used)}" width="${step - 2}" height="${height - y(used)}" fill="#c2410c"/>`,
   );
@@ -254,8 +254,8 @@ export async function showCores(page: Page, cores: number[]) {
   );
   await openProof(
     page,
-    `<h1>How much of the processor did the worker use?</h1>
-    <p>Measured while the real models worked on both songs. At most: <b>${Math.max(...cores).toFixed(2)} of 4 cores</b></p>
+    `<h1>It wanted eight cores. How many did it get?</h1>
+    <p>Measured every second. On average: <b>${cores.average.toFixed(2)}</b></p>
     <svg width="${width + 80}" height="${height + 4}" viewBox="0 -2 ${width + 80} ${height + 4}">
       <rect width="${width}" height="${y(3)}" fill="#dcfce7"/>
       ${bars.join("")}${lines.join("")}

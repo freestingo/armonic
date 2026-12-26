@@ -4,7 +4,7 @@ Status: **approved by the owner on 25 December 2026, in progress**
 
 At the end of this stage, the owner can add a song from any device. Their laptop takes it apart, and they download the backing track, the isolated piano and the MIDI file. The falling notes follow in stage 3.
 
-Each line becomes one end-to-end test and one title card in the video. For L1 and L2, the test installs the worker on a throwaway laptop. Only the real one can show that it also works with Docker Desktop on Windows. Lines marked with * go beyond [the plan](../plan.md). The owner approved them all in [issue 8](https://github.com/freestingo/armonic/issues/8) and asked for S4, whose second sentence is the AI's suggestion. S5 came later that day, with their approval.
+Each line becomes one end-to-end test and one title card in the video. For L1 to L3, the tests install the worker on a throwaway laptop. Only the real one can show that it also works with Docker Desktop on Windows. Lines marked with * go beyond [the plan](../plan.md). The owner approved them all in [issue 8](https://github.com/freestingo/armonic/issues/8) and asked for S4, whose second sentence is the AI's suggestion. S5 came later that day, with their approval.
 
 ## Adding a song
 

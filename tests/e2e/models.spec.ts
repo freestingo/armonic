@@ -5,7 +5,7 @@ import { type Armonic, startArmonic } from "./armonic";
 import { fastForward, look } from "./film";
 import { test as base, expect } from "./fixtures";
 import { readMidi } from "./midi";
-import { showCores, showNotes, showSum } from "./proof";
+import { showNotes, showSum } from "./proof";
 import { addSong, chooseFolder, openSongs, save, song } from "./songs-page";
 import { sumOf } from "./sum";
 import { startWorker } from "./worker";
@@ -129,20 +129,4 @@ test("The MIDI file has the right notes at the right time, how hard each one was
     results.push({ title, recording: readFileSync(file), known, found, accuracy });
   }
   await showNotes(page, results);
-});
-
-test("I can keep using my laptop while it works on a song, because the worker leaves one of the four processor cores free", async ({
-  page,
-  worker,
-}) => {
-  await openSongs(page);
-  await fastForward(page, "The real models are working", () => processSongs(page));
-  const cores = worker.coresUsed(5);
-  const most = Math.max(...cores);
-  console.log(`Cores in use, for every five seconds: ${cores.map((c) => c.toFixed(2)).join(" ")}`);
-  // It really works hard, or else this wouldn't mean anything. Its limit counts for every tenth of
-  // a second, so what was measured in between can be a little more.
-  expect(most).toBeGreaterThan(2.5);
-  expect(most).toBeLessThan(3.1);
-  await showCores(page, cores);
 });

@@ -1,12 +1,13 @@
 import type { Page } from "@playwright/test";
 import { type Armonic, MOVABLE_CLOCK, startArmonic } from "./armonic";
-import { caption, look } from "./film";
+import { caption, fastForward, look } from "./film";
 import { test as base, expect } from "./fixtures";
 import { buildDates } from "./machine";
+import { showCores } from "./proof";
 import { addSong, chooseFolder, openSongs, silence, song } from "./songs-page";
 import { CRASHES, type Laptop, startLaptop } from "./throwaway-laptop";
 
-const test = base.extend<object, { armonic: Armonic; laptop: Laptop }>({
+const test = base.extend<{ laptopLogs: undefined }, { armonic: Armonic; laptop: Laptop }>({
   armonic: [
     async ({ browser }, use) => {
       const armonic = await startArmonic({
@@ -37,11 +38,25 @@ const test = base.extend<object, { armonic: Armonic; laptop: Laptop }>({
     { scope: "worker", timeout: 180_000 },
   ],
   baseURL: async ({ armonic }, use) => use(armonic.url),
+  laptopLogs: [
+    async ({ laptop }, use, testInfo) => {
+      await use(undefined);
+      if (testInfo.status !== testInfo.expectedStatus) {
+        console.log(await laptop.logs());
+      }
+    },
+    { auto: true },
+  ],
 });
 // The tests follow each other on the same laptop.
 test.describe.configure({ mode: "serial" });
 // A small window, so that the text is large enough to read in the film.
-test.use({ viewport: { width: 800, height: 450 } });
+test.use({
+  viewport: { width: 800, height: 450 },
+  // On Linux, switching the throwaway laptop off or on changes the network of this computer too,
+  // and Chrome then drops the page's request for news.
+  expectedProblems: [/Failed to load resource: net::ERR_NETWORK_CHANGED/],
+});
 
 const notice = (page: Page) => page.getByRole("complementary", { name: "Laptop" });
 const [ISOLATING, WRITING] = ["Isolating the piano", "Writing down the notes"];
@@ -119,6 +134,30 @@ test("The worker updates itself after a merge, but never in the middle of a song
   // The laptop only installs newer versions, so every version needs a date of its own.
   const { first, second } = await buildDates("worker");
   expect(second).toBeGreaterThan(first);
+});
+
+test("I can keep using my laptop while it works on a song, because the worker leaves one of the four processor cores free", async ({
+  page,
+  laptop,
+}) => {
+  await openSongs(page);
+  await laptop.setGreedy(true);
+  await addSong(page, silence("Hard work.wav", 2), "Solo piano");
+  await isBusyWith(page, "Hard work", WRITING);
+  await caption(page, "For this song, the worker tries to use eight cores at once");
+  let cores = { each: [Number.NaN], average: Number.NaN };
+  await fastForward(page, "Measuring how many it really gets", async () => {
+    cores = await laptop.coresUsed(10);
+  });
+  console.log(`Cores in use: ${cores.average.toFixed(2)}`);
+  // Less would mean that it wasn't greedy, and then its limit wouldn't matter.
+  expect(cores.average).toBeGreaterThan(2.5);
+  expect(cores.average).toBeLessThan(3.05);
+
+  await laptop.setGreedy(false);
+  await laptop.finishStep();
+  await expect(song(page, "Hard work")).toContainText("Done");
+  await showCores(page, cores);
 });
 
 test("If a new version of the worker doesn't start, the previous one goes on", async ({

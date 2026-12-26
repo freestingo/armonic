@@ -32,11 +32,14 @@ async function buildTwin() {
 
 /**
  * Stands in for both models. Everything else in these versions is the real worker. Every step
- * lasts until the test says that it's over, and is written down in a diary with the version.
+ * lasts until the test says that it's over, and is written down in a diary with the version. If
+ * the test wants it to be greedy, it tries to use eight processor cores.
  */
 const PREPARED = `
 COPY <<'PYTHON' /worker/armonic_worker/prepared.py
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -46,6 +49,8 @@ PLACE = Path(os.environ["MODELS_FOLDER"])
 def take_a_while(step, progress):
     with (PLACE / "diary").open("a") as diary:
         diary.write(f"Version {os.environ['APP_VERSION']} {step}\\n")
+    hard_work = [sys.executable, "-c", "while True: pass"]
+    helpers = [subprocess.Popen(hard_work) for _ in range(8 if (PLACE / "greedy").exists() else 0)]
     progress(0)
     done = 0
     while not (PLACE / "over").exists():
@@ -53,6 +58,8 @@ def take_a_while(step, progress):
         progress(done)
         time.sleep(0.1)
     (PLACE / "over").unlink()
+    for helper in helpers:
+        helper.kill()
 PYTHON
 COPY <<'PYTHON' /worker/armonic_worker/separation.py
 import shutil
@@ -109,7 +116,7 @@ export async function startLaptop(armonic: string) {
       const address = new URL(armonic);
       address.hostname =
         process.platform === "linux"
-          ? await machine.run("ip route show default | cut -d ' ' -f 3")
+          ? await machine.run("ip route | sed -n 's/^default via \\([^ ]*\\).*/\\1/p'")
           : "host.docker.internal";
       await machine.run(`mkdir -p ${FOLDER}`);
       await machine.copy("deploy/laptop", FOLDER);
@@ -125,6 +132,36 @@ END
 
     /** The step that the worker is busy with is over now. */
     finishStep: () => machine.run("docker exec worker-armonic touch /models/over"),
+
+    /** From the next step on, the worker tries to use eight processor cores, or it doesn't. */
+    setGreedy: (greedy: boolean) =>
+      machine.run(`docker exec worker-armonic ${greedy ? "touch" : "rm"} /models/greedy`),
+
+    /** How many cores the worker uses, for every second and on average. */
+    async coresUsed(seconds: number) {
+      const counted = await machine.run(`docker exec --interactive worker-armonic sh <<'END'
+        for second in $(seq 0 ${seconds}); do
+          echo "$(cut -d ' ' -f 1 /proc/uptime) $(sed -n 's/^usage_usec //p' /sys/fs/cgroup/cpu.stat)"
+          sleep 1
+        done
+END`);
+      const moments = counted.split("\n").map((line) => {
+        const [time = Number.NaN, work = Number.NaN] = line.split(" ").map(Number);
+        return { time, work: work / 1e6 };
+      });
+      const between = (from = moments[0], to = moments.at(-1)) =>
+        from && to ? (to.work - from.work) / (to.time - from.time) : Number.NaN;
+      const each = moments.slice(1).map((to, i) => between(moments[i], to));
+      return { each, average: between() };
+    },
+
+    /** What the updater and the worker have said, to find out why a test has failed. */
+    logs: () =>
+      machine.run(`
+        for part in updater-worker-armonic worker-armonic; do
+          echo "--- $part"
+          docker logs --tail 40 $part 2>&1 || true
+        done`),
 
     /** Which version of the worker has started which step, one after the other. */
     diary: async () =>
