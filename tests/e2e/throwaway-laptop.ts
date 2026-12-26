@@ -135,6 +135,11 @@ END
     /** The step that the worker is busy with is over now. */
     finishStep: () => machine.run("docker exec worker-armonic touch /models/over"),
 
+    /** Removes the worker. It can't start again until the settings are back. */
+    loseWorker: () =>
+      machine.run(`cd ${FOLDER} && mv .env away && docker rm --force worker-armonic`),
+    bringSettingsBack: () => machine.run(`cd ${FOLDER} && mv away .env`),
+
     /** From the next step on, the worker tries to use eight processor cores, or it doesn't. */
     setGreedy: (greedy: boolean) =>
       machine.run(`docker exec worker-armonic ${greedy ? "touch" : "rm"} /models/greedy`),

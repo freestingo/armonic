@@ -46,7 +46,10 @@ main() {
   fi
 
   version=$(version_of "$image")
-  if [ -n "$(running)" ] && ! expr "$(created "$image")" '>' "$(created "$installed")" > /dev/null; then
+  # What's installed counts here, because the worker may not be running at the moment.
+  if docker image inspect "$installed" > /dev/null 2>&1 &&
+    [ "$(revision_of "$image")" != "$(revision_of "$installed")" ] &&
+    ! expr "$(created "$image")" '>' "$(created "$installed")" > /dev/null; then
     say "Version $version isn't installed, because it isn't newer than version $(version_of "$installed")"
     return 1
   fi

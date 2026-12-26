@@ -206,11 +206,20 @@ test("A version of the worker that didn't come from an approved change isn't ins
   await caption(page, "Someone publishes the old version 2 again");
   await laptop.makeLatest("2");
   await laptop.waitForMessage("Version 2 isn't installed, because it isn't newer than version 4");
+
+  // The same while there's no worker whose version could be compared.
+  await caption(page, "The worker disappears, and can't start for a moment");
+  await laptop.loseWorker();
+  const attempts = async () => (await laptop.updaterLog()).split("It didn't start properly").length;
+  await expect.poll(attempts, { timeout: 40_000 }).toBeGreaterThan(2);
+  await laptop.bringSettingsBack();
   await addSong(page, silence("Quiet night.wav", 2), "Solo piano");
   await isBusyWith(page, "Quiet night", WRITING);
   await laptop.finishStep();
   await expect(song(page, "Quiet night")).toContainText("Done");
   expect(await laptop.diary()).toMatch(/Version 4 writes down the notes$/);
+  // Once was right, when it was new.
+  expect((await laptop.updaterLog()).split("Installing version 2")).toHaveLength(2);
   await caption(page, "The laptop refuses both, and version 4 goes on");
   await showHistory(page, (await laptop.history()).slice(before));
 });
