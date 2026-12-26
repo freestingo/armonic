@@ -41,6 +41,7 @@ import os
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 PLACE = Path(os.environ["MODELS_FOLDER"])
@@ -48,7 +49,7 @@ PLACE = Path(os.environ["MODELS_FOLDER"])
 
 def take_a_while(step, progress):
     with (PLACE / "diary").open("a") as diary:
-        now = time.strftime("%F %T", time.gmtime())
+        now = datetime.now(UTC).isoformat(timespec="microseconds")
         diary.write(f"{now} Version {os.environ['APP_VERSION']} {step}\\n")
     hard_work = [sys.executable, "-c", "while True: pass"]
     helpers = [subprocess.Popen(hard_work) for _ in range(8 if (PLACE / "greedy").exists() else 0)]
@@ -176,26 +177,24 @@ END
      * right order, such as "08:50:12 Version 2 runs".
      */
     async history() {
-      // The updater repeats some things every time it looks for a version.
-      const updater = new Map<string, string>();
-      let now = "";
-      for (const line of (await machine.updaterLog()).split("\n")) {
-        const { time, text } = line.match(MOMENT)?.groups ?? {};
-        now = time ?? now;
-        const said = text ?? `  ${line}`;
-        updater.set(said, updater.get(said) ?? `${now} ${said}`);
-      }
-      const lines = [...updater.values(), ...(await laptop.diary()).split("\n")];
-      const day = "2026-12-26 ".length;
-      return lines
-        .sort((a, b) => a.slice(0, 19).localeCompare(b.slice(0, 19)))
-        .map((line) => line.slice(day));
+      // Two things often happen within the same second. The updater only writes down whole seconds,
+      // but Docker knows more exactly when it said something.
+      const said = await machine.run("docker logs --timestamps updater-worker-armonic 2>&1");
+      const updater = said.split("\n").sort().map(inWords);
+      // It repeats some things every time it looks for a version.
+      const news = updater.filter((a, i) => updater.findIndex((b) => b.text === a.text) === i);
+      return [...news, ...(await laptop.diary()).split("\n").map(inWords)]
+        .sort((a, b) => a.moment.localeCompare(b.moment))
+        .map(({ moment, text }) => `${moment.slice(11, 19)} ${text}`);
     },
   };
   return laptop;
 }
 
-/** How the updater and the worker's diary begin a line. */
-const MOMENT = /^(?<time>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (?<text>.*)$/;
+/** Splits a line into the moment, down to the microsecond, and the words without another time. */
+function inWords(line: string) {
+  const [, moment = "", text = ""] = line.match(/^(\S{26})\S* (.*)$/) ?? [];
+  return { moment, text: text.replace(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d /, "") };
+}
 
 export type Laptop = Awaited<ReturnType<typeof startLaptop>>;
