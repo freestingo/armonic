@@ -235,6 +235,36 @@ function picture(known: Music, found: Music, { missed, invented }: Accuracy): st
   </svg>`;
 }
 
+/** Shows how many of the four cores the worker has used, for every five seconds of its work. */
+export async function showCores(page: Page, cores: number[]) {
+  if (!FILMING) {
+    return;
+  }
+  const [width, height] = [1120, 440];
+  const y = (used: number) => height - (used / 4) * height;
+  const step = width / cores.length;
+  const bars = cores.map(
+    (used, i) =>
+      `<rect x="${i * step}" y="${y(used)}" width="${step - 2}" height="${height - y(used)}" fill="#c2410c"/>`,
+  );
+  const lines = [1, 2, 3, 4].map(
+    (core) =>
+      `<line x1="0" x2="${width}" y1="${y(core)}" y2="${y(core)}" stroke="#a1a1aa"/>
+      <text x="${width + 12}" y="${y(core - 0.5) + 6}" font-size="17">Core ${core}</text>`,
+  );
+  await openProof(
+    page,
+    `<h1>How much of the processor did the worker use?</h1>
+    <p>Measured while the real models worked on both songs. At most: <b>${Math.max(...cores).toFixed(2)} of 4 cores</b></p>
+    <svg width="${width + 80}" height="${height + 4}" viewBox="0 -2 ${width + 80} ${height + 4}">
+      <rect width="${width}" height="${y(3)}" fill="#dcfce7"/>
+      ${bars.join("")}${lines.join("")}
+      <text x="14" y="${y(3.4)}" font-size="22" fill="#15803d">Stays free for everything else</text>
+    </svg>`,
+  );
+  await page.waitForTimeout(5000);
+}
+
 /** An empty page of the test's Armonic, so that nothing else makes a sound. */
 async function openProof(page: Page, content: string) {
   await page.goto("/api/health");

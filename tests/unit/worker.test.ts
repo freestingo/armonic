@@ -16,13 +16,25 @@ describe("the worker on the laptop", () => {
   });
 });
 
-it("a PR can only be merged after every check, the one with the real models too", () => {
+describe("the checks on GitHub", () => {
   const checks = readFileSync(".github/workflows/checks.yml", "utf8");
   const jobs = [...checks.matchAll(/^ {2}([\w-]+):\n {4}name:/gm)].map(([, job]) => job);
-  const [, needed = ""] = checks.match(/^ {2}all:\n(?: {4}.*\n)*? {4}needs: \[(.*)\]/m) ?? [];
-  // The merge rules only ask for "all", and publishing happens after the merge.
-  expect(needed.split(", ").sort()).toEqual(
-    jobs.filter((job) => job !== "all" && job !== "publish").sort(),
-  );
-  expect(jobs).toContain("models");
+  const neededBy = (job: string) =>
+    new RegExp(`^ {2}${job}:\\n(?: {4}.*\\n)*? {4}needs: \\[(.*)\\]`, "m")
+      .exec(checks)?.[1]
+      ?.split(", ")
+      .sort();
+
+  it("a PR can only be merged after every check, the one with the real models too", () => {
+    // The merge rules only ask for "all", and publishing happens after the merge.
+    const publishing = ["publish", "publish-worker"];
+    expect(neededBy("all")).toEqual(
+      jobs.filter((job) => job && job !== "all" && !publishing.includes(job)).sort(),
+    );
+    expect(jobs).toContain("models");
+  });
+
+  it("a worker is only published after every check, the one with the real models too", () => {
+    expect(neededBy("publish-worker")).toEqual(["app", "code", "models"]);
+  });
 });

@@ -20,6 +20,7 @@
     "test:packages": "vitest run tests/packages",
     "test:e2e": "playwright test --project=app --project=songs --project=updates",
     "test:models": "playwright test --project=models",
+    "test:laptop": "playwright test --project=laptop",
     "check:worker": "docker build --target checks worker",
     "image": "node scripts/build-image.mjs",
     "image:worker": "node scripts/build-image.mjs worker",

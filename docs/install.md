@@ -35,6 +35,8 @@ You need:
 
 6. Open Armonic, go to **Settings** and choose the folder for the audio files. After that, you can add songs.
 
+7. Install [the worker on a laptop](install-laptop.md). Until then, the songs wait.
+
 ## The folder for the audio files
 
 You choose this folder in the app, under **Settings**. The installation only says which part of the server Armonic may use. That part is called `AUDIO_ROOT`, and Armonic sees nothing else on the server.

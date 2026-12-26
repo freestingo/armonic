@@ -1,0 +1,160 @@
+import type { Page } from "@playwright/test";
+import { type Armonic, MOVABLE_CLOCK, startArmonic } from "./armonic";
+import { caption, look } from "./film";
+import { test as base, expect } from "./fixtures";
+import { addSong, chooseFolder, openSongs, silence, song } from "./songs-page";
+import { CRASHES, type Laptop, startLaptop } from "./throwaway-laptop";
+
+const test = base.extend<object, { armonic: Armonic; laptop: Laptop }>({
+  armonic: [
+    async ({ browser }, use) => {
+      const armonic = await startArmonic({
+        ...{ allowed: true, runFirst: MOVABLE_CLOCK, forOthers: true },
+      });
+      try {
+        const page = await browser.newPage();
+        await page.goto(`${armonic.url}/settings`);
+        await chooseFolder(page, "armonic/stems");
+        await page.close();
+        await use(armonic);
+      } finally {
+        await armonic.remove();
+      }
+    },
+    { scope: "worker" },
+  ],
+  laptop: [
+    async ({ armonic }, use) => {
+      const laptop = await startLaptop(armonic.url);
+      try {
+        await laptop.release("1");
+        await use(laptop);
+      } finally {
+        await laptop.remove();
+      }
+    },
+    { scope: "worker", timeout: 180_000 },
+  ],
+  baseURL: async ({ armonic }, use) => use(armonic.url),
+});
+// The tests follow each other on the same laptop.
+test.describe.configure({ mode: "serial" });
+// A small window, so that the text is large enough to read in the film.
+test.use({ viewport: { width: 800, height: 450 } });
+
+const notice = (page: Page) => page.getByRole("complementary", { name: "Laptop" });
+const [ISOLATING, WRITING] = ["Isolating the piano", "Writing down the notes"];
+
+/** The worker asks for work every five seconds. */
+const isBusyWith = (page: Page, title: string, step: string) =>
+  expect(song(page, title)).toContainText(step, { timeout: 20_000 });
+
+test("Once I've installed the worker by following written steps, it starts by itself together with Docker Desktop", async ({
+  page,
+  armonic,
+  laptop,
+}) => {
+  await openSongs(page);
+  await addSong(page, silence("Night train.wav", 2), "Solo piano");
+  await expect(notice(page)).toContainText("Waiting for the laptop");
+  await look(page);
+  await caption(page, "The worker gets installed on a laptop, with the real files");
+  await laptop.install();
+  await isBusyWith(page, "Night train", WRITING);
+  await expect(notice(page)).toHaveCount(0);
+  await look(page);
+
+  await caption(page, "The laptop is switched off in the middle of the song");
+  await laptop.switchOff();
+  await armonic.moveClock(31);
+  await expect(notice(page)).toContainText("Waiting for the laptop");
+  await look(page);
+
+  await caption(page, "The laptop is switched on again. Only Docker starts");
+  await laptop.switchOn();
+  await isBusyWith(page, "Night train", WRITING);
+  await expect(notice(page)).toHaveCount(0);
+  await laptop.finishStep();
+  await expect(song(page, "Night train")).toContainText("Done");
+  await look(page);
+});
+
+test("The worker updates itself after a merge, but never in the middle of a song", async ({
+  page,
+  laptop,
+}) => {
+  await openSongs(page);
+  await addSong(page, silence("Evening walk.wav", 2), "A mix");
+  await addSong(page, silence("Morning walk.wav", 2), "Solo piano");
+  await isBusyWith(page, "Evening walk", ISOLATING);
+
+  await caption(page, "Version 2 is merged while version 1 is busy with a song");
+  await laptop.release("2");
+  await laptop.waitForMessage("Version 2 waits until the song is over");
+  await caption(page, "The laptop has downloaded version 2, but it waits");
+  await isBusyWith(page, "Evening walk", ISOLATING);
+  await laptop.finishStep();
+  // The second step belongs to the same song, so that's no moment for an update either.
+  await isBusyWith(page, "Evening walk", WRITING);
+  await look(page);
+  expect(await laptop.updaterLog()).not.toContain("Installing version 2");
+  await laptop.finishStep();
+  await expect(song(page, "Evening walk")).toContainText("Done");
+
+  await laptop.waitForMessage("Version 2 runs");
+  await caption(page, "The song is done, so version 2 gets installed before the next one");
+  await isBusyWith(page, "Morning walk", WRITING);
+  await laptop.finishStep();
+  await expect(song(page, "Morning walk")).toContainText("Done");
+  await look(page);
+  expect((await laptop.diary()).slice(-3)).toEqual([
+    "Version 1 isolates the piano",
+    "Version 1 writes down the notes",
+    "Version 2 writes down the notes",
+  ]);
+  // Old versions don't fill the disk.
+  await expect.poll(laptop.versions).toEqual(["2"]);
+});
+
+test("If a new version of the worker doesn't start, the previous one goes on", async ({
+  page,
+  laptop,
+}) => {
+  await openSongs(page);
+  await caption(page, "Version 3 is broken on purpose");
+  await laptop.release("3", { command: CRASHES });
+  await laptop.waitForMessage("Version 2 is back");
+  expect(await laptop.updaterLog()).toContain("Something is wrong");
+  await addSong(page, silence("Rainy day.wav", 2), "Solo piano");
+  await isBusyWith(page, "Rainy day", WRITING);
+  await caption(page, "Version 2 is back, and works on the next song");
+  await laptop.finishStep();
+  await expect(song(page, "Rainy day")).toContainText("Done");
+  expect((await laptop.diary()).at(-1)).toBe("Version 2 writes down the notes");
+  expect((await laptop.updaterLog()).split("Installing version 3")).toHaveLength(2);
+
+  await laptop.release("4");
+  await laptop.waitForMessage("Version 4 runs");
+  await caption(page, "Version 4 works, so it gets installed");
+});
+
+test("A version of the worker that didn't come from an approved change isn't installed", async ({
+  page,
+  laptop,
+}) => {
+  await openSongs(page);
+  await caption(page, "Someone publishes version 5 without approval");
+  await laptop.release("5", { signed: false });
+  await laptop.waitForMessage(
+    "Version 5 isn't installed, because its signature couldn't be confirmed",
+  );
+  await caption(page, "Someone publishes the old version 2 again");
+  await laptop.makeLatest("2");
+  await laptop.waitForMessage("Version 2 isn't installed, because it isn't newer than version 4");
+  await addSong(page, silence("Quiet night.wav", 2), "Solo piano");
+  await isBusyWith(page, "Quiet night", WRITING);
+  await laptop.finishStep();
+  await expect(song(page, "Quiet night")).toContainText("Done");
+  expect((await laptop.diary()).at(-1)).toBe("Version 4 writes down the notes");
+  await caption(page, "The laptop refuses both, and version 4 goes on");
+});

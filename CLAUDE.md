@@ -9,7 +9,7 @@ The owner approves changes by watching videos and reading summaries, not by read
 1. Only build what has approved criteria. If there are none, write them as plain sentences in a GitHub issue and wait for the owner's approval.
 2. Turn each criterion into one end-to-end test with the criterion's own wording as its title. Run it and see it fail before you build the feature.
 3. Work on a branch, never on `main`.
-4. Before you push, run `pnpm check`, `pnpm image` and `pnpm test:e2e`. If the change touches the worker or how the app talks to it, also run `pnpm check:worker`, `pnpm image:worker` and `pnpm test:models`.
+4. Before you push, run `pnpm check`, `pnpm image` and `pnpm test:e2e`. If the change touches the worker or how the app talks to it, also run `pnpm check:worker`, `pnpm image:worker`, `pnpm test:models` and `pnpm test:laptop`.
 5. Commit, push and open the PR under the AI's own identity, as a draft:
 
    ```bash
@@ -37,8 +37,9 @@ The owner approves changes by watching videos and reading summaries, not by read
 - **Prove that a new test can fail.** Break the app on purpose and run it. That has exposed weak tests more than once.
 - **The worker for the laptop is in `worker/`**, in Python. Everything for it runs in Docker, so you don't need Python or uv yourself. `pnpm fix:worker` formats its code, and updates `uv.lock` after a change to `pyproject.toml`.
 - **The real models have a pass mark** in `tests/e2e/accuracy.ts`. It's the owner's decision, like a test. `scripts/make-known-song.mjs` makes the music for it.
-- **The update tests install Armonic on a throwaway server** with its own Docker, using the real files from `deploy/`. They take over a minute. Run only them with `pnpm exec playwright test --project=updates --no-deps`.
-- **A merge goes live within minutes**, but changes to `deploy/` don't install themselves. Say so in the PR. After the merge, they have to be copied to the server as described in `docs/install.md`.
+- **The update tests install Armonic on a throwaway server** with its own Docker, using the real files from `deploy/`. They take over a minute. Run only them with `pnpm exec playwright test --project=updates --no-deps`. `pnpm test:laptop` does the same for the worker, with the real files from `deploy/laptop/`. Its versions have prepared results instead of the models.
+- **The worker may be installed on the computer you work on.** While it's busy, the tests that measure sound or speed mean nothing. Pause it with `docker compose stop` in its folder, and start it again afterwards.
+- **A merge goes live within minutes**, but changes to `deploy/` don't install themselves. Say so in the PR. After the merge, they have to be copied to the server as described in `docs/install.md`, or to the laptop as described in `docs/install-laptop.md`.
 - **Import `test` from `tests/e2e/fixtures.ts`** in every end-to-end test. It fails the test if the page logs an error, crashes or contacts another website. Tests that change the library or something on the server import it from `tests/e2e/armonic.ts` instead, which adds an Armonic of their own, with an empty library, in a container that they can change.
 - **The database only changes through `CHANGES`** in `src/server/schema.ts`. Add to the end of that list, because servers have already run the others.
 - **Tests can hear.** The `sound` fixture records what the page plays, so that a test can measure pitch, loudness, delay and clicks. Prove audible things with it.

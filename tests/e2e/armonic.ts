@@ -23,14 +23,30 @@ const CORRECTS_TIMESTAMPS = `
     }
   }, 2);`;
 
+/** For `runFirst`: the server's clock runs ahead by as many milliseconds as the file /ahead says. */
+export const MOVABLE_CLOCK = `
+  import { existsSync, readFileSync } from "node:fs";
+  const RealDate = Date;
+  const ahead = () => (existsSync("/ahead") ? Number(readFileSync("/ahead", "utf8")) : 0);
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [RealDate.now() + ahead()])); }
+    static now() { return RealDate.now() + ahead(); }
+  };`;
+
+type Start = Pick<Options, "allowed" | "runFirst"> & {
+  /** Whether other machines get an answer too, such as a throwaway laptop. */
+  forOthers?: boolean;
+};
+
 /** Armonic in a container of its own. It starts with an empty library and an empty drive. */
-export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed" | "runFirst">) {
+export async function startArmonic({ allowed, runFirst, forOthers = false }: Start) {
   const port = await freePort();
+  const host = forOthers ? "0.0.0.0" : "127.0.0.1";
   // On Linux, a container with a network of its own adds a connection to the machine, and
   // Chrome then drops the downloads and uploads of every test that runs at that moment.
   const network =
     process.platform === "linux"
-      ? ["--network", "host", "--env", `PORT=${port}`, "--env", "HOST=127.0.0.1"]
+      ? ["--network", "host", "--env", `PORT=${port}`, "--env", `HOST=${host}`]
       : ["--publish", `127.0.0.1:${port}:3000`];
   const first = runFirst
     ? ["--env", `NODE_OPTIONS=--import=data:text/javascript,${encodeURIComponent(runFirst)}`]
@@ -67,6 +83,9 @@ export async function startArmonic({ allowed, runFirst }: Pick<Options, "allowed
         while [ "$(stat -c %y try.part/file)" = "$first" ]; do sleep 0.05; done
         rm -r try.part`);
     },
+
+    /** With MOVABLE_CLOCK: from now on, it's this many seconds later than it really is. */
+    moveClock: (seconds: number) => armonic.run(`echo ${seconds * 1000} > /ahead`),
 
     stop: () => docker("stop", "--time", "5", container),
 
