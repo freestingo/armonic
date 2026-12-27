@@ -35,7 +35,7 @@ The commands are for PowerShell on Windows. On Linux, write `curl` instead of `c
    docker exec app-armonic env | grep LAPTOP_KEY=.
    ```
 
-   If it prints nothing, Armonic doesn't know the key yet. Run `cd /opt/armonic && flock .update-lock docker compose up --detach` there, and try again.
+   If it prints nothing, Armonic doesn't know the key yet. Run `cd /opt/armonic && flock .update-lock docker compose up --detach` there, and try again. That restarts Armonic, so do it while nobody is adding a song.
 
    Back on the laptop, open the file with `notepad .env` and add that line at the end. Keep it private, because whoever has it can fetch your songs.
 

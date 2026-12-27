@@ -166,7 +166,6 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 
 | Open point | Settled in |
 |---|---|
-| Jobs carrying on after the laptop sleeps | Stage 2 |
 | Whether an electric piano ends up in the piano stem | Stage 2 |
 | Keeping the original and the MIDI within 20 ms | Stage 3 |
 | Sound and memory use on a phone | Stage 4 |

@@ -1,10 +1,10 @@
 # Stage 2: add a song and get its piano as MIDI
 
-Status: **approved by the owner on 25 December 2026, in progress**
+Status: **approved by the owner on 25 December 2026. Every criterion is met since 27 December 2026. Only the owner's decision about the results is still open: are they good enough on real songs?**
 
 At the end of this stage, the owner can add a song from any device. Their laptop takes it apart, and they download the backing track, the isolated piano and the MIDI file. The falling notes follow in stage 3.
 
-Each line becomes one end-to-end test and one title card in the video. For L1 to L3, the tests install the worker on a throwaway laptop. Only the real one can show that it also works with Docker Desktop on Windows. Lines marked with * go beyond [the plan](../plan.md). The owner approved them all in [issue 8](https://github.com/freestingo/armonic/issues/8) and asked for S4, whose second sentence is the AI's suggestion. S5 came later that day, with their approval.
+Each line becomes one end-to-end test and one title card in the video. For L1 to L3, the tests install the worker on a throwaway laptop. Only the real one could show that it also works with Docker Desktop on Windows. It does: the worker went on with a song after a restart of Docker Desktop (in a trial on 26 December 2026) and after the laptop had slept (with the real Armonic on 27 December 2026). Lines marked with * go beyond [the plan](../plan.md). The owner approved them all in [issue 8](https://github.com/freestingo/armonic/issues/8) and asked for S4, whose second sentence is the AI's suggestion. S5 came later that day, with their approval.
 
 ## Adding a song
 
@@ -88,7 +88,7 @@ In U3, a connection also counts as broken if it stands still for a minute. U6 wa
 
 1. Install the worker on the laptop once, following [written steps](../install-laptop.md).
 2. Keep a private copy of the RoFormer model (700 MB). Nobody knows how long it will stay online.
-3. At the end, listen to a few real songs and decide whether the result is good enough.
+3. At the end, listen to a few real songs and decide whether the result is good enough. That also settles whether an electric piano ends up in the piano track, which [the plan](../plan.md#not-proven-yet) still lists as an open question.
 
 ## Order of work
 
