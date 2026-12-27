@@ -88,7 +88,7 @@ In U3, a connection also counts as broken if it stands still for a minute. U6 wa
 
 1. Install the worker on the laptop once, following [written steps](../install-laptop.md).
 2. Keep a private copy of the RoFormer model (700 MB). Nobody knows how long it will stay online.
-3. At the end, listen to a few real songs and decide whether the result is good enough.
+3. At the end, listen to a few real songs and decide whether the result is good enough. That also settles whether an electric piano ends up in the piano track, which [the plan](../plan.md#not-proven-yet) still lists as an open question.
 
 ## Order of work
 
