@@ -131,6 +131,25 @@ describe("adding a song", () => {
   });
 });
 
+describe("renaming a song", () => {
+  it("changes its title, and nothing else", async () => {
+    const [first, second] = [await addPrelude(), await addPrelude()];
+    const before = await library.songs();
+    expect(await library.rename(first, "  Evening \n Waltz ")).toBeUndefined();
+    expect(await library.songs()).toEqual([before[0], { ...before[1], title: "Evening Waltz" }]);
+    expect((await stored()).sort()).toEqual([first, second].sort());
+  });
+
+  it("refuses an empty name, and a song that isn't there any more", async () => {
+    const id = await addPrelude();
+    expect(await library.rename(id, " \t ")).toEqual({ problem: "A song needs a name." });
+    expect(await library.song(id)).toMatchObject({ title: "Prelude (MP3)" });
+    await library.delete(id);
+    expect(await library.rename(id, "Evening Waltz")).toHaveProperty("problem");
+    expect(await library.songs()).toEqual([]);
+  });
+});
+
 describe("deleting a song", () => {
   it("removes it from the list, and all its files", async () => {
     const [first, second] = [await addPrelude(), await addPrelude()];

@@ -6,6 +6,7 @@ import { DeleteSong } from "~/components/delete-song";
 import { Downloads } from "~/components/downloads";
 import { Notice } from "~/components/notice";
 import { Player } from "~/components/player";
+import { RenameSong } from "~/components/rename-song";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Progress } from "~/components/ui/progress";
 import type { FolderState } from "~/server/audio-folder";
@@ -84,7 +85,7 @@ function SongRow({ song, laptop, refresh }: { song: Song; laptop: Laptop; refres
         <SongStatus status={status} title={song.title} />
       </div>
       {/* On a phone, the buttons have a line of their own. */}
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-4">
         {status.kind === "failed" && (
           <Button
             variant="outline"
@@ -112,7 +113,10 @@ function SongRow({ song, laptop, refresh }: { song: Song; laptop: Laptop; refres
           Listen
         </Button>
         {status.kind === "done" && <Downloads song={song} />}
-        <DeleteSong song={song} onDeleted={refresh} />
+        <div className="flex">
+          <RenameSong song={song} onRenamed={refresh} />
+          <DeleteSong song={song} onDeleted={refresh} />
+        </div>
       </div>
       {listening && (
         <div className="basis-full">

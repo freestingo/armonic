@@ -1,6 +1,6 @@
 # Stage 3: watch the notes of a song, and study it
 
-Status: **approved by the owner on 28 December 2026**
+Status: **approved by the owner on 28 December 2026, and finished**
 
 At the end of this stage, the owner can open a finished song and study it. Its notes fall onto a keyboard while they hear the original, the MIDI piano or both. They can slow the song down without changing its pitch, and repeat a passage.
 
@@ -75,7 +75,7 @@ Only files in the FLAC format can be cut into pieces without losing anything. Fo
 
 ## What the owner needs to do
 
-At the end, listen to a few real songs at half speed and decide whether they sound good enough. A test can measure whether everything is in time, but not whether it sounds nice.
+At the end, listen to a few real songs at half speed and decide whether they sound good enough. A test can measure whether everything is in time, but not whether it sounds nice. The owner did that on 28 December 2026, on the laptop and on a phone: the recording and the MIDI piano sound great at all speeds.
 
 Nothing needs to be installed. Armonic and the worker on the laptop update themselves.
 

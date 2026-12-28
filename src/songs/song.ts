@@ -18,6 +18,15 @@ export const RESULTS: Record<Kind, Record<Step, string[]>> = {
 export const isResult = (name: string) =>
   Object.values(RESULTS).some((steps) => Object.values(steps).flat().includes(name));
 
+export const LONGEST_TITLE = 200;
+
+/** A title without needless spaces. If it has nothing else, it's empty. */
+export function tidyTitle(title: string): string {
+  const characters = [...title.replace(/\s+/g, " ").trim()];
+  // Not simply the first part of the text, because that could cut an emoji in half.
+  return characters.slice(0, LONGEST_TITLE).join("").trim();
+}
+
 /** A song as the pages see it. */
 export type Song = {
   id: string;

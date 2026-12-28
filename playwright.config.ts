@@ -5,6 +5,7 @@ const MODELS = "**/models.spec.ts";
 const LAPTOP = "**/laptop.spec.ts";
 const SONGS = [
   "**/songs.spec.ts",
+  "**/rename.spec.ts",
   "**/folder.spec.ts",
   "**/processing.spec.ts",
   "**/safety.spec.ts",

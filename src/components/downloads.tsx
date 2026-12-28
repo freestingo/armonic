@@ -17,6 +17,8 @@ const FILES = {
 
 /** A menu with everything that Armonic has made from a song. */
 export function Downloads({ song }: { song: Song }) {
+  // Browsers may keep a file forever, together with its name. So a new name needs a new address.
+  const save = new URLSearchParams({ save: song.title });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" />}>
@@ -28,7 +30,7 @@ export function Downloads({ song }: { song: Song }) {
           {Object.entries(FILES[song.kind]).map(([what, label]) => (
             <DropdownMenuItem
               key={what}
-              render={<a href={`/api/songs/${song.id}/${what}?save`} download />}
+              render={<a href={`/api/songs/${song.id}/${what}?${save}`} download />}
             >
               {label}
             </DropdownMenuItem>

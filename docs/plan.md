@@ -139,7 +139,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | 1. Foundation | The whole workflow, proven on a piano keyboard that can be clicked and heard |
 | 2. Upload to MIDI | Upload and delete songs, let the laptop process them, download the backing track, piano and MIDI |
 | 3. Study view | Falling notes, overview strip, pedal, original and MIDI together, speed, looping, volume sliders |
-| 4. Finishing touches | Renaming songs, phone layout |
+| 4. Finishing touches | Renaming songs, and studying them on a phone: its layout, touch and sound |
 
 ## Decisions
 
@@ -174,5 +174,4 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | Open point | Settled in |
 |---|---|
 | Whether an electric piano ends up in the piano stem | Stage 2 |
-| Whether a slower song sounds good enough to the owner | End of stage 3 |
-| Sound and memory use on a phone | Stage 4 |
+| Memory use on a phone, and what happens when something interrupts its sound | Stage 4 |

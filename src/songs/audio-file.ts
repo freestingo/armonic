@@ -1,5 +1,6 @@
 import { type IAudioMetadata, type IFormat, parseBlob } from "music-metadata";
 import { clock } from "./clock";
+import { tidyTitle } from "./song";
 
 export type AudioFormat = "mp3" | "m4a" | "flac" | "wav" | "ogg";
 /** What's in a file that Armonic takes, or why it doesn't take it. */
@@ -35,8 +36,8 @@ export function judge(
   if (seconds >= LONGEST + 1) {
     return { problem: `It's ${clock(seconds)} long, and a song can be up to 30 minutes long.` };
   }
-  const title = about.common.title?.trim() || name.replace(/\.[^.]*$/, "").trim() || name;
-  return { title: title.slice(0, 200), format, seconds };
+  const titles = [about.common.title ?? "", name.replace(/\.[^.]*$/, ""), name].map(tidyTitle);
+  return { title: titles.find(Boolean) ?? "", format, seconds };
 }
 
 /** Goes by what's in the file. Its name could say anything. */
