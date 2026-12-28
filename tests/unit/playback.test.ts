@@ -295,6 +295,19 @@ describe("the moment that can be heard", () => {
     expect(heardOn({ getOutputTimestamp, currentTime: 5.05 })).toBe(5.05);
   });
 
+  it("never goes back, also if the browser corrects itself", () => {
+    let contextTime = 5;
+    const clock = {
+      ...{ currentTime: 20, state: "running" },
+      getOutputTimestamp: () => ({ contextTime, performanceTime: performance.now() }),
+    } as unknown as AudioContext;
+    expect(heardTime(clock)).toBe(5);
+    contextTime = 4.9996;
+    expect(heardTime(clock)).toBe(5);
+    contextTime = 5.0001;
+    expect(heardTime(clock)).toBe(5.0001);
+  });
+
   it("is the beginning as long as nothing has been played", () => {
     expect(heardOn({ getOutputTimestamp: () => ({}) })).toBe(0);
   });
