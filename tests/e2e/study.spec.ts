@@ -517,7 +517,7 @@ test.describe("on a phone", () => {
       await expect(part).toBeInViewport({ ratio: 1 });
       boxes.push(await part.boundingBox());
     }
-    expect(boxes).toHaveLength(5);
+    expect(boxes).toHaveLength(6);
     for (const [i, a] of boxes.entries()) {
       for (const b of boxes.slice(i + 1)) {
         const apart = a && b && (a.x + a.width <= b.x || a.y + a.height <= b.y);

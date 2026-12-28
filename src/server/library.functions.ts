@@ -31,6 +31,13 @@ export const tryAgain = createServerFn({ method: "POST" })
   .validator(text)
   .handler(({ data }) => armonic().library.setProblem(data, null));
 
+export const renameSong = createServerFn({ method: "POST" })
+  .validator((value: unknown) => {
+    const { id, title } = Object(value);
+    return { id: text(id), title: text(title) };
+  })
+  .handler(({ data }) => armonic().library.rename(data.id, data.title));
+
 export const deleteSong = createServerFn({ method: "POST" })
   .validator(text)
   .handler(({ data }) => armonic().library.delete(data));

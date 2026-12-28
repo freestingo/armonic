@@ -16,7 +16,7 @@ describe("the volumes of known recordings", () => {
       const sound = new Float32Array(2000);
       sound.set(both, place);
       const side = Buffer.from(sound.buffer).toString("base64");
-      const about = { rate: RATE, startedAt, presses: [], delays: [], latency: 0 };
+      const about = { rate: RATE, startedAt, presses: [], delays: [], latency: 0, pauses: [] };
       const heard = new Heard({ ...about, left: side, right: side });
       const began = startedAt + (place / RATE) * 1000;
       const part = { from: 100.5 / RATE, to: 900 / RATE };

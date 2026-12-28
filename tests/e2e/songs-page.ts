@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { look } from "./film";
+import { FILMING, look } from "./film";
 
 export type TestFile = string | { name: string; mimeType: string; buffer: Buffer };
 
@@ -41,6 +41,27 @@ export async function save(page: Page, title: string, what: string) {
   // While this menu fades out, there would be two if the next one opened already.
   await expect(page.getByRole("menu")).toHaveCount(0);
   return { name: download.suggestedFilename(), content: readFileSync(await download.path()) };
+}
+
+/**
+ * Gives a song another name. The old one is selected, so that typing replaces it. Nobody sees
+ * another device in the film, so it doesn't have to take its time.
+ */
+export async function rename(page: Page, title: string, name: string, isOnFilm = FILMING) {
+  await song(page, title)
+    .getByRole("button", { name: `Rename ${title}` })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toBeFocused();
+  if (isOnFilm) {
+    await look(page);
+    await page.keyboard.type(name, { delay: 70 });
+    await look(page);
+  } else {
+    await page.keyboard.type(name);
+  }
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Sends a file straight to the server, past the checks that the page makes before an upload. */

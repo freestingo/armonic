@@ -3,7 +3,7 @@ import { expect, test } from "./armonic";
 import { look } from "./film";
 import { standInLaptop } from "./laptop";
 import { key, openPiano, pressAndHold } from "./piano-page";
-import { pickFile, prelude, song } from "./songs-page";
+import { pickFile, prelude, rename, song } from "./songs-page";
 import { button, setSpeed, songPast, soundName } from "./study-page";
 
 // Shown on every PR, so that you can see and hear that the main features still work.
@@ -29,9 +29,11 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   await laptop.takeStep();
   await laptop.finishStep({ "piano.mid": readFileSync("tests/songs/prelude.mid") });
   await expect(song(page, "Prelude (MP3)")).toContainText("Done");
+  await rename(page, "Prelude (MP3)", "Prelude in C");
+  await expect(song(page, "Prelude in C")).toContainText("Done");
   await look(page);
 
-  await song(page, "Prelude (MP3)").getByRole("link", { name: "Open" }).click();
+  await song(page, "Prelude in C").getByRole("link", { name: "Open" }).click();
   await button(page, "Play").click();
   // First together with the MIDI piano, and then only the original
   await songPast(page, 2, 7.4);

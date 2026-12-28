@@ -1,6 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, PauseIcon, PlayIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { audioClock } from "~/audio/clock";
 import { Mixer } from "~/audio/mixer";
 import { type Recorded, Recording, type Trouble } from "~/audio/recording";
@@ -20,8 +28,10 @@ import { Playback } from "~/music/playback";
 import { useAtPlace, usePlace } from "~/music/use-place";
 import type { Piano } from "~/piano/piano";
 import { usePiano } from "~/piano/use-piano";
+import { getSong } from "~/server/library.functions";
 import { clock } from "~/songs/clock";
 import type { Song } from "~/songs/song";
+import { useFresh } from "~/songs/use-fresh";
 
 const SKIP = 5;
 type Finished = { song: Song; music: Music; recorded: Recorded };
@@ -67,19 +77,7 @@ export function Study({ song, music, recorded }: Finished) {
 
   return (
     <main className="flex h-dvh min-h-112 flex-col">
-      <header className="flex items-center gap-4 px-6 py-3">
-        <Link
-          to="/"
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeftIcon className="size-4" />
-          Songs
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">
-          {song.title}
-        </h1>
-        <Downloads song={song} />
-      </header>
+      <Heading opened={song} />
       <div className="flex flex-wrap items-center gap-2.5 px-6 pb-3">
         <Button
           variant="outline"
@@ -135,6 +133,25 @@ export function Study({ song, music, recorded }: Finished) {
       </div>
       <PianoKeyboard piano={sounds?.keys} ref={keyboard} />
     </main>
+  );
+}
+
+/** The song's name and its files. If someone renames it on another device, that shows here too. */
+function Heading({ opened }: { opened: Song }) {
+  const load = useCallback(async () => (await getSong({ data: opened.id })) ?? opened, [opened]);
+  const { value: song } = useFresh(opened, load);
+  return (
+    <header className="flex items-center gap-4 px-6 py-3">
+      <Link
+        to="/"
+        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeftIcon className="size-4" />
+        Songs
+      </Link>
+      <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{song.title}</h1>
+      <Downloads song={song} />
+    </header>
   );
 }
 

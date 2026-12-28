@@ -8,7 +8,10 @@ type Tap = {
   presses: number[];
   delays: number[];
   latency: number;
+  pauses: Pause[];
 };
+/** Silence that isn't from the page, counted in samples. See `unbroken`. */
+type Pause = { at: number; length: number };
 
 /**
  * Listens to everything the page plays, like a microphone inside the browser. It works
@@ -45,6 +48,7 @@ export class Heard {
    * times here someone hears it.
    */
   readonly latency: number;
+  readonly pauses: Pause[];
 
   constructor(tap: Tap) {
     const decode = (text: string) =>
@@ -56,6 +60,7 @@ export class Heard {
     this.presses = tap.presses;
     this.delays = tap.delays;
     this.latency = tap.latency;
+    this.pauses = tap.pauses;
   }
 
   /** When a sound begins between these times. What still rings from before doesn't count. */
@@ -162,6 +167,29 @@ export class Heard {
     return file;
   }
 
+  /**
+   * On a busy computer, all sound stands still for a few milliseconds now and then. This recording
+   * then has a pause, so that the times in it stay right. From this time on, `unbroken` leaves such
+   * pauses out, and every sample follows the one that the page has made before it. That's what it
+   * takes to compare the sound with a file, or to look for gaps that the page itself has made.
+   */
+  unbroken(since: number): Heard {
+    const first = Math.round(((since - this.startedAt) / 1000) * this.rate);
+    const pauses = this.pauses.filter(({ at }) => at >= first);
+    const join = (sound: Float32Array) => {
+      const joined = new Float32Array(sound.length - pauses.reduce((sum, p) => sum + p.length, 0));
+      let [from, to] = [0, 0];
+      for (const { at, length } of [...pauses, { at: sound.length, length: 0 }]) {
+        joined.set(sound.subarray(from, at), to);
+        to += at - from;
+        from = at + length;
+      }
+      return joined;
+    };
+    const before = this.pauses.filter(({ at }) => at < first);
+    return this.#withSound(join(this.left), join(this.right), before);
+  }
+
   /** The same without these recordings, which someone began to hear at this time. */
   without(sounds: Float32Array[], began: number): Heard {
     const first = Math.round(((began - this.startedAt) / 1000) * this.rate);
@@ -191,10 +219,10 @@ export class Heard {
     return this.#withSound(sound);
   }
 
-  #withSound(left: Float32Array, right = left): Heard {
+  #withSound(left: Float32Array, right = left, pauses = this.pauses): Heard {
     const { rate, startedAt, presses, delays, latency } = this;
-    const heard = new Heard({ rate, startedAt, left: "", right: "", presses, delays, latency });
-    return Object.assign(heard, { left, right });
+    const about = { rate, startedAt, presses, delays, latency, pauses };
+    return Object.assign(new Heard({ ...about, left: "", right: "" }), { left, right });
   }
 
   /** The same with what another page has played later. */
@@ -206,7 +234,8 @@ export class Heard {
       sound.set(later[side], from);
       return sound;
     });
-    return this.#withSound(left ?? this.left, right);
+    const pauses = later.pauses.map(({ at, length }) => ({ at: at + from, length }));
+    return this.#withSound(left ?? this.left, right, [...this.pauses, ...pauses]);
   }
 
   /** What was heard between these times, with both sides mixed together. */
@@ -336,13 +365,17 @@ function tapEveryOutput() {
       const startedAt = clock[0] ?? Date.now();
       const isQuiet = (side: Float32Array | undefined) => !side?.some(isSound);
       let position = 0;
+      const pauses: Pause[] = [];
       const positions = clock.map((moment, i) => {
         const real = Math.round(((moment - startedAt) / 1000) * rate);
         // On a busy computer, the sound stands still for a few milliseconds now and then. In
         // silence, the recording makes up for that at once. While something plays, that would add
         // a gap, so it waits until there was really no sound for a while.
         const ignored = isQuiet(blocks[i]?.left) && isQuiet(blocks[i]?.right) ? 0.005 : 0.06;
-        position = real > position + rate * ignored ? real : position;
+        if (real > position + rate * ignored) {
+          pauses.push({ at: position, length: real - position });
+          position = real;
+        }
         position += 128;
         return position - 128;
       });
@@ -375,6 +408,7 @@ function tapEveryOutput() {
         presses: presses.map(({ at }) => at),
         delays: presses.map(delayAfter),
         latency,
+        pauses,
       };
     },
   };

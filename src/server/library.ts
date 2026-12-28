@@ -3,7 +3,7 @@ import { access, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { desc, eq, inArray } from "drizzle-orm";
 import type { Problem } from "~/songs/audio-file";
-import { type Kind, RESULTS, type Song, type Step } from "~/songs/song";
+import { type Kind, RESULTS, type Song, type Step, tidyTitle } from "~/songs/song";
 import { type AudioFolder, reason } from "./audio-folder";
 import type { Database } from "./database";
 import { songs } from "./schema";
@@ -149,6 +149,20 @@ export class Library {
   /** Notes why a step failed, or that it should be tried again. */
   async setProblem(id: string, problem: string | null) {
     await this.#database.update(songs).set({ problem }).where(eq(songs.id, id));
+  }
+
+  /** Its files are named after its number, so they stay as they are. */
+  async rename(id: string, title: string): Promise<Problem | undefined> {
+    const tidy = tidyTitle(title);
+    if (!tidy) {
+      return { problem: "A song needs a name." };
+    }
+    const renamed = await this.#database
+      .update(songs)
+      .set({ title: tidy })
+      .where(eq(songs.id, id))
+      .returning({ id: songs.id });
+    return renamed.length > 0 ? undefined : { problem: "Someone has deleted this song." };
   }
 
   /** Deletes a song and its files. If that doesn't work, it stays in the list to try again. */
