@@ -160,7 +160,10 @@ export class Seen {
     return states;
   }
 
-  /** How many seconds the song jumped, whenever it did. Backwards is less than 0. */
+  /**
+   * How many seconds the song jumped, whenever it did. Backwards is less than 0. The song also
+   * moves on between two pictures, so this is only as exact as the browser is fast.
+   */
   jumps(seconds: number) {
     const steps = this.pictures.map(
       ({ place }, i) => (place - (this.pictures[i - 1]?.place ?? place)) * seconds,
