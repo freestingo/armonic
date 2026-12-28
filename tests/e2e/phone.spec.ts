@@ -3,10 +3,21 @@ import type { Locator, Page } from "@playwright/test";
 import { KEYS } from "../../src/piano/keys";
 import { type Armonic, expect, test } from "./armonic";
 import { caption, cut, look } from "./film";
-import { type Point, touchScreen } from "./fingers";
+import { touchScreen } from "./fingers";
 import { silentFlac } from "./flac";
 import { standInLaptop } from "./laptop";
 import { type Note, readMidi, tune } from "./midi";
+import {
+  boxOf,
+  expectToFit,
+  middleOf,
+  notes,
+  SIDEWAYS,
+  SMALLER_SIDEWAYS,
+  SMALLER_UPRIGHT,
+  UPRIGHT,
+  whiteKeys,
+} from "./phone-page";
 import { key } from "./piano-page";
 import { addSong, openSongs, pickFile, prelude, silence, song, songs, upload } from "./songs-page";
 import type { Heard } from "./sound";
@@ -21,15 +32,9 @@ import {
   songPast,
   soundName,
   speed,
-  strip,
   watch,
 } from "./study-page";
 
-/** What Safari leaves of the screen of an iPhone 13 Pro, and of the smaller iPhone 13 mini. */
-const SIDEWAYS = { width: 750, height: 342 };
-const SMALLER_SIDEWAYS = { width: 712, height: 327 };
-const UPRIGHT = { width: 390, height: 664 };
-const SMALLER_UPRIGHT = { width: 375, height: 629 };
 /** Apple's standard size for everything that a finger has to hit, in pixels. */
 const FINGER = 44;
 
@@ -41,25 +46,6 @@ const MIX = { ...KNOWN, recording: { backing: recorded("backing"), piano: record
 
 type Melody = { notes: Note[]; seconds: number };
 
-const notes = (page: Page) => page.getByTestId("notes");
-/** Everything in the study view that has to be there, apart from the keys. */
-const BUTTONS = [
-  ...["Download", "Stop", "Back five seconds", "Play", "Speed", "Passage begins here"],
-  ...["Passage ends here", "Repeat the passage", "Volumes"],
-];
-
-async function boxOf(target: Locator) {
-  const box = await target.boundingBox();
-  if (!box) {
-    throw new Error("It isn't on the screen");
-  }
-  return box;
-}
-async function middleOf(target: Locator): Promise<Point> {
-  const { x, y, width, height } = await boxOf(target);
-  return { x: x + width / 2, y: y + height / 2 };
-}
-
 /**
  * Opens a song with a tone that never stops, and waits until half a minute of it is there. Then a
  * slow server can't be the reason for a gap.
@@ -69,38 +55,6 @@ async function openWithTone(page: Page, armonic: Armonic, title: string, about: 
   const recording = { original: withTone([], about.seconds) };
   await openSong(page, armonic, title, { ...about, recording });
   await loaded;
-}
-
-/** Everything is on the screen, completely, and there's nothing to scroll. */
-async function expectToFit(page: Page) {
-  const more = await page.evaluate(() => {
-    const { scrollWidth, scrollHeight } = document.documentElement;
-    return [scrollWidth - innerWidth, scrollHeight - innerHeight];
-  });
-  expect(more, "pixels to scroll").toEqual([0, 0]);
-  const parts = [
-    page.getByRole("link", { name: "Songs" }),
-    ...BUTTONS.map((name) => button(page, name)),
-    ...[strip(page), notes(page), keyboard(page)],
-  ];
-  for (const part of parts) {
-    await expect(part).toBeInViewport({ ratio: 1 });
-  }
-}
-
-/** The first and the last white key that's completely on the screen, and how many there are. */
-async function whiteKeys(page: Page) {
-  const visible = await keyboard(page)
-    .locator(".white-key")
-    .evaluateAll((all) =>
-      all
-        .filter((one) => {
-          const { left, right } = one.getBoundingClientRect();
-          return left > -1 && right < innerWidth + 1;
-        })
-        .map((one) => one.ariaLabel),
-    );
-  return { from: visible[0], to: visible.at(-1), count: visible.length };
 }
 
 test("When I hold my phone sideways, the whole study view fits on it without scrolling: the buttons, the strip, the falling notes and the keyboard. The notes get about half of the height", async ({
