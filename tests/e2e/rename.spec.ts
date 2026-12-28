@@ -94,14 +94,14 @@ test("I can do that while the laptop works on the song, and the work goes on. My
   await look(page);
 
   await caption(page, "Another device renames the song");
-  await rename(other, "Evening Waltz", "Morning Train");
+  await rename(other, "Evening Waltz", "Morning Train", false);
   await expect(song(page, "Morning Train")).toContainText("Done");
   await look(page);
 
   await song(page, "Morning Train").getByRole("link", { name: "Open" }).click();
   await expect(page.getByRole("heading", { name: "Morning Train" })).toBeVisible();
   await caption(page, "It does that again while the song is open here");
-  await rename(other, "Morning Train", "Blue Lake");
+  await rename(other, "Morning Train", "Blue Lake", false);
   await expect(page.getByRole("heading", { name: "Blue Lake" })).toBeVisible();
   await look(page);
   await other.close();
