@@ -177,7 +177,8 @@ function expectNoGap(heard: Heard, from: number, to: number, atOnce = 5) {
   const levels = Array.from({ length: Math.floor((to - from) / 2) }, (_, i) =>
     high.level(from + 2 * i, from + 2 * i + atOnce),
   );
-  const usual = levels.toSorted((a, b) => a - b)[levels.length >> 1] ?? 0;
+  // Even if it's gone for most of the time, its usual volume isn't silence.
+  const usual = levels.toSorted((a, b) => b - a)[Math.floor(levels.length / 20)] ?? 0;
   const gaps = levels.flatMap((level, i) => (level < usual - 3 ? [2 * i] : []));
   const where = `${gaps.length * 2} ms without the tone that never stops, from ${gaps[0]} ms on`;
   expect(gaps.length, where).toBe(0);
@@ -273,6 +274,11 @@ test("A long passage goes back to its beginning without a gap too, although that
   const starts = every(0.5, 0.5, 29);
   const notes = tune(repeat("C4 D4 E4 F4 G4 A4 B4 C5", starts), starts, 0.3);
   const recording = { original: withTone(notes, seconds) };
+  // Each piece takes a moment to arrive, like from a slow network drive.
+  await page.route(/\/api\/songs\/\w+\/piano\/\d+$/, async (route) => {
+    await new Promise((over) => setTimeout(over, 300));
+    await route.continue();
+  });
   await openSong(page, armonic, "From the top", { notes, seconds, recording });
   await setVolume(page, "Original", 1);
   const read = await watch(page);

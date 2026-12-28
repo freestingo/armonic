@@ -293,10 +293,11 @@ function tapEveryOutput() {
     { capture: true },
   );
 
+  const isSound = (value: number) => Math.abs(value) > 0.0015;
+
   // Counted on the sound's own clock, which is exact. If the page was still silent when the
   // key was pressed, the time it took to wake up is added.
   function delayAfter({ at, context, time, block }: Press) {
-    const isSound = (value: number) => Math.abs(value) > 0.0015;
     const wakingUp = context ? 0 : (blocks[block]?.at ?? Number.POSITIVE_INFINITY) - at;
     const before = blocks.slice(Math.max(0, block - 20), block).filter((b) => b.time < time);
     if (before.some(({ left }) => left.some(isSound))) {
@@ -333,18 +334,22 @@ function tapEveryOutput() {
         return time * 1000 + Math.min(...around);
       });
       const startedAt = clock[0] ?? Date.now();
+      const isQuiet = (side: Float32Array | undefined) => !side?.some(isSound);
       let position = 0;
-      const positions = clock.map((moment) => {
+      const positions = clock.map((moment, i) => {
         const real = Math.round(((moment - startedAt) / 1000) * rate);
-        // Small differences are only noise. A big one means that there was no sound for a while.
-        position = real > position + rate * 0.06 ? real : position;
+        // On a busy computer, the sound stands still for a few milliseconds now and then. In
+        // silence, the recording makes up for that at once. While something plays, that would add
+        // a gap, so it waits until there was really no sound for a while.
+        const ignored = isQuiet(blocks[i]?.left) && isQuiet(blocks[i]?.right) ? 0.005 : 0.06;
+        position = real > position + rate * ignored ? real : position;
         position += 128;
         return position - 128;
       });
       // The browser knows when which moment of the sound comes out of the speakers.
       const { contextTime = 0, performanceTime = 0 } =
         (latest as AudioContext | undefined)?.getOutputTimestamp() ?? {};
-      const madeAt = startedAt + ((positions.at(-1) ?? 0) / rate) * 1000;
+      const madeAt = clock.at(-1) ?? startedAt;
       const heardAt =
         performance.timeOrigin +
         performanceTime +

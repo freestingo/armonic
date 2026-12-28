@@ -73,20 +73,25 @@ test("While a key is held, it's lit. If its note rings on because of the pedal, 
   await page.waitForTimeout(8000);
 
   const [seen, heard] = [await read(), await sound.heard()];
-  // The first note sounds one second into the song. All other times count from there.
-  const first = seen.arrival("E4").at;
-  const began = heard.onset(first - 300, first + 300) + heard.latency - 1000;
-  const inSong = (at: number) => (at - began) / 1000;
-  const lights = (name: string) =>
-    seen.lights(name).map(({ light, from, to }) => [light, inSong(from), inSong(to)]);
+  // Each key is compared with the sound of its own note. On a busy computer, all sound stands still
+  // for a moment now and then. The picture has to follow that.
+  const inSong = (name: string, start: number) => {
+    const { at } = seen.arrival(name);
+    const began = heard.onset(at - 300, at + 300) + heard.latency - start * 1000;
+    return (at: number) => (at - began) / 1000;
+  };
+  const lights = (name: string, start: number) => {
+    const time = inSong(name, start);
+    return seen.lights(name).map(({ light, from, to }) => [light, time(from), time(to)]);
+  };
   const about = (seconds: number) => expect.closeTo(seconds, 1);
-  expect(lights("E4")).toEqual([["held", about(1), about(2)]]);
-  expect(lights("C4")).toEqual([
+  expect(lights("E4", 1)).toEqual([["held", about(1), about(2)]]);
+  expect(lights("C4", 3)).toEqual([
     ["held", about(3), about(3.8)],
     ["ringing", about(3.8), about(5.4)],
   ]);
-  expect(lights("G4")).toEqual([["held", about(6.2), about(7)]]);
-  expect(seen.pedal().map(inSong)).toEqual([about(2.6), about(5.4)]);
+  expect(lights("G4", 6.2)).toEqual([["held", about(6.2), about(7)]]);
+  expect(seen.pedal().map(inSong("C4", 3))).toEqual([about(2.6), about(5.4)]);
 
   // What these states look like. The lower part of a white key has no black ones next to it.
   await expect(button(page, "Play")).toBeVisible();
