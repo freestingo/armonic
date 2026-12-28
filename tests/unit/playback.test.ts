@@ -178,9 +178,7 @@ describe("pausing and jumping", () => {
     playback.jumpTo(-5);
     expect(playback.place).toBe(0);
     playback.jumpTo(99);
-    expect(playback.place).toBe(10);
-    pass(0.3);
-    expect(playback.state).toBe("paused");
+    expect([playback.place, playback.state]).toEqual([10, "paused"]);
   });
 
   it("can be repeated often without playing anything twice", () => {

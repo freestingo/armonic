@@ -74,16 +74,14 @@ export class Playback {
   }
 
   pause() {
-    clearInterval(this.#timer);
-    this.#halt(this.place);
-    this.#state = "paused";
+    this.#stop(this.place);
     this.#tell();
   }
 
   jumpTo(place: number) {
     const inside = Math.min(this.seconds, Math.max(0, place));
-    if (this.#state === "paused") {
-      this.#halt(inside);
+    if (this.#state === "paused" || inside === this.seconds) {
+      this.#stop(inside);
     } else {
       this.#wait(inside);
     }
@@ -113,6 +111,12 @@ export class Playback {
     }
     this.#sounds = [];
     this.#recording.follow(place);
+  }
+
+  #stop(place: number) {
+    clearInterval(this.#timer);
+    this.#halt(place);
+    this.#state = "paused";
   }
 
   /** Goes on from this place as soon as the recording is ready, which it mostly is right away. */
