@@ -48,7 +48,7 @@ flowchart LR
 
 1. The upload is stored unchanged, along with the uploader's Tailscale name, and waits for the worker.
 2. For a mix, the worker isolates the piano. The backing track is the original minus the isolated piano, so the two always add up to the original.
-3. The worker transcribes the piano into MIDI, including velocity and pedal.
+3. The worker transcribes the piano into MIDI, including velocity and pedal. It also saves the recording of solo piano as FLAC, whatever it was before, because the study view needs files that can be cut into pieces.
 4. The song opens in the study view. The transcription is never changed afterwards, so note editing can be added later as a separate layer.
 
 ### Rules for jobs
@@ -85,9 +85,10 @@ Accuracy matters more than speed. Processing may take hours.
 - The laptop comes first. The phone, in landscape, follows in stage 4.
 - Everything that makes sound runs off one audio clock. In the listening test, separate players drifted up to 128 ms apart, which sounds like doubled notes. The target is to keep the original and the MIDI within 20 ms of each other at every speed, checked by a test.
 - The picture follows what can be heard, and not what the browser is preparing. On a laptop, that's about 50 ms later, and more with wireless headphones.
-- Armonic plays the piano with its own small player. The candidate for changing speed is `signalsmith-stretch` (MIT).
+- Armonic plays the piano and the recording with its own small players. The browser's own player for audio files can't be kept in step with the MIDI piano. The candidate for changing speed is `signalsmith-stretch` (MIT).
+- A recording at full volume sounds exactly like its file. Together with the MIDI piano, it could get too loud and distort. A limiter turns everything down for these moments only.
 - The samples are the Splendid Grand Piano: public domain, four velocity layers. Armonic uses 116 of its recordings, one for about every third key, which are 11 MB to load and take about 300 MB of memory. All of them would have taken over 500 MB. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
-- Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together.
+- Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together. The server cuts the laptop's FLAC files into pieces of about three seconds, and each of them is a complete file that every browser can open. The browser has half a minute of sound ready, so short gaps in the connection go unnoticed.
 
 ## How a change gets made
 
@@ -159,6 +160,8 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | The worker uses the laptop's own Tailscale | A Tailscale container next to it, like on the server | Containers in Docker Desktop reach the tailnet anyway, and there's less to install |
 | A separate identity for the AI | An agreement not to merge | Merging puts changes live, so GitHub should enforce approval |
 | Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |
+| Our own player for recordings | The browser's ready-made one | It has to stay in step with the MIDI piano, and change the speed later |
+| The server cuts recordings into pieces | A second, smaller format for listening | Nothing gets lost, and finished mixes don't have to be processed again |
 | The folder for audio files is chosen in the app | Only at installation | Not everyone has the same setup |
 | Armonic only sees the part of the server that the installation names | Every folder on the server | A network drive often holds private files of other apps too |
 | Songs of up to 30 minutes | No limit | A longer one would keep the laptop busy for more than three hours |
@@ -168,5 +171,5 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | Open point | Settled in |
 |---|---|
 | Whether an electric piano ends up in the piano stem | Stage 2 |
-| Keeping the original and the MIDI within 20 ms | Stage 3 |
+| Keeping the original and the MIDI within 20 ms, also at other speeds | Stage 3 |
 | Sound and memory use on a phone | Stage 4 |

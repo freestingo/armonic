@@ -14,7 +14,13 @@ from armonic_worker import __main__ as worker
 from armonic_worker import reports, steps
 from armonic_worker.reports import Reports
 
-STEP = {"song": "abc", "stage": "separate", "recording": "original.mp3", "seconds": 10}
+STEP = {
+    "song": "abc",
+    "stage": "separate",
+    "recording": "original.mp3",
+    "seconds": 10,
+    "results": ["backing.flac", "piano.flac"],
+}
 SAVES_RESULTS = """
 import pathlib, sys
 folder = pathlib.Path(sys.argv[1])
@@ -25,7 +31,7 @@ print('{"share": 0}', flush=True)
 (folder / "piano.mid").write_text("notes")
 print('{"share": 1}', flush=True)
 """
-NOTES = STEP | {"stage": "transcribe"}
+NOTES = STEP | {"stage": "transcribe", "results": ["piano.mid"]}
 
 
 @pytest.fixture
@@ -36,7 +42,7 @@ def program(armonic, monkeypatch):
 
     def use(code: str):
         monkeypatch.setattr(
-            steps, "command", lambda stage, recording, folder: [sys.executable, "-c", code, folder]
+            steps, "command", lambda step, recording, folder: [sys.executable, "-c", code, folder]
         )
 
     return use
@@ -55,6 +61,23 @@ def test_it_does_a_step_and_hands_in_the_results(armonic, server, program):
     assert armonic.told("POST songs/abc/finish") == [{"stage": "separate"}]
     # A report after that would count for the next step.
     assert armonic.asked[-1][0] == "POST songs/abc/finish"
+
+
+def test_it_hands_in_exactly_what_armonic_asks_for(armonic, server, program):
+    """Solo piano has nothing to isolate, but its recording belongs to the results too."""
+    program(SAVES_RESULTS)
+    worker.work(server, NOTES | {"results": ["piano.flac", "piano.mid"]})
+    assert armonic.requests() == [
+        "GET songs/abc/original.mp3",
+        "PUT songs/abc/piano.flac",
+        "PUT songs/abc/piano.mid",
+        "POST songs/abc/finish",
+    ]
+
+
+def test_the_program_with_the_models_hears_what_to_make():
+    command = steps.command(STEP, "original.mp3", "folder")
+    assert command[-5:] == ["separate", "original.mp3", "folder", "backing.flac", "piano.flac"]
 
 
 @pytest.mark.parametrize(
@@ -241,7 +264,7 @@ def test_a_real_step_explains_a_damaged_recording(armonic, tmp_path):
         watch = update = staticmethod(said.append)
 
     with pytest.raises(steps.Problem, match=r"^The recording can't be read"):
-        steps.run(steps.command("transcribe", tmp_path / "piano.flac", tmp_path), Listener())
+        steps.run(steps.command(NOTES, tmp_path / "piano.flac", tmp_path), Listener())
 
 
 class TestProgress:

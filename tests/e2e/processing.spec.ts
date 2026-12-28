@@ -11,6 +11,8 @@ const separated = {
   "piano.flac": readFileSync("tests/songs/prelude.flac"),
 };
 const transcribed = { "piano.mid": readFileSync("tests/songs/prelude.mid") };
+/** Solo piano doesn't get isolated, so its recording comes with the notes. */
+const transcribedSolo = { "piano.flac": separated["piano.flac"], ...transcribed };
 
 test("For each song, I see what's happening: waiting, isolating the piano, writing down the notes, done or failed. The list changes by itself", async ({
   page,
@@ -110,7 +112,7 @@ test("If a song fails, I see the reason in plain words and can try again", async
   await failed.getByRole("button", { name: "Try again" }).click();
   await expect(failed).toContainText("Waiting");
   await laptop.takeStep();
-  await laptop.finishStep(transcribed);
+  await laptop.finishStep(transcribedSolo);
   await expect(failed).toContainText("Done");
   await look(page);
 });
@@ -134,7 +136,7 @@ test("Several songs are processed one after the other, in the order they were ad
       await expect(song(page, later)).toContainText("Waiting");
     }
     await look(page);
-    await laptop.finishStep(transcribed);
+    await laptop.finishStep(transcribedSolo);
     await expect(song(page, title)).toContainText("Done");
   }
 });
@@ -154,7 +156,7 @@ test("Only my laptop can fetch songs to work on and hand in results. That takes 
   for (const key of ["", "a wrong key"]) {
     const stranger = standInLaptop(armonic.url, { key });
     const answers = await Promise.all([
-      stranger.send("/work", { json: { protocol: 1 } }),
+      stranger.send("/work", { json: { protocol: 2 } }),
       stranger.send(`/songs/${stored}/original.mp3`, { method: "GET" }),
       stranger.send(`/songs/${stored}/piano.mid`, { method: "PUT", body: new Uint8Array([1]) }),
       stranger.send(`/songs/${stored}/finish`, { json: { stage: "separate" } }),
@@ -195,7 +197,7 @@ test.describe("while the laptop sleeps", () => {
     await laptop.report(0.5);
     await expect(notice).toHaveCount(0);
     await expect(song(page, "Prelude (OGG)")).toContainText("Writing down the notes");
-    await laptop.finishStep(transcribed);
+    await laptop.finishStep(transcribedSolo);
     await expect(song(page, "Prelude (OGG)")).toContainText("Done");
     await look(page);
   });
@@ -209,8 +211,8 @@ test("If Armonic on the VPS and on the laptop have versions that don't fit toget
   await addSong(page, prelude("ogg"), "Solo piano");
   const notice = page.getByRole("complementary", { name: "Laptop" });
   for (const [protocol, reason] of [
-    [0, "The laptop has an older version"],
-    [2, "The laptop already has a newer version"],
+    [1, "The laptop has an older version"],
+    [3, "The laptop already has a newer version"],
   ] as const) {
     const answer = await standInLaptop(armonic.url).send("/work", { json: { protocol } });
     expect(answer.status).toBe(204);
@@ -238,7 +240,7 @@ test("When a mix is done, I can download the backing track, the isolated piano a
   await laptop.finishStep(transcribed);
   await addSong(page, prelude("ogg"), "Solo piano");
   await laptop.takeStep();
-  await laptop.finishStep(transcribed);
+  await laptop.finishStep(transcribedSolo);
 
   await expect(song(page, "Prelude (MP3)")).toContainText("Done");
   expect(await save(page, "Prelude (MP3)", "Backing track")).toEqual({

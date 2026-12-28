@@ -10,7 +10,7 @@ export const KEY = "the-key-of-the-test";
  * Stands in for the laptop. It speaks the same language as the real worker, but the results
  * were prepared in advance, and the test decides how fast it is and when it fails or vanishes.
  */
-export function standInLaptop(armonic: string, { protocol = 1, key = KEY }: Options = {}) {
+export function standInLaptop(armonic: string, { protocol = 2, key = KEY }: Options = {}) {
   let step: Step | undefined;
   let asking = false;
 

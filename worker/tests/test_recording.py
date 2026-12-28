@@ -137,6 +137,16 @@ def test_both_parts_add_up_even_where_the_model_is_far_off(bits):
 
 
 @pytest.mark.parametrize("bits", [16, 24])
+@pytest.mark.parametrize("channels", [1, 2])
+def test_saving_a_recording_keeps_every_number(tmp_path, bits, channels):
+    song = Recording(everything_a_file_can_hold(bits)[:, :channels], 2000, bits)
+    recording.save(song, tmp_path / "piano.flac")
+    saved = recording.read(tmp_path / "piano.flac")
+    assert (saved.rate, saved.bits) == (2000, bits)
+    np.testing.assert_array_equal(saved.samples, song.samples)
+
+
+@pytest.mark.parametrize("bits", [16, 24])
 def test_saving_the_parts_keeps_every_number(tmp_path, bits):
     # The low rate makes it long enough to be saved in several goes.
     original = Recording(everything_a_file_can_hold(bits), 2000, bits)

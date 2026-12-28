@@ -4,9 +4,11 @@ import { compare, inWords, shortcomings } from "./accuracy";
 import { type Armonic, startArmonic } from "./armonic";
 import { fastForward, look } from "./film";
 import { test as base, expect } from "./fixtures";
+import { beginningOf, openFiles, volumesOf } from "./ingredients";
 import { readMidi } from "./midi";
 import { showNotes, showSum } from "./proof";
 import { addSong, chooseFolder, openSongs, save, song } from "./songs-page";
+import { button, setVolume } from "./study-page";
 import { sumOf } from "./sum";
 import { startWorker } from "./worker";
 
@@ -129,4 +131,50 @@ test("The MIDI file has the right notes at the right time, how hard each one was
     results.push({ title, recording: readFileSync(file), known, found, accuracy });
   }
   await showNotes(page, results);
+});
+
+test("The ten seconds of music that go through the real models on every PR also have to play in the study view, with the original and the MIDI piano together", async ({
+  page,
+  sound,
+}) => {
+  await openSongs(page);
+  await fastForward(page, "The real models are working", () => processSongs(page));
+  for (const { title, file, parts } of [
+    { ...MIX, parts: ["Backing track", "Isolated piano"] },
+    { ...SOLO, parts: ["Original"] },
+  ]) {
+    await openSongs(page);
+    const [first] = readMidi((await save(page, title, "MIDI")).content).notes;
+    await song(page, title).getByRole("link", { name: "Open" }).click();
+    await expect(button(page, "Play")).toBeEnabled({ timeout: 20_000 });
+    for (const part of parts) {
+      await setVolume(page, part, 1);
+    }
+    // Soft enough that both together never get too loud, so nothing has to be turned down.
+    await setVolume(page, "MIDI piano", 0.35);
+    await look(page);
+    const clicked = Date.now();
+    await button(page, "Play").click();
+    await expect(button(page, "Pause")).toBeVisible();
+    await expect(button(page, "Play")).toBeVisible({ timeout: 15_000 });
+    const heard = await sound.heard();
+
+    // Whatever parts it was split into, together they are the recording that was uploaded.
+    const [original = new Float32Array()] = await openFiles(page, [readFileSync(file)], heard.rate);
+    const whole = { heard, from: 0.1, to: 7.5 };
+    const { at: began, likeness } = beginningOf(original, { ...whole, about: clicked + 200 });
+    expect(likeness).toBeGreaterThan(0.9);
+    for (const from of [0.1, 1, 2, 3, 4, 5, 6]) {
+      // The MIDI piano plays the same notes, so it can make the recording look a little louder.
+      const [volume] = volumesOf([original], { heard, began, from, to: from + 1 }).volumes;
+      expect(Math.abs((volume ?? 0) - 1), `volume from ${from} s on`).toBeLessThan(0.25);
+    }
+    // What else can be heard is the MIDI piano, from the first note in its file on.
+    const midi = heard.without([original], began).low();
+    expect(midi.level(began + 200, began + 7500)).toBeGreaterThan(-50);
+    const due = began + (first?.start ?? 0) * 1000;
+    const late = midi.onset(due - 90, due + 150) - due;
+    console.log(`${title}: the first note of the MIDI piano is ${late.toFixed(1)} ms late`);
+    expect(Math.abs(late)).toBeLessThan(20);
+  }
 });

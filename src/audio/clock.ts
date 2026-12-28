@@ -18,12 +18,22 @@ export function audioClock(): AudioContext {
   return context;
 }
 
+/** The latest answer of `heardTime` for each clock. */
+const latest = new WeakMap<AudioContext, number>();
+
 /**
  * The moment on this clock that can be heard right now. `currentTime` is ahead of it, because
  * browsers prepare their sound a little earlier: about 50 ms on a laptop, and more with wireless
  * headphones. It also moves in small jumps, so pictures that followed it would jerk.
  */
 export function heardTime(clock: AudioContext): number {
+  // Browsers sometimes correct their answer by up to half a millisecond, but time never goes back.
+  const heard = Math.max(latest.get(clock) ?? 0, askFor(clock));
+  latest.set(clock, heard);
+  return heard;
+}
+
+function askFor(clock: AudioContext): number {
   const { contextTime = 0, performanceTime = 0 } = clock.getOutputTimestamp();
   if (clock.state !== "running" || performanceTime === 0) {
     return contextTime;
@@ -31,13 +41,4 @@ export function heardTime(clock: AudioContext): number {
   // Right after the clock has slept, the browser's answer is still from before that.
   const passed = (performance.now() - performanceTime) / 1000;
   return Math.min(clock.currentTime, contextTime + passed);
-}
-
-/**
- * Keeps many loud notes at once from distorting. Everything else only gets slightly louder. The
- * result has to be connected to something.
- */
-export function safetyNet(clock: AudioContext): AudioNode {
-  const loudest = { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.15 };
-  return new DynamicsCompressorNode(clock, loudest);
 }

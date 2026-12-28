@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { armonic } from "./armonic";
 import { freeSpace } from "./audio-folder";
+import { aboutRecording } from "./recordings";
 
 // The pages call these like normal functions, but they run on the server.
 
@@ -20,6 +21,11 @@ export const getLibrary = createServerFn({ method: "GET" }).handler(async () => 
 export const getSong = createServerFn({ method: "GET" })
   .validator(text)
   .handler(({ data }) => armonic().library.song(data));
+
+/** What the study view has to know before it can play a finished song. */
+export const getRecording = createServerFn({ method: "GET" })
+  .validator(text)
+  .handler(({ data }) => aboutRecording(data));
 
 export const tryAgain = createServerFn({ method: "POST" })
   .validator(text)

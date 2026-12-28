@@ -29,11 +29,13 @@ export class DatabaseCopies {
   /** Makes last night's copy if there's none yet, and then one every night. */
   start(): Promise<void> {
     clearTimeout(this.#timer);
+    // If it's time for the next copy before this check is over, the next one follows at once.
+    const next = night(1).getTime();
     this.#running ??= this.#copyIfDue()
       .catch((error) => console.error("The database couldn't be copied:", error))
       .finally(() => {
         this.#running = undefined;
-        const wait = Math.min(night(1).getTime() - Date.now(), TRY_AGAIN_AFTER);
+        const wait = Math.max(0, Math.min(next - Date.now(), TRY_AGAIN_AFTER));
         this.#timer = setTimeout(() => void this.start(), wait).unref();
       });
     return this.#running;

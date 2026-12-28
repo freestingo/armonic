@@ -7,15 +7,16 @@ export const STAGES = ["separate", "transcribe", "done"] as const;
 export type Stage = (typeof STAGES)[number];
 export type Step = Exclude<Stage, "done">;
 
-/** The files that each step makes, next to the original. */
-export const RESULTS = {
-  separate: ["backing.flac", "piano.flac"],
-  transcribe: ["piano.mid"],
-} as const satisfies Record<Step, string[]>;
+/**
+ * The files that each step makes, next to the original. The study view plays FLAC files, because
+ * they can be cut into pieces. So the laptop saves solo piano as one too, whatever it was before.
+ */
+export const RESULTS: Record<Kind, Record<Step, string[]>> = {
+  mix: { separate: ["backing.flac", "piano.flac"], transcribe: ["piano.mid"] },
+  solo: { separate: [], transcribe: ["piano.flac", "piano.mid"] },
+};
 export const isResult = (name: string) =>
-  Object.values(RESULTS)
-    .flat()
-    .some((r) => r === name);
+  Object.values(RESULTS).some((steps) => Object.values(steps).flat().includes(name));
 
 /** A song as the pages see it. */
 export type Song = {

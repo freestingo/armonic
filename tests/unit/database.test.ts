@@ -61,6 +61,37 @@ describe("the database", () => {
     database.close();
   });
 
+  it("sends finished solo piano through the laptop once more, which now saves it as FLAC", async () => {
+    const file = join(folder, "armonic.db");
+    const sqlite = new DatabaseSync(file);
+    sqlite.exec(`${CHANGES[0]} ${CHANGES[1]} PRAGMA user_version = 2;`);
+    const add = sqlite.prepare(
+      "INSERT INTO songs VALUES (?, ?, ?, 'mp3', 60, NULL, ?, '/drive', ?, ?)",
+    );
+    add.run("a", "Mix", "mix", 1, "done", null);
+    add.run("b", "Solo", "solo", 2, "done", null);
+    add.run("c", "New solo", "solo", 3, "transcribe", null);
+    add.run("d", "Failed solo", "solo", 4, "transcribe", "It's too quiet");
+    sqlite.close();
+    const database = openDatabase(file);
+    expect(await database.select().from(songs)).toMatchObject([
+      { title: "Mix", stage: "done" },
+      { title: "Solo", stage: "transcribe", problem: null },
+      { title: "New solo", stage: "transcribe" },
+      { title: "Failed solo", stage: "transcribe", problem: "It's too quiet" },
+    ]);
+    database.close();
+    // Only once: the next time, they have what they need.
+    const later = openDatabase(file);
+    await later.update(songs).set({ stage: "done" });
+    later.close();
+    const again = openDatabase(file);
+    expect((await again.select().from(songs)).map(({ stage }) => stage)).toEqual(
+      Array(4).fill("done"),
+    );
+    again.close();
+  });
+
   it("isn't touched by a version that is too old for it", () => {
     const file = join(folder, "armonic.db");
     openDatabase(file).close();

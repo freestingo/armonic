@@ -86,20 +86,36 @@ def split(original: np.ndarray, piano: np.ndarray, bits: int) -> tuple[np.ndarra
     return backing, original - backing
 
 
+def save(song: Recording, file: Path) -> None:
+    """Saves a recording as FLAC, which keeps every number."""
+    with _flac(file, song) as output:
+        for part in _portions(song):
+            output.write(_with_32_bits(song.samples[part], song.bits))
+
+
 def save_parts(original: Recording, piano: np.ndarray, folder: Path) -> None:
-    """Saves the backing track and the piano as FLAC, which keeps every number."""
-    channels, kind = original.samples.shape[1], f"PCM_{original.bits}"
-    files = [
-        soundfile.SoundFile(folder / name, "w", original.rate, channels, kind, format="FLAC")
-        for name in ("backing.flac", "piano.flac")
-    ]
-    # A long song needs a lot of memory, so this only handles ten seconds at once.
-    size = original.rate * 10
-    for start in range(0, len(original.samples), size):
-        part = slice(start, start + size)
+    """Saves the backing track and the piano in the same way."""
+    files = [_flac(folder / name, original) for name in ("backing.flac", "piano.flac")]
+    for part in _portions(original):
         parts = split(original.samples[part], piano[part], original.bits)
         for file, numbers in zip(files, parts, strict=True):
-            # The library expects 32 bits, and drops the ones that don't fit into the file.
-            file.write(numbers << (32 - original.bits))
+            file.write(_with_32_bits(numbers, original.bits))
     for file in files:
         file.close()
+
+
+def _flac(file: Path, like: Recording) -> soundfile.SoundFile:
+    channels, kind = like.samples.shape[1], f"PCM_{like.bits}"
+    return soundfile.SoundFile(file, "w", like.rate, channels, kind, format="FLAC")
+
+
+def _portions(song: Recording) -> Iterator[slice]:
+    """A long song needs a lot of memory, so nothing handles more than ten seconds at once."""
+    size = song.rate * 10
+    for start in range(0, len(song.samples), size):
+        yield slice(start, start + size)
+
+
+def _with_32_bits(numbers: np.ndarray, bits: int) -> np.ndarray:
+    """The library expects them like this, and drops the ones that don't fit into the file."""
+    return numbers << (32 - bits)

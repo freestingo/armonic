@@ -59,6 +59,7 @@ describe("the laptop's conversation with the server", () => {
     expect(await (await ask("POST work", work)).json()).toEqual({
       ...{ song: id, stage: "separate", recording: "original.mp3" },
       seconds: expect.closeTo(7.5, 0),
+      results: ["backing.flac", "piano.flac"],
     });
     const recording = await ask(`GET songs/${id}/original.mp3`);
     expect(Buffer.from(await recording.arrayBuffer())).toEqual(prelude);
@@ -74,7 +75,7 @@ describe("the laptop's conversation with the server", () => {
     expect(parts.processing.laptop().working).toBeUndefined();
 
     expect(await (await ask("POST work", work)).json()).toMatchObject({
-      ...{ stage: "transcribe", recording: "piano.flac" },
+      ...{ stage: "transcribe", recording: "piano.flac", results: ["piano.mid"] },
     });
     expect(await (await ask(`GET songs/${id}/piano.flac`)).text()).toBe("piano");
     expect(await status(`PUT songs/${id}/piano.mid`, some("notes"))).toBe(204);
@@ -105,6 +106,9 @@ describe("the laptop's conversation with the server", () => {
     expect(await status(`POST songs/${id}/progress`, { share: 0.5 })).toBe(204);
     await rename(join(base, "gone"), join(base, "drive"));
     expect(await status(`PUT songs/${id}/piano.mid`, some("notes"))).toBe(204);
+    // Solo piano also needs its recording in a format that can be cut into pieces.
+    expect(await status(`POST songs/${id}/finish`, { stage: "transcribe" })).toBe(412);
+    expect(await status(`PUT songs/${id}/piano.flac`, some("piano"))).toBe(204);
     expect(await status(`POST songs/${id}/finish`, { stage: "transcribe" })).toBe(204);
   });
 

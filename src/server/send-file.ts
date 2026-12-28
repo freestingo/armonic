@@ -8,14 +8,16 @@ type About = {
   saveAs?: string;
 };
 
+/** A song's files never change, but only this browser may keep them. */
+export const FOREVER = "private, max-age=31536000, immutable";
+
 /** Sends a file, or only the part that a player asks for when someone jumps to another place. */
 export async function sendFile(path: string, request: Request, { type, saveAs }: About) {
   const { size } = await stat(path);
   const headers = new Headers({
     "content-type": type,
     "accept-ranges": "bytes",
-    // A song's files never change, but only this browser may keep them.
-    "cache-control": "private, max-age=31536000, immutable",
+    "cache-control": FOREVER,
   });
   if (saveAs) {
     headers.set("content-disposition", `attachment; filename*=UTF-8''${encode(saveAs)}`);

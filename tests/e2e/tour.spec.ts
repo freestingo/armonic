@@ -4,7 +4,7 @@ import { look } from "./film";
 import { standInLaptop } from "./laptop";
 import { key, openPiano, pressAndHold } from "./piano-page";
 import { pickFile, prelude, song } from "./songs-page";
-import { button, songPast } from "./study-page";
+import { button, songPast, soundName } from "./study-page";
 
 // Shown on every PR, so that you can see and hear that the main features still work.
 // Every new feature gets a short moment here. It may last a minute at most.
@@ -33,9 +33,16 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
 
   await song(page, "Prelude (MP3)").getByRole("link", { name: "Open" }).click();
   await button(page, "Play").click();
+  // First together with the MIDI piano, then only the original, and then together again
+  await songPast(page, 2.2, 7.4);
+  await soundName(page, "MIDI piano").click();
+  await songPast(page, 4.4, 7.4);
+  await soundName(page, "MIDI piano").click();
   await songPast(page, 6.6, 7.4);
   const studied = Date.now();
   await page.getByRole("link", { name: "Songs" }).click();
+  // Until the list is here, the song's page stays, which has a piano too.
+  await expect(page.getByRole("heading", { name: "Songs" })).toBeVisible();
   await expect(key(page, "C4")).toBeEnabled();
 
   // The first bars of Bach's Prelude in C major, played softly and then louder.

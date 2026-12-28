@@ -263,7 +263,10 @@ test("If Armonic updates itself while the laptop is working on a song, the work 
   await expect(working.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "60");
   await caption(page, "The laptop simply goes on");
 
-  await laptop.finishStep({ "piano.mid": readFileSync("tests/songs/prelude.mid") });
+  await laptop.finishStep({
+    "piano.flac": readFileSync("tests/songs/prelude.flac"),
+    "piano.mid": readFileSync("tests/songs/prelude.mid"),
+  });
   await expect(songs(page).filter({ hasText: "Done" })).toHaveCount(1);
   // The new version also hands out the next song.
   const next = await laptop.takeStep();

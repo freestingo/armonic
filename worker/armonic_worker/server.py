@@ -9,7 +9,7 @@ import requests
 from .problem import Problem
 
 # Armonic only gives work to a laptop that speaks the same language.
-PROTOCOL = 1
+PROTOCOL = 2
 
 
 class NotWanted(Exception):
@@ -27,7 +27,7 @@ class Server:
         self._pause = pause
 
     def next_step(self) -> dict | None:
-        """What to do next: which step, of which song, and with which recording."""
+        """What to do next: which step, of which song, with which recording, and what to hand in."""
 
         def attempt() -> dict | None:
             try:

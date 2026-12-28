@@ -152,3 +152,49 @@
 progress {
   accent-color: var(--color-primary);
 }
+
+/* A thin line that's filled up to the middle of its round handle. */
+.volume {
+  --handle: 0.875rem;
+  --line: linear-gradient(
+    to right,
+    var(--color-primary) calc(var(--handle) / 2 + (100% - var(--handle)) * var(--level)),
+    var(--color-input) 0
+  );
+  display: block;
+  width: 100%;
+  height: 1.25rem;
+  appearance: none;
+  background: var(--line) center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+
+/* The same frame as around the buttons, while someone uses the keyboard. */
+.volume:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid color-mix(in oklab, var(--color-ring) 50%, transparent);
+}
+
+.volume::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: var(--handle);
+  height: var(--handle);
+  appearance: none;
+  border: 2px solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-background);
+}
+
+.volume::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--handle);
+  height: var(--handle);
+  border: 2px solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-background);
+}
+
+[data-off] > .volume {
+  filter: grayscale(1);
+  opacity: 0.5;
+}

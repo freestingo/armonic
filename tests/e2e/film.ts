@@ -67,9 +67,20 @@ export async function filmTest(
     style: { title: "display: none", highlight: "display: none" },
   });
   await page.screencast.showChapter(testInfo.title, { duration: TITLE_CARD });
+  // What a page has played is gone as soon as the next one gets loaded, so it's saved before that.
+  let before: Heard | undefined;
+  const everything = async () => {
+    const heard = await sound.heard();
+    return before?.followedBy(heard) ?? heard;
+  };
+  const goto = page.goto.bind(page);
+  page.goto = async (...where) => {
+    before = page.url() === "about:blank" ? undefined : await everything();
+    return goto(...where);
+  };
   await runTest();
   await page.waitForTimeout(700);
-  const heard = await sound.heard();
+  const heard = await everything();
   await page.screencast.stop();
   await writeFile(`${scene}.wav`, heard.toWav());
   const about = {

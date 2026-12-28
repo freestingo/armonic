@@ -1,8 +1,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { loadSpeakers } from "~/audio/speakers";
 import { Study } from "~/components/study";
 import { fromServer } from "~/from-server";
 import { type Music, readMidi } from "~/music/midi";
-import { getSong } from "~/server/library.functions";
+import { getRecording, getSong } from "~/server/library.functions";
 
 export const Route = createFileRoute("/songs/$id")({
   loader: async ({ params }) => {
@@ -10,8 +11,13 @@ export const Route = createFileRoute("/songs/$id")({
     if (!song) {
       throw notFound();
     }
-    const isDone = song.stage === "done";
-    return { song, music: isDone ? await fromServer(() => getMusic(song.id)) : undefined };
+    if (song.stage !== "done") {
+      return { song };
+    }
+    const load = () =>
+      Promise.all([getMusic(song.id), getRecording({ data: song.id }), loadSpeakers()]);
+    const [music, recorded] = await fromServer(load);
+    return { song, music, recorded };
   },
   component: StudyPage,
 });
@@ -29,16 +35,16 @@ async function getMusic(id: string): Promise<Music | undefined> {
 }
 
 function StudyPage() {
-  const { song, music } = Route.useLoaderData();
-  if (music) {
-    return <Study key={song.id} song={song} music={music} />;
+  const { song, music, recorded } = Route.useLoaderData();
+  if (music && recorded) {
+    return <Study key={song.id} song={song} music={music} recorded={recorded} />;
   }
   return (
     <main className="mx-auto grid max-w-5xl gap-2 px-6 py-12">
       <h1 className="text-2xl font-semibold">{song.title}</h1>
       <p>
         {song.stage === "done"
-          ? "Its notes can't be loaded at the moment. The folder with the audio files may be out of reach."
+          ? "This song can't be loaded at the moment. The folder with the audio files may be out of reach."
           : "Its notes aren't written down yet."}
       </p>
       <p>

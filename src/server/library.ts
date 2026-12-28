@@ -136,7 +136,8 @@ export class Library {
       return { because: "step", problem: "The song isn't at this step any more." };
     }
     try {
-      await Promise.all(RESULTS[step].map((name) => access(join(song.place, name))));
+      const results = RESULTS[song.kind][step];
+      await Promise.all(results.map((name) => access(join(song.place, name))));
     } catch {
       return { because: "results", problem: "Some results of this step are missing." };
     }

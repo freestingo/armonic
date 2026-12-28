@@ -1,7 +1,9 @@
 """
 Does a single step in a process of its own:
 
-    python -m armonic_worker.steps separate original.mp3 folder
+    python -m armonic_worker.steps separate original.mp3 folder backing.flac piano.flac
+
+The last names are the results that Armonic wants to have in the folder.
 
 When it's over, all its memory is free again. If something goes badly wrong, such as too little
 memory, only this process ends, and the worker can still tell Armonic about it.
@@ -31,8 +33,9 @@ def reason(error: Exception) -> str:
     return f"{UNEXPECTED} ({type(error).__name__}: {error})"
 
 
-def command(stage: str, recording: Path, folder: Path) -> list[str]:
-    return [sys.executable, "-m", __name__, stage, str(recording), str(folder)]
+def command(step: dict, recording: Path, folder: Path) -> list[str]:
+    what = [step["stage"], str(recording), str(folder), *step["results"]]
+    return [sys.executable, "-m", __name__, *what]
 
 
 def run(command: list[str], reports: Reports) -> None:
@@ -58,6 +61,7 @@ def run(command: list[str], reports: Reports) -> None:
 
 def main() -> None:
     stage, recording, folder = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+    results = sys.argv[4:]
     # Libraries print things too. Those go to the log, so that only messages remain here.
     messages = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)
@@ -80,7 +84,7 @@ def main() -> None:
             from . import transcription
 
             network = transcription.load()
-            transcription.transcribe(recording, folder / "piano.mid", network, progress)
+            transcription.transcribe(recording, folder, results, network, progress)
     except Problem as problem:
         say(problem=str(problem))
     except Exception as error:

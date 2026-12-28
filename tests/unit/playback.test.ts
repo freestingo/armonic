@@ -42,12 +42,42 @@ const music: Music = {
   pedal: [{ start: 1.5, end: 5 }],
 };
 
+/** The recording that belongs to the notes. It's completely there, unless the test says otherwise. */
+class FakeRecording {
+  readyUntil = (_place: number) => Number.POSITIVE_INFINITY;
+  readonly played: { from: number; place: number }[] = [];
+  isPlaying = false;
+  followed = 0;
+  #listener = () => {};
+  play(from: number, place: number) {
+    this.played.push({ from, place });
+    this.isPlaying = true;
+  }
+  stop() {
+    this.isPlaying = false;
+  }
+  follow(place: number) {
+    this.followed = place;
+  }
+  subscribe = (listener: () => void) => {
+    this.#listener = listener;
+    return () => {};
+  };
+  /** There's sound until this place, and the song hears about it at once. */
+  arrive(until: number) {
+    this.readyUntil = () => until;
+    this.#listener();
+  }
+}
+
 let playback: Playback;
+let recording: FakeRecording;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["performance", "setInterval", "clearInterval"] });
   vi.advanceTimersByTime(1000);
   struck = [];
-  playback = new Playback(music, 10, new FakeClock() as unknown as AudioContext);
+  recording = new FakeRecording();
+  playback = new Playback(music, 10, new FakeClock() as unknown as AudioContext, recording);
 });
 afterEach(() => vi.useRealTimers());
 const pass = (seconds: number) => vi.advanceTimersByTime(seconds * 1000);
@@ -92,7 +122,7 @@ describe("playing a song", () => {
   it("stops at the end, and starts from the beginning after that", () => {
     playback.play(piano);
     pass(11);
-    expect([playback.playing, playback.place]).toEqual([false, 10]);
+    expect([playback.state, playback.place]).toEqual(["paused", 10]);
     struck = [];
     playback.play(piano);
     expect(playback.place).toBe(0);
@@ -143,12 +173,12 @@ describe("pausing and jumping", () => {
     pass(1);
     struck = [];
     playback.jumpTo(7.5);
-    expect(playback.playing).toBe(true);
+    expect(playback.state).toBe("playing");
     expect(keys()).toEqual([72]);
     playback.jumpTo(-5);
     expect(playback.place).toBe(0);
     playback.jumpTo(99);
-    expect([playback.place, playback.playing]).toEqual([10, false]);
+    expect([playback.place, playback.state]).toEqual([10, "paused"]);
   });
 
   it("can be repeated often without playing anything twice", () => {
@@ -158,6 +188,84 @@ describe("pausing and jumping", () => {
     }
     const sounding = struck.filter(({ silenced }) => silenced === undefined);
     expect(sounding.map(({ key }) => key)).toEqual([72]);
+  });
+});
+
+describe("the recording that belongs to the notes", () => {
+  it("begins at the same moment and at the same place, also after a jump", () => {
+    playback.play(piano);
+    expect(recording.played).toEqual([{ from: struck[0]?.at, place: 0 }]);
+    pass(1);
+    struck = [];
+    playback.jumpTo(4);
+    const [note] = struck.filter(({ key }) => key === 67);
+    expect(recording.played.at(-1)).toEqual({ from: note?.at, place: 4 });
+    playback.pause();
+    expect(recording.isPlaying).toBe(false);
+  });
+
+  it("is followed all the time, so that it can load what comes next", () => {
+    playback.jumpTo(3);
+    expect(recording.followed).toBe(3);
+    playback.play(piano);
+    pass(2);
+    expect(recording.followed).toBeCloseTo(5, 0);
+  });
+
+  it("makes the song wait until enough of it is there", () => {
+    recording.readyUntil = (place) => place;
+    playback.play(piano);
+    pass(3);
+    expect([playback.state, playback.place, struck.length]).toEqual(["waiting", 0, 0]);
+    recording.arrive(1);
+    expect(playback.state).toBe("waiting");
+    recording.arrive(3);
+    expect(playback.state).toBe("playing");
+    expect(keys()).toEqual([60, 64]);
+  });
+
+  it("stops the song before the sound runs out, and lets it go on from there", () => {
+    const listener = vi.fn();
+    recording.readyUntil = () => 6;
+    playback.play(piano);
+    playback.subscribe(listener);
+    pass(4.25);
+    expect(playback.state).toBe("playing");
+    pass(1);
+    expect([playback.state, recording.isPlaying]).toEqual(["waiting", false]);
+    expect(listener).toHaveBeenCalledTimes(1);
+    const { place } = playback;
+    expect(place).toBeGreaterThan(4);
+    expect(place).toBeLessThan(5);
+    // The notes don't go on alone.
+    expect(struck.filter(({ silenced }) => silenced !== undefined).length).toBeGreaterThan(0);
+    pass(60);
+    expect(playback.place).toBe(place);
+    recording.arrive(Number.POSITIVE_INFINITY);
+    expect(playback.state).toBe("playing");
+    expect(recording.played.at(-1)?.place).toBe(place);
+  });
+
+  it("notices that in time, also if a hidden page only looks once a second", () => {
+    const every = globalThis.setInterval;
+    vi.stubGlobal("setInterval", (look: () => void) => every(look, 1000));
+    recording.readyUntil = () => 6;
+    playback.play(piano);
+    pass(7);
+    vi.unstubAllGlobals();
+    expect(playback.state).toBe("waiting");
+    expect(playback.place).toBeLessThan(6);
+  });
+
+  it("can be paused while it waits, and then doesn't start by itself", () => {
+    recording.readyUntil = (place) => place;
+    playback.play(piano);
+    playback.pause();
+    recording.arrive(Number.POSITIVE_INFINITY);
+    pass(3);
+    expect([playback.state, playback.place]).toEqual(["paused", 0]);
+    playback.play(piano);
+    expect(playback.state).toBe("playing");
   });
 });
 
@@ -185,6 +293,19 @@ describe("the moment that can be heard", () => {
     const getOutputTimestamp = at(5);
     pass(60);
     expect(heardOn({ getOutputTimestamp, currentTime: 5.05 })).toBe(5.05);
+  });
+
+  it("never goes back, also if the browser corrects itself", () => {
+    let contextTime = 5;
+    const clock = {
+      ...{ currentTime: 20, state: "running" },
+      getOutputTimestamp: () => ({ contextTime, performanceTime: performance.now() }),
+    } as unknown as AudioContext;
+    expect(heardTime(clock)).toBe(5);
+    contextTime = 4.9996;
+    expect(heardTime(clock)).toBe(5);
+    contextTime = 5.0001;
+    expect(heardTime(clock)).toBe(5.0001);
   });
 
   it("is the beginning as long as nothing has been played", () => {
