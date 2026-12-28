@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./armonic";
-import { FILMING, look } from "./film";
+import { caption, FILMING, look } from "./film";
 import { readMidi } from "./midi";
 import {
   BOTH_WAYS,
@@ -65,6 +65,7 @@ test("I can put Armonic on my home screen, with an icon of its own. It then open
     expect((await pictureAt(page, src)).size, src).toBe(sizes);
   }
 
+  await caption(page, "A phone gets this name and this icon from Armonic");
   await page.setViewportSize(FROM_HOME_UPRIGHT);
   await showHomeScreen(page, { name: manifest.name, icon: touchIcon ?? "" });
   await page.goto(manifest.start_url);
@@ -89,6 +90,10 @@ test("If the song that was open has been deleted in the meantime, the icon on th
 }) => {
   await openSong(page, armonic, "Soon gone", MIX);
   const { start_url } = await manifestOf(page);
+  await caption(
+    page,
+    "I delete the song on another device. Then I open Armonic from the home screen",
+  );
   const other = await context.newPage();
   await other.goto("/");
   await song(other, "Soon gone").getByRole("button", { name: "Delete" }).tap();
@@ -97,6 +102,7 @@ test("If the song that was open has been deleted in the meantime, the icon on th
   await other.close();
   await page.goto(start_url);
   await expect(page.getByText("No songs yet")).toBeVisible();
+  await look(page);
 });
 
 /** For the film: the home screen of a phone, with the name and the icon that it gets from Armonic. */

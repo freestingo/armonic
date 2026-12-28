@@ -41,7 +41,7 @@ export async function imitateIPhone(page: Page, options: Options = {}) {
     await tabs.show();
   };
   return {
-    /** Someone calls. The page stays visible, with the call at the top of the screen. */
+    /** Someone calls. The page stays visible, with the call on top of it. */
     async ring() {
       await show({ text: "Incoming call", isDark: false });
       await page.evaluate(() => window.iPhone.takeSound());
@@ -249,7 +249,7 @@ function drawPhone(what: { text: string; isDark: boolean } | undefined) {
     color: white; font: 600 20px system-ui; pointer-events: none; ${
       what.isDark
         ? "inset: 0; background: black"
-        : "inset: 8px 20% auto; height: 60px; border-radius: 30px; background: #1c1c1e"
+        : "inset: 55px 20% auto; height: 40px; border-radius: 20px; background: #1c1c1e"
     }`;
   document.documentElement.append(picture);
 }

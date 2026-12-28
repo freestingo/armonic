@@ -127,6 +127,7 @@ test("If a call comes in, or if I lock the phone or open another app, the song p
     await end();
     // Nothing goes on by itself.
     await page.waitForTimeout(800);
+    await look(page);
     expect(await place(page, seconds), `the place after ${what}`).toBeCloseTo(at, 1);
     const tapped = Date.now();
     await button(page, "Play").tap();
