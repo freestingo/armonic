@@ -41,6 +41,8 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   await songPast(page, 6.6, 7.4);
   const studied = Date.now();
   await page.getByRole("link", { name: "Songs" }).click();
+  // Until the list is here, the song's page stays, which has a piano too.
+  await expect(page.getByRole("heading", { name: "Songs" })).toBeVisible();
   await expect(key(page, "C4")).toBeEnabled();
 
   // The first bars of Bach's Prelude in C major, played softly and then louder.
