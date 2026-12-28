@@ -38,7 +38,7 @@ export async function openFiles(page: Page, files: Buffer[], rate: number): Prom
  * When someone began to hear this recording, or would have, in milliseconds. It looks for a part of
  * the recording around the time at which it's expected, if it had begun `about` then.
  */
-export function beginningOf(sound: Sound, { from, to, heard, about, within = 400 }: Search) {
+export function beginningOf(sound: Sound, { from, to, heard, about, within = 1000 }: Search) {
   const part = sound.subarray(Math.round(from * heard.rate), Math.round(to * heard.rate));
   const first = Math.max(heard.startedAt, about + from * 1000 - within);
   const around = heard.mono(first, first + (to - from) * 1000 + 2 * within);

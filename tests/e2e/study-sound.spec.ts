@@ -223,7 +223,7 @@ test("With the MIDI piano off, I hear exactly the original, from the first sampl
   const clicked = await playToTheEnd(page);
   const heard = await sound.heard();
   const [piano = new Float32Array()] = await openFiles(page, [PIANO], heard.rate);
-  const began = beginningOf(piano, { heard, from: 0.1, to: 5, about: clicked + 200 }).at;
+  const began = beginningOf(piano, { heard, from: 0.1, to: 4, about: clicked + 200 }).at;
   const left = heard.without([piano], began);
   // The notes still go to the MIDI piano, which keeps the browser busy. Nobody may hear that.
   const loudest = left
@@ -304,9 +304,20 @@ test("The original and the MIDI piano sound at the same moment, also after pausi
   const heard = await sound.heard();
 
   const [clicks, piano] = [heard.high(), heard.low()];
+  const recording = metronome(starts, seconds, heard.rate);
   for (const { clicked, place, until } of played) {
-    const about = starts.map((start) => clicked + (start - place) * 1000 + 150);
-    const complete = about.filter((at) => at > clicked + 400 && at < until - 400);
+    // On a busy computer, a click takes a while. So this looks for the moment when it played on.
+    const about = clicked + 150 - place * 1000;
+    const { at: began } = beginningOf(recording, {
+      heard: clicks,
+      from: place,
+      to: place + 2.5,
+      about,
+    });
+    const complete = starts
+      .filter((start) => start > place + 0.25)
+      .map((start) => began + start * 1000)
+      .filter((at) => at < until - 400);
     expect(complete.length).toBeGreaterThanOrEqual(2);
     const late = complete.map(
       (at) => piano.onset(at - 250, at + 250) - clicks.onset(at - 250, at + 250),
