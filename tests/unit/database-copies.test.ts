@@ -11,6 +11,7 @@ import { settings } from "~/server/schema";
 let base: string;
 let root: string;
 let database: Database;
+let folder: AudioFolder;
 let copies: DatabaseCopies;
 beforeEach(async () => {
   // Only the clock is made up. Files need real time.
@@ -18,7 +19,7 @@ beforeEach(async () => {
   base = await mkdtemp(join(tmpdir(), "armonic-copies-"));
   root = join(base, "drive");
   database = openDatabase(join(base, "armonic.db"));
-  const folder = new AudioFolder(database, root);
+  folder = new AudioFolder(database, root);
   await folder.choose("stems");
   copies = new DatabaseCopies(database, folder, base);
 });
@@ -51,6 +52,26 @@ describe("the copies of the database", () => {
     expect(await copies.days()).toHaveLength(2);
     await waitUntil("2027-03-16T03:00:00");
     expect(await copies.days()).toEqual(["2027-03-14", "2027-03-15", "2027-03-16"]);
+  });
+
+  it("aren't late if three o'clock comes in the middle of a check", async () => {
+    vi.setSystemTime(new Date(2027, 2, 14, 12));
+    await copies.start();
+    vi.setSystemTime(new Date(2027, 2, 15, 2, 59, 59, 990));
+    const state = await folder.state();
+    const look = vi.spyOn(folder, "state");
+    look.mockResolvedValueOnce(state).mockImplementationOnce(async () => {
+      vi.setSystemTime(new Date(2027, 2, 15, 3, 0, 0, 10));
+      return state;
+    });
+    await copies.start();
+    expect(await copies.days()).toEqual(["2027-03-14"]);
+    // Nobody asks for the next check. It follows by itself, and not only ten minutes later.
+    const start = vi.spyOn(copies, "start");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(start).toHaveBeenCalledTimes(1);
+    await copies.start();
+    expect(await copies.days()).toEqual(["2027-03-14", "2027-03-15"]);
   });
 
   it("happen by themselves, without anyone asking", async () => {
