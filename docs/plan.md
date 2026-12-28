@@ -85,7 +85,9 @@ Accuracy matters more than speed. Processing may take hours.
 - The laptop comes first. The phone, in landscape, follows in stage 4.
 - Everything that makes sound runs off one audio clock. In the listening test, separate players drifted up to 128 ms apart, which sounds like doubled notes. The target is to keep the original and the MIDI within 20 ms of each other at every speed, checked by a test.
 - The picture follows what can be heard, and not what the browser is preparing. On a laptop, that's about 50 ms later, and more with wireless headphones.
-- Armonic plays the piano and the recording with its own small players. The browser's own player for audio files can't be kept in step with the MIDI piano. The candidate for changing speed is `signalsmith-stretch` (MIT).
+- Armonic plays the piano and the recording with its own small players. The browser's own player for audio files can't be kept in step with the MIDI piano. The speed changes with the core of `signalsmith-stretch` (MIT). At 100%, the recording doesn't go through it at all.
+- Slowing a recording down blurs the beginnings of its notes, so that they come late. The MIDI file says when they are. So Armonic plays these moments at their natural speed, and what's between them a little slower instead. The library also never hears about a speed below 50%, because it would then make steady tones waver on purpose.
+- A passage begins and ends right before a note, so that it repeats in rhythm. The next round is planned two seconds ahead, which leaves no gap.
 - A recording at full volume sounds exactly like its file. Together with the MIDI piano, it could get too loud and distort. A limiter turns everything down for these moments only.
 - The samples are the Splendid Grand Piano: public domain, four velocity layers. Armonic uses 116 of its recordings, one for about every third key, which are 11 MB to load and take about 300 MB of memory. All of them would have taken over 500 MB. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
 - Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together. The server cuts the laptop's FLAC files into pieces of about three seconds, and each of them is a complete file that every browser can open. The browser has half a minute of sound ready, so short gaps in the connection go unnoticed.
@@ -161,6 +163,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | A separate identity for the AI | An agreement not to merge | Merging puts changes live, so GitHub should enforce approval |
 | Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |
 | Our own player for recordings | The browser's ready-made one | It has to stay in step with the MIDI piano, and change the speed later |
+| Only the core of the library that changes the speed | Its ready-made player | It has to follow the notes, and a passage has to repeat without a gap |
 | The server cuts recordings into pieces | A second, smaller format for listening | Nothing gets lost, and finished mixes don't have to be processed again |
 | The folder for audio files is chosen in the app | Only at installation | Not everyone has the same setup |
 | Armonic only sees the part of the server that the installation names | Every folder on the server | A network drive often holds private files of other apps too |
@@ -171,5 +174,5 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | Open point | Settled in |
 |---|---|
 | Whether an electric piano ends up in the piano stem | Stage 2 |
-| Keeping the original and the MIDI within 20 ms, also at other speeds | Stage 3 |
+| Whether a slower song sounds good enough to the owner | End of stage 3 |
 | Sound and memory use on a phone | Stage 4 |

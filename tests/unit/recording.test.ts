@@ -70,6 +70,18 @@ describe("a recording in pieces", () => {
     expect(asked).toHaveLength(2 * 17);
   });
 
+  it("has the beginning of a passage ready before that begins again", async () => {
+    recording.open();
+    await settle();
+    recording.follow(65, { start: 10, end: 70 });
+    await settle();
+    // First the end of the passage, then its beginning, and then what follows if it doesn't repeat
+    expect(added().slice(11)).toEqual([21, 22, 23, 11, 12, 13, ...numbers(24, 31)]);
+    expect(forgotten()).toEqual([0, 1, 2]);
+    recording.follow(65);
+    expect(forgotten()).toEqual([0, 1, 2, ...numbers(3, 13)]);
+  });
+
   it("loads nothing after the end, where there's nothing to wait for", async () => {
     recording.open();
     recording.follow(80);
@@ -118,6 +130,21 @@ describe("a recording in pieces", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(recording.trouble()).toBeUndefined();
     expect(added()).toEqual(numbers(0, 10));
+  });
+
+  it("doesn't blame the connection for a piece that can't be opened", async () => {
+    vi.stubGlobal(
+      "OfflineAudioContext",
+      class {
+        decodeAudioData = () => Promise.reject(new Error("Unable to decode audio data"));
+      },
+    );
+    const track = { address: "/a", output: {} as AudioNode };
+    const damaged = new Recording({} as AudioContext, ABOUT, [track]);
+    damaged.open();
+    await settle();
+    expect(damaged.trouble()).toBe("file");
+    damaged.close();
   });
 
   it("only counts a piece once all of its tracks are there", async () => {

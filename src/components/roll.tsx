@@ -1,9 +1,10 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { FallingNotes } from "~/music/falling-notes";
+import { FallingNotes, percent } from "~/music/falling-notes";
 import { isPedalDown } from "~/music/key-lights";
 import type { Playback } from "~/music/playback";
 import { useAtPlace, usePlace } from "~/music/use-place";
 import { isC, KEYS } from "~/piano/keys";
+import { usePassage } from "./passage-buttons";
 
 type Point = { x: number; y: number };
 
@@ -14,6 +15,7 @@ export function Roll({ playback }: { playback: Playback }) {
   const [mouse, setMouse] = useState<Point>();
   const [pointed, setPointed] = useState<string>();
   const isDown = useAtPlace(playback, (place) => isPedalDown(playback.music, place));
+  const { start, end } = usePassage(playback);
 
   useEffect(() => {
     const place = notes.current;
@@ -61,6 +63,7 @@ export function Roll({ playback }: { playback: Playback }) {
         Pedal
       </p>
       <div ref={notes} className="absolute inset-0" />
+      {[start, end].map((at) => at !== undefined && <Mark key={at} at={at} playback={playback} />)}
       {mouse && pointed && (
         <div
           className="pointer-events-none fixed z-1 -translate-y-full"
@@ -72,5 +75,21 @@ export function Roll({ playback }: { playback: Playback }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** A line where the passage begins or ends. It falls together with the notes. */
+function Mark({ at, playback }: { at: number; playback: Playback }) {
+  const line = useRef<HTMLDivElement>(null);
+  usePlace(playback, (place) => {
+    if (line.current) {
+      line.current.style.transform = `translateY(${percent(place - at)})`;
+    }
+  });
+  return (
+    <div
+      ref={line}
+      className="pointer-events-none absolute inset-0 border-b-2 border-dashed border-foreground/50"
+    />
   );
 }

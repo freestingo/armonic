@@ -1,5 +1,8 @@
+import createCore from "virtual:stretch-core";
+import { Attacks } from "./attacks";
 import { Limiter } from "./limiter";
 import type { Recorded } from "./recording";
+import { Stretcher } from "./stretcher";
 import { Tape } from "./tape";
 
 // This file runs on the browser's audio thread, where nothing else can hold up the music. It's
@@ -10,16 +13,28 @@ declare const sampleRate: number;
 declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
-type Processor = new (options: { processorOptions: Recorded }) => AudioWorkletProcessor;
+type Processor = new (options: { processorOptions: TapeOptions }) => AudioWorkletProcessor;
 declare function registerProcessor(name: string, processor: Processor): void;
 
+export type TapeOptions = {
+  about: Recorded;
+  /** How many channels all tracks have together. */
+  sides: number;
+  /** When the notes of the song begin, in seconds. */
+  starts: number[];
+};
 /** What the page can tell the tape. Times are in seconds on the audio clock. */
 export type TapeMessage =
   | { add: number; sides: Float32Array[] }
   | { forget: number }
-  | { play: { from: number; place: number } }
+  | { play: { from: number; place: number; speed: number } }
   | { stop: true }
   | { close: true };
+
+/** They take a moment to load, so all songs share them. Only one song plays at a time. */
+const stretchers = Promise.all([createCore(), createCore()]).then((cores) =>
+  cores.map((core) => new Stretcher(core)),
+);
 
 registerProcessor(
   "tape",
@@ -27,20 +42,29 @@ registerProcessor(
     readonly #tape: Tape;
     #isOpen = true;
 
-    constructor({ processorOptions }: { processorOptions: Recorded }) {
+    constructor({ processorOptions }: { processorOptions: TapeOptions }) {
       super();
-      const tape = new Tape(processorOptions, sampleRate);
+      const { about, sides, starts } = processorOptions;
+      const tape = new Tape(about, sampleRate, new Attacks(starts, about.samples / about.rate));
       this.#tape = tape;
+      void stretchers.then((ready) => {
+        for (const stretcher of ready) {
+          stretcher.configure(sides, about.rate);
+        }
+        tape.use(ready);
+      });
       this.port.onmessage = ({ data }: MessageEvent<TapeMessage>) => {
         if ("add" in data) {
           tape.add(data.add, data.sides);
         } else if ("forget" in data) {
           tape.forget(data.forget);
         } else if ("play" in data) {
-          tape.play(Math.round(data.play.from * sampleRate), data.play.place);
+          const { from, place, speed } = data.play;
+          tape.play(Math.round(from * sampleRate), place, speed);
         } else if ("stop" in data) {
           tape.stop();
         } else {
+          tape.stop();
           this.#isOpen = false;
         }
       };
@@ -48,7 +72,7 @@ registerProcessor(
 
     process(_inputs: Float32Array[][], outputs: Float32Array[][]) {
       this.#tape.fill(outputs.flat(), currentFrame);
-      return this.#isOpen;
+      return this.#isOpen || this.#tape.isBusy;
     }
   },
 );

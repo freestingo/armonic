@@ -54,7 +54,10 @@ export const upload = (page: Page, name: string, data: Buffer) =>
 export async function chooseFolder(page: Page, folder: string) {
   await page.getByRole("textbox", { name: "Folder" }).fill(folder);
   await page.getByRole("button", { name: "Use this folder" }).click();
-  await expect(page.getByRole("status")).toContainText(`/${folder}`);
+  // Until then, the page may still say that it can't reach another folder with the same name.
+  await expect(page.getByRole("status")).toContainText(
+    new RegExp(`keeps new songs in .*/${folder}`),
+  );
 }
 
 /** A WAV file without any sound. The low rate keeps long ones small. */

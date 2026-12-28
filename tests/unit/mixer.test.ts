@@ -1,28 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Mixer } from "~/audio/mixer";
+import { FakeParam } from "./fake-param";
 
-/** Does with its volume what a browser does: it goes from one planned value to the next. */
 class FakeGain {
-  #plan: { at: number; value: number; isJump: boolean }[];
-  readonly gain;
+  readonly gain: FakeParam;
   constructor(_context: unknown, { gain }: { gain: number }) {
-    this.#plan = [{ at: 0, value: gain, isJump: true }];
-    this.gain = {
-      value: gain,
-      cancelScheduledValues: (from: number) => {
-        this.#plan = this.#plan.filter(({ at }) => at < from);
-      },
-      setValueAtTime: (value: number, at: number) => this.#plan.push({ at, value, isJump: true }),
-      linearRampToValueAtTime: (value: number, at: number) =>
-        this.#plan.push({ at, value, isJump: false }),
-    };
+    this.gain = new FakeParam(gain);
   }
-  connect() {}
-  at(time: number) {
-    const next = this.#plan.find(({ at }) => at > time);
-    const last = this.#plan.findLast(({ at }) => at <= time) ?? { at: 0, value: Number.NaN };
-    const share = next && !next.isJump ? (time - last.at) / (next.at - last.at) : 0;
-    return last.value + ((next?.value ?? 0) - last.value) * share;
+  outputs: unknown[] = [];
+  connect(output: unknown) {
+    this.outputs = [output];
+  }
+  disconnect() {
+    this.outputs = [];
   }
 }
 
@@ -39,7 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const start = () => new Mixer({ currentTime: 0 } as BaseAudioContext, {} as AudioNode);
 const gain = (mixer: Mixer, sound: "backing" | "piano" | "original" | "midi") =>
-  (mixer.input(sound) as unknown as FakeGain).at(Number.POSITIVE_INFINITY);
+  (mixer.input(sound) as unknown as FakeGain).gain.at(Number.POSITIVE_INFINITY);
 
 describe("the volumes", () => {
   it("are all the same at first, with some room for the loudest moments", () => {
@@ -74,7 +64,7 @@ describe("the volumes", () => {
       if ([50, 150, 160].includes(ms)) {
         mixer.change("midi", { isOn: !mixer.volumes().midi.isOn });
       }
-      return midi.at(ms / 1000);
+      return midi.gain.at(ms / 1000);
     });
     expect([heard[50], heard[149], heard[299]]).toEqual([0.49, 0, 0].map((v) => expect.closeTo(v)));
     expect(Math.max(...heard.slice(150))).toBeGreaterThan(0.1);
@@ -104,6 +94,27 @@ describe("the volumes", () => {
     const next = start();
     expect(next.volumes()).toEqual(first.volumes());
     expect([gain(next, "piano"), gain(next, "midi")]).toEqual([0.09, 0]);
+  });
+
+  it("let go of the speakers a moment after the song was closed, but not if it's open again", () => {
+    vi.useFakeTimers();
+    const speakers = {} as AudioNode;
+    const mixer = new Mixer({ currentTime: 0 } as BaseAudioContext, speakers);
+    const nodes = [mixer.keys, mixer.input("midi"), mixer.input("backing")];
+    const outputs = () => nodes.flatMap((node) => (node as unknown as FakeGain).outputs);
+    expect(outputs()).toEqual([]);
+    mixer.open();
+    expect(outputs()).toEqual([speakers, speakers, speakers]);
+    mixer.close();
+    vi.advanceTimersByTime(500);
+    expect(outputs()).toHaveLength(3);
+    mixer.open();
+    vi.advanceTimersByTime(5000);
+    expect(outputs()).toHaveLength(3);
+    mixer.close();
+    vi.advanceTimersByTime(5000);
+    expect(outputs()).toEqual([]);
+    vi.useRealTimers();
   });
 
   it.each([

@@ -68,6 +68,16 @@ export class Heard {
     return index < 0 ? Number.NaN : from + (index / this.rate) * 1000;
   }
 
+  /**
+   * When the loudest sound between these times has reached a quarter of its strength. At another
+   * speed, a recording has a faint shadow before each attack, which doesn't count.
+   */
+  attack(from: number, to: number) {
+    const part = this.mono(from, to);
+    const loudest = part.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    return from + (part.findIndex((value) => Math.abs(value) > loudest / 4) / this.rate) * 1000;
+  }
+
   /** Loudness in decibels. 0 is as loud as possible, and below -70 is silence. */
   level(from: number, to: number) {
     const part = this.mono(from, to);

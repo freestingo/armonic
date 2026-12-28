@@ -1,4 +1,4 @@
-import type { TapeMessage } from "./processors";
+import type { TapeMessage, TapeOptions } from "./processors";
 
 /** What there is to know about a recording before its pieces arrive. */
 export type Recorded = {
@@ -15,6 +15,8 @@ export type Track = {
   address: string;
   output: AudioNode;
 };
+/** A part of the song that repeats, in seconds. */
+export type Passage = { start: number; end: number };
 /** Why a piece doesn't arrive: nobody answers, the server can't reach it, or it doesn't exist. */
 export type Trouble = "connection" | "folder" | "file";
 
@@ -33,21 +35,25 @@ export class Recording {
   readonly #context: AudioContext;
   readonly #about: Recorded;
   readonly #tracks: Track[];
+  readonly #starts: number[];
   readonly #opener: BaseAudioContext;
   readonly #loaded = new Set<number>();
   readonly #listeners = new Set<() => void>();
   #tape: AudioWorkletNode | undefined;
   #place = 0;
+  #passage: Passage | undefined;
   #trouble: Trouble | undefined;
   /** Ends everything that's still being loaded. */
   #closing = new AbortController();
   /** Pieces are being loaded, until this says that nobody needs them any more. */
   #loading: AbortSignal | undefined;
 
-  constructor(context: AudioContext, about: Recorded, tracks: Track[]) {
+  /** `starts` says when the notes in it begin, so that they stay sharp at any speed. */
+  constructor(context: AudioContext, about: Recorded, tracks: Track[], starts: number[] = []) {
     this.#context = context;
     this.#about = about;
     this.#tracks = tracks;
+    this.#starts = starts;
     // At the recording's own rate, the browser doesn't change a single number.
     this.#opener = new OfflineAudioContext(2, 1, about.rate);
   }
@@ -55,29 +61,37 @@ export class Recording {
   /** Gets the tape ready, and begins to load the sound. */
   open() {
     this.#closing = new AbortController();
+    const processorOptions: TapeOptions = {
+      about: this.#about,
+      sides: this.#tracks.length * 2,
+      starts: this.#starts,
+    };
     this.#tape = new AudioWorkletNode(this.#context, "tape", {
       numberOfInputs: 0,
       numberOfOutputs: this.#tracks.length,
       outputChannelCount: this.#tracks.map(() => 2),
-      processorOptions: this.#about,
+      processorOptions,
     });
     for (const [i, { output }] of this.#tracks.entries()) {
       this.#tape.connect(output, i);
     }
-    this.follow(this.#place);
+    this.follow(this.#place, this.#passage);
   }
 
   close() {
     this.#closing.abort();
+    // It ends by itself, as soon as its sound has faded out.
     this.#tell({ close: true });
-    this.#tape?.disconnect();
     this.#tape = undefined;
     this.#loaded.clear();
   }
 
-  /** From a moment on the audio clock on, it plays the song from this place, in seconds. */
-  play(from: number, place: number) {
-    this.#tell({ play: { from, place } });
+  /**
+   * From a moment on the audio clock on, it plays the song from this place, in seconds. What it
+   * played before goes on until then, and there's no gap. A speed of 1 is that of the recording.
+   */
+  play(from: number, place: number, speed: number) {
+    this.#tell({ play: { from, place, speed } });
   }
 
   stop() {
@@ -85,8 +99,9 @@ export class Recording {
   }
 
   /** Loads what comes after this place, and forgets what's far away from it. */
-  follow(place: number) {
+  follow(place: number, passage?: Passage) {
     this.#place = place;
+    this.#passage = passage;
     const { signal } = this.#closing;
     if (this.#tape && this.#loading !== signal) {
       this.#loading = signal;
@@ -144,7 +159,7 @@ export class Recording {
         if (closing.aborted) {
           return;
         }
-        trouble = error instanceof Refused ? error.trouble : "connection";
+        trouble = error instanceof Failure ? error.trouble : "connection";
       }
       this.#trouble = trouble;
       for (const listener of this.#listeners) {
@@ -167,22 +182,36 @@ export class Recording {
     if (!this.#tape) {
       return undefined;
     }
-    const [first, last] = [this.#pieceAt(this.#place - BEHIND), this.#pieceAt(this.#place + AHEAD)];
+    const wanted = this.#wanted();
+    const [first, now] = [this.#pieceAt(this.#place - BEHIND), this.#pieceAt(this.#place)];
     for (const piece of this.#loaded) {
-      if (piece < first || piece > last) {
+      if (!wanted.has(piece) && (piece < first || piece > now)) {
         this.#loaded.delete(piece);
         this.#tell({ forget: piece });
       }
     }
-    for (let piece = this.#pieceAt(this.#place); piece <= last; piece++) {
-      if (piece * this.#about.perPiece >= this.#about.samples) {
-        return undefined;
-      }
-      if (!this.#loaded.has(piece)) {
-        return piece;
-      }
+    return [...wanted].find((piece) => !this.#loaded.has(piece));
+  }
+
+  /** The pieces that are played next, in this order. */
+  #wanted(): Set<number> {
+    const [place, passage] = [this.#place, this.#passage];
+    const all = this.#pieces(place, place + AHEAD);
+    if (!passage || place >= passage.end) {
+      return new Set(all);
     }
-    return undefined;
+    const { start, end } = passage;
+    const [now, again] = [Math.min(place + AHEAD, end), Math.min(start + AHEAD, end)];
+    // What follows after the passage comes last, for the moment when it doesn't repeat any more.
+    return new Set([...this.#pieces(place, now), ...this.#pieces(start, again), ...all]);
+  }
+
+  /** Every piece with sound from between two places. */
+  #pieces(from: number, to: number): number[] {
+    const { samples, perPiece } = this.#about;
+    const first = this.#pieceAt(from);
+    const last = Math.min(this.#pieceAt(to), Math.ceil(samples / perPiece) - 1);
+    return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
   }
 
   /** Both sides of a piece. */
@@ -190,21 +219,28 @@ export class Recording {
     const signal = AbortSignal.any([closing, AbortSignal.timeout(PATIENCE)]);
     const answer = await fetch(address, { signal });
     if (!answer.ok) {
-      throw new Refused(answer.status);
+      throw new Failure(troubleWith(answer.status));
     }
-    const sound = await this.#opener.decodeAudioData(await answer.arrayBuffer());
+    const piece = await answer.arrayBuffer();
+    const sound = await this.#opener.decodeAudioData(piece).catch(() => {
+      throw new Failure("file");
+    });
     // A recording with one side sounds the same on both.
     return [0, sound.numberOfChannels - 1].map((side) => sound.getChannelData(side).slice());
   }
 }
 
-/** There was an answer, but without the piece. */
-class Refused extends Error {
+/** There was an answer, but it's of no use. */
+class Failure extends Error {
   readonly trouble: Trouble;
-  constructor(status: number) {
-    super(`The answer was ${status}`);
-    // While Armonic itself is gone, others answer in its place.
-    const isGone = status === 502 || status === 504;
-    this.trouble = status === 503 ? "folder" : isGone ? "connection" : "file";
+  constructor(trouble: Trouble) {
+    super(`The piece didn't arrive because of the ${trouble}`);
+    this.trouble = trouble;
   }
+}
+
+function troubleWith(status: number): Trouble {
+  // While Armonic itself is gone, others answer in its place.
+  const isGone = status === 502 || status === 504;
+  return status === 503 ? "folder" : isGone ? "connection" : "file";
 }

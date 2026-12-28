@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Attacks } from "~/audio/attacks";
 import { Tape } from "~/audio/tape";
 
 const BLOCK = 128;
@@ -27,7 +28,11 @@ function record(sound: (time: number) => number, { rate = 48_000, seconds = 1, p
 const tone = (pitch: number) => (time: number) => 0.8 * Math.sin(2 * Math.PI * pitch * time);
 
 function load(recorded: ReturnType<typeof record>, clockRate: number, without: number[] = []) {
-  const tape = new Tape(recorded.about, clockRate);
+  const tape = new Tape(
+    recorded.about,
+    clockRate,
+    new Attacks([], recorded.whole.length / recorded.about.rate),
+  );
   for (const [i, piece] of recorded.pieces.entries()) {
     if (!without.includes(i)) {
       tape.add(i, [piece, piece.map((value) => value / 2)]);
@@ -112,6 +117,22 @@ describe("the tape", () => {
     expect(largest(heard.subarray(24 * BLOCK + 300))).toBe(0);
     const steps = heard.map((value, i) => (i ? value - (heard[i - 1] ?? 0) : 0));
     expect(largest(steps)).toBeLessThan(0.005);
+  });
+
+  it("is busy until the last sound has faded out", () => {
+    const tape = load(
+      record(() => 0.5, {}),
+      48_000,
+    );
+    expect(tape.isBusy).toBe(false);
+    tape.play(1000, 0.2);
+    listen(tape, 0, 1280);
+    tape.stop();
+    const [end = new Float32Array()] = listen(tape, 1280, 1280 + 2 * BLOCK);
+    expect(end[0]).toBeGreaterThan(0.4);
+    expect(end.at(-1)).toBe(0);
+    listen(tape, 1536, 1536 + BLOCK);
+    expect(tape.isBusy).toBe(false);
   });
 
   it("goes on elsewhere after a jump, and plays nothing twice", () => {
