@@ -16,6 +16,8 @@ const TOUR_LIMIT = 60;
 const PAGE = "videos/page";
 // The recorder sees the screen a little late, so the sound has to wait for the picture.
 const PICTURE_DELAY = 60;
+/** How long the sound takes to disappear at the end of a scene, in seconds. */
+const FADE = 0.3;
 
 /** Fits a scene into the film. A page the size of a phone gets space on both sides. */
 const FIT =
@@ -58,14 +60,9 @@ function film(titles, output) {
     .sort()
     .map((file) => {
       const path = `videos/scenes/${file.replace(".json", "")}`;
-      const seconds = Number(
-        run("ffprobe", [
-          ...["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"],
-          `${path}.webm`,
-        ]),
-      );
       const about = JSON.parse(readFileSync(`${path}.json`, "utf8"));
-      return { path, recorded: seconds, ...about, ...fastForward(seconds, about.faster) };
+      const recorded = about.endsAfter / 1000;
+      return { path, recorded, ...about, ...fastForward(recorded, about.faster) };
     });
   if (scenes.length !== titles.length) {
     throw new Error(`Filmed ${scenes.length} of ${titles.length} tests`);
@@ -75,9 +72,9 @@ function film(titles, output) {
   const parts = scenes.map((scene, i) => {
     const delay = Math.max(0, Math.round(scene.soundStartsAfter + PICTURE_DELAY));
     return (
-      `[${2 * i}:v]${scene.video}fps=30,${FIT},setsar=1,format=yuv420p[v${i}];` +
-      `[${2 * i + 1}:a]adelay=${delay}:all=1,aresample=48000,apad,atrim=0:${scene.recorded}` +
-      `${scene.sound}[a${i}];`
+      `[${2 * i}:v]trim=0:${scene.recorded},${scene.video}fps=30,${FIT},setsar=1,format=yuv420p[v${i}];` +
+      `[${2 * i + 1}:a]adelay=${delay}:all=1,aresample=48000,apad,atrim=0:${scene.recorded},` +
+      `afade=out:st=${scene.recorded - FADE}:d=${FADE}${scene.sound}[a${i}];`
     );
   });
   const order = scenes.map((_, i) => `[v${i}][a${i}]`).join("");
@@ -86,7 +83,9 @@ function film(titles, output) {
     ...["-filter_complex", `${parts.join("")}${order}concat=n=${scenes.length}:v=1:a=1[v][a]`],
     ...["-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast"],
     ...["-crf", "25", "-maxrate", "2M", "-bufsize", "4M"],
-    ...["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output],
+    // Without the last option, the encoder replaces some short, high sounds by noise. That can be
+    // a loud crack, which nobody has heard in the app.
+    ...["-c:a", "aac", "-b:a", "192k", "-aac_pns", "0", "-movflags", "+faststart", output],
   ]);
   console.log(`${output}: ${scenes.length} scenes, ${Math.round(seconds)} seconds`);
   let startsAt = 0;

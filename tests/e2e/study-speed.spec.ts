@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./armonic";
-import { caption } from "./film";
+import { caption, cut, look } from "./film";
 import { metronome, musicBox, writeFlac } from "./flac";
 import { tune } from "./midi";
 import type { Heard } from "./sound";
@@ -51,6 +51,7 @@ test("I can change the speed between 25% and 200% while the song plays, and the 
   const read = await watch(page);
   await button(page, "Play").click();
   await songPast(page, 1.2, seconds);
+  await look(page);
   const parts: { percent: number; from: number; to: number }[] = [];
   for (const [percent, wait, words] of [
     [25, 5000, "Only a quarter as fast"],
@@ -58,12 +59,13 @@ test("I can change the speed between 25% and 200% while the song plays, and the 
     [200, 2000, "Twice as fast"],
     [100, 2000, "As fast as the recording"],
   ] as const) {
-    await caption(page, words);
     await setSpeed(page, percent);
+    await caption(page, words);
     const from = Date.now();
     await page.waitForTimeout(wait);
     parts.push({ percent, from, to: Date.now() });
   }
+  await cut(page);
   const [seen, heard] = [await read(), await sound.heard()];
 
   // The song never stood still, and never jumped.
@@ -137,6 +139,7 @@ test("The original and the MIDI piano stay within 20 ms of each other, at every 
   await page.waitForTimeout(1500);
   await button(page, "Passage ends here").click();
   await listen("at 50%, in a passage that repeats", 4500);
+  await cut(page);
   const [seen, heard] = [await read(), await sound.heard()];
 
   const [clicks, piano] = [heard.high(), heard.low()];
@@ -185,7 +188,7 @@ test("I can mark the beginning and the end of a passage. It repeats without a ga
   const read = await watch(page);
   await button(page, "Play").click();
   await songPast(page, 1.95, seconds);
-  await caption(page, "The passage begins here…");
+  await caption(page, "One click marks the beginning, and another one the end");
   await button(page, "Passage begins here").click();
   await page.waitForTimeout(1900);
   await button(page, "Passage ends here").click();
@@ -198,11 +201,12 @@ test("I can mark the beginning and the end of a passage. It repeats without a ga
   expect((to - from) * seconds).toBeCloseTo(long, 1);
   expect(long).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(3300 * long);
-  await caption(page, "Now it doesn't repeat any more");
   const turnedOff = Date.now();
   await again.click();
   await expect(again).toHaveAttribute("aria-pressed", "false");
   await songPast(page, to * seconds + 1, seconds);
+  await caption(page, "Now it doesn't repeat any more");
+  await cut(page);
   const [seen, heard] = [await read(), await sound.heard()];
 
   const looping = new Seen(seen.pictures.filter(({ at }) => at > marked + 400 && at < turnedOff));
