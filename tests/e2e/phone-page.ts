@@ -5,6 +5,8 @@ import { button, keyboard, strip } from "./study-page";
 /** What Safari leaves of the screen of an iPhone 13 Pro, and of the smaller iPhone 13 mini. */
 export const SIDEWAYS = { width: 750, height: 342 };
 export const SMALLER_SIDEWAYS = { width: 712, height: 327 };
+/** The whole screen of the largest iPhones. Small windows on a laptop begin right above that. */
+export const LARGEST_SIDEWAYS = { width: 956, height: 440 };
 export const UPRIGHT = { width: 390, height: 664 };
 export const SMALLER_UPRIGHT = { width: 375, height: 629 };
 

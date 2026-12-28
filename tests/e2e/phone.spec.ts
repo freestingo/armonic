@@ -10,6 +10,7 @@ import { type Note, readMidi, tune } from "./midi";
 import {
   boxOf,
   expectToFit,
+  LARGEST_SIDEWAYS,
   middleOf,
   notes,
   SIDEWAYS,
@@ -62,7 +63,7 @@ test("When I hold my phone sideways, the whole study view fits on it without scr
   armonic,
 }) => {
   await openSong(page, armonic, "On the music stand", MIX);
-  for (const size of [SMALLER_SIDEWAYS, SIDEWAYS]) {
+  for (const size of [SMALLER_SIDEWAYS, LARGEST_SIDEWAYS, SIDEWAYS]) {
     await page.setViewportSize(size);
     await expectToFit(page);
     const share = (await boxOf(notes(page))).height / size.height;
@@ -412,8 +413,7 @@ test.describe("upright", () => {
     await expect(dialog).toHaveCount(0);
     await pickFile(page, silence("A name that hardly fits on the screen of a phone.wav", 8));
     await expect(dialog).toContainText("What's on this recording?");
-    await expectLargeEnough(page, dialog);
-    await look(page);
+    await bothWays(page, () => expectLargeEnough(page, dialog));
     await dialog.getByRole("button", { name: "Solo piano" }).tap();
     await laptop.takeStep();
     await laptop.fail("The laptop ran out of memory");
@@ -473,17 +473,24 @@ async function bothWays(page: Page, check: () => Promise<void>) {
 
 /**
  * Checks everything that can be tapped in there. The keys of the piano don't count, because M3 and
- * M4 are about them. What's further down in a list that scrolls doesn't have to be visible yet.
+ * M4 are about them. What's further down in a list that scrolls doesn't have to be visible yet, but
+ * what lies over the page can't scroll.
  */
 async function expectLargeEnough(page: Page, inside: Locator) {
   await expect(inside).toHaveCSS("opacity", "1");
+  const isPage = (await inside.getAttribute("role")) === null;
+  if (!isPage) {
+    await expect(inside).toBeInViewport({ ratio: 1 });
+  }
   const found = await inside.evaluate((area) => {
     const all = area.querySelectorAll("button, a, input, audio, [role=slider], [role=menuitem]");
     return [...all].flatMap((one) => {
       const { x, y, width, height } = one.getBoundingClientRect();
       const name = one.ariaLabel || one.textContent?.trim() || one.tagName;
       const counts = one.checkVisibility() && !one.closest("[aria-label=Piano]");
-      return counts ? [{ name, x, y, width, height }] : [];
+      // How far the text or the picture on it sticks out.
+      const over = Math.max(one.scrollWidth - one.clientWidth, one.scrollHeight - one.clientHeight);
+      return counts ? [{ name, x, y, width, height, over }] : [];
     });
   });
   const { width: screen } = page.viewportSize() ?? { width: 0 };
@@ -493,6 +500,7 @@ async function expectLargeEnough(page: Page, inside: Locator) {
     expect(Math.min(one.width, one.height), what).toBeGreaterThan(FINGER - 0.5);
     expect(one.x, what).toBeGreaterThan(-0.5);
     expect(one.x + one.width, what).toBeLessThan(screen + 0.5);
+    expect(one.over, `pixels that stick out of ${what}`).toBeLessThan(2);
     for (const other of found.slice(i + 1)) {
       const [across, down] = [
         Math.min(one.x + one.width, other.x + other.width) - Math.max(one.x, other.x),

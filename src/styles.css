@@ -22,9 +22,10 @@
   --color-ring: var(--color-primary);
 }
 
-/* A small screen, such as that of a phone, upright or sideways. `usePhone` has the same rule. */
+/* A small screen, such as that of a phone, upright or sideways. `usePhone` has the same rule. The
+   largest iPhones are 440 pixels high sideways, and the layout for laptops needs 448. */
 @custom-variant phone {
-  @media (width < 640px), (height < 480px) {
+  @media (width < 640px), (height < 450px) {
     @slot;
   }
 }

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** The same rule as for the variant `phone` in `styles.css`. */
-const SMALL = "(width < 640px), (height < 480px)";
+const SMALL = "(width < 640px), (height < 450px)";
 
 function subscribe(listener: () => void) {
   const screen = window.matchMedia(SMALL);
