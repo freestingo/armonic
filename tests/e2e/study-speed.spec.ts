@@ -230,7 +230,7 @@ test("I can mark the beginning and the end of a passage. It repeats without a ga
   await songPast(page, to * seconds + 1, seconds);
   await caption(page, "Now it doesn't repeat any more");
   await cut(page);
-  const [seen, heard] = [await read(), await sound.heard()];
+  const [seen, heard] = [await read(), (await sound.heard()).unbroken(marked)];
 
   const looping = new Seen(seen.pictures.filter(({ at }) => at > marked + 400 && at < turnedOff));
   const jumps = looping.jumps(seconds);
@@ -295,7 +295,7 @@ test("A long passage goes back to its beginning without a gap too, although that
   await page.waitForTimeout(2500);
   const { from, to } = await passageOn(page);
   await cut(page);
-  const [seen, heard] = [await read(), await sound.heard()];
+  const [seen, heard] = [await read(), (await sound.heard()).unbroken(marking - 200)];
 
   // Without a passage, Armonic only keeps the last ten seconds, and the piece of three seconds around them.
   const long = (to - from) * seconds;

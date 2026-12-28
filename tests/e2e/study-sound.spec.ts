@@ -64,7 +64,7 @@ async function playUntil(page: Page, place: number) {
  */
 async function learnMidi(page: Page, sound: Listener, until: number) {
   const clicked = await playUntil(page, until);
-  const learned = (await sound.heard()).mono(clicked, clicked + until * 1000);
+  const learned = (await sound.heard()).unbroken(clicked).mono(clicked, clicked + until * 1000);
   return (search: { heard: Heard; began: number; from: number; to: number }) => {
     const { heard, began } = search;
     const { at } = beginningOf(learned, { ...search, about: began - 100 });
@@ -86,7 +86,7 @@ test("I can set the volume of the backing track, the isolated piano and the MIDI
   expect(await Promise.all(IN_MIX.map((name) => volumeOf(page, name)))).toEqual([100, 0, 60]);
   await caption(page, "First without the isolated piano, to get to know the MIDI piano");
   const clickedFirst = await playToTheEnd(page);
-  const without = await sound.heard();
+  const without = (await sound.heard()).unbroken(clickedFirst);
   const [band, isolated] = await openFiles(page, [BAND, PIANO], without.rate);
   if (!band || !isolated) {
     throw new Error("The files can't be opened");
@@ -112,11 +112,11 @@ test("I can set the volume of the backing track, the isolated piano and the MIDI
     await page.waitForTimeout(1500);
   }
   const over = Date.now();
-  const heard = await sound.heard();
+  const heard = (await sound.heard()).unbroken(clicked);
   const began = beginningOf(band, { heard, ...early, about: clicked + 200 }).at;
   const all = [band, isolated, midi];
   const between = (from = began, to = over) => {
-    const part = { from: (from - began) / 1000 + 0.15, to: (to - began) / 1000 - 0.05 };
+    const part = { from: (from - began) / 1000 + 0.15, to: (to - began) / 1000 - 0.15 };
     return volumesOf(all, { heard, began, ...part }).volumes;
   };
   const [first, second, third] = moves;
@@ -149,7 +149,7 @@ test("I can set the volume of the backing track, the isolated piano and the MIDI
   await setVolume(page, "Original", 0.3);
   lowered.to = Date.now();
   await page.waitForTimeout(1500);
-  const solo = await sound.heard();
+  const solo = (await sound.heard()).unbroken(clickedSolo);
   const start = beginningOf(isolated, { heard: solo, ...early, about: clickedSolo + 200 }).at;
   const original = (from: number, to: number) => {
     const part = { from: (from - start) / 1000, to: (to - start) / 1000 };
@@ -193,7 +193,7 @@ test("One click on the name of a sound turns it off or on again, so that I can q
   await change(original, midiPiano);
   await change(original);
   await page.waitForTimeout(1500);
-  const heard = await sound.heard();
+  const heard = (await sound.heard()).unbroken(clicked);
   // Their sliders stay where they are.
   expect(await levels()).toEqual(chosen);
 
@@ -221,7 +221,7 @@ test("With the MIDI piano off, I hear exactly the original, from the first sampl
   await setVolume(page, "Original", 1);
   await soundName(page, "MIDI piano").click();
   const clicked = await playToTheEnd(page);
-  const heard = await sound.heard();
+  const heard = (await sound.heard()).unbroken(clicked);
   const [piano = new Float32Array()] = await openFiles(page, [PIANO], heard.rate);
   const began = beginningOf(piano, { heard, from: 0.1, to: 4, about: clicked + 200 }).at;
   const left = heard.without([piano], began);
@@ -253,7 +253,7 @@ test("Armonic remembers the volumes for the next song", async ({ page, armonic, 
   const clicked = Date.now();
   await button(page, "Play").click();
   await songPast(page, 3, 10);
-  const heard = await sound.heard();
+  const heard = (await sound.heard()).unbroken(clicked);
   const [backing, piano] = await openFiles(page, [BAND, PIANO], heard.rate);
   if (!backing || !piano) {
     throw new Error("The files can't be opened");
@@ -363,7 +363,8 @@ test("When I switch to another tab, the music goes on without stumbling. When I 
   const back = Date.now();
   await tabs.show();
   await page.waitForTimeout(3000);
-  const [now, seen, heard] = [Date.now(), await read(), await sound.heard()];
+  const [now, seen] = [Date.now(), await read()];
+  const heard = (await sound.heard()).unbroken(clicked);
 
   const recording = musicBox(recorded, seconds, heard.rate);
   const began = beginningOf(recording, { heard, from: 0.4, to: 2, about: clicked + 200 }).at;

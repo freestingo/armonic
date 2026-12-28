@@ -157,7 +157,7 @@ test("The ten seconds of music that go through the real models on every PR also 
     await button(page, "Play").click();
     await expect(button(page, "Pause")).toBeVisible();
     await expect(button(page, "Play")).toBeVisible({ timeout: 15_000 });
-    const heard = await sound.heard();
+    const heard = (await sound.heard()).unbroken(clicked);
 
     // Whatever parts it was split into, together they are the recording that was uploaded.
     const [original = new Float32Array()] = await openFiles(page, [readFileSync(file)], heard.rate);
