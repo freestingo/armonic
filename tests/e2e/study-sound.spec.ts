@@ -412,35 +412,46 @@ test("A song of 30 minutes starts to play within two seconds, just like a short 
   });
   await addFinishedSong(page, armonic, "Ten seconds", MIX);
 
-  const loaded = countSound(page);
-  const timeToStart = async (title: string) => {
-    Object.assign(loaded, { pieces: 0, bytes: 0 });
-    const opened = Date.now();
-    await song(page, title).getByRole("link", { name: "Open" }).click();
-    await soundName(page, "Backing track").waitFor();
-    if ((await soundName(page, "MIDI piano").getAttribute("aria-pressed")) === "true") {
-      await soundName(page, "MIDI piano").click();
-    }
-    await button(page, "Play").click();
+  /** How many milliseconds it takes until there's a sound. Before that, it has to be silent. */
+  const timeToSound = async (what: string, act: () => Promise<void>) => {
+    const from = Date.now();
+    await act();
     await page.waitForTimeout(2200);
-    const late = (await sound.heard()).onset(opened, opened + 2200) - opened;
-    test.info().annotations.push({ type: "start", description: `${title}: ${late.toFixed(0)} ms` });
+    const late = (await sound.heard()).onset(from, from + 2200) - from;
+    const description = `${what}: ${late.toFixed(0)} ms`;
+    test.info().annotations.push({ type: "until there's a sound", description });
     return late;
   };
-  expect(await timeToStart("Ten seconds")).toBeLessThan(2000);
+  const openAndPlay = (title: string) => async () => {
+    await song(page, title).getByRole("link", { name: "Open" }).click();
+    await button(page, "Play").click();
+  };
+  // Only the recording counts here. The notes of the MIDI piano are always there from the start.
+  await song(page, "Ten seconds").getByRole("link", { name: "Open" }).click();
+  await soundName(page, "MIDI piano").click();
   await page.getByRole("link", { name: "Songs" }).click();
-  expect(await timeToStart("Half an hour")).toBeLessThan(2000);
+
+  expect(await timeToSound("Ten seconds", openAndPlay("Ten seconds"))).toBeLessThan(2000);
+  await button(page, "Pause").click();
+  await page.getByRole("link", { name: "Songs" }).click();
+  const loaded = countSound(page);
+  expect(await timeToSound("Half an hour", openAndPlay("Half an hour"))).toBeLessThan(2000);
   await expect(time(page)).toHaveText(/ \/ 30:00$/);
   expect(loaded.bytes).toBeGreaterThan(0);
   expect(loaded.bytes, "bytes loaded, of all bytes").toBeLessThan(2 * long.length * 0.05);
 
   // The same for a place that's far away: 25 minutes and 20 seconds
+  await button(page, "Pause").click();
+  await look(page);
   const jumped = Date.now();
-  await jumpTo(page, (25 * 60 + 20) / seconds);
-  await page.waitForTimeout(2000);
+  const late = await timeToSound("After a jump", async () => {
+    await jumpTo(page, (25 * 60 + 20) / seconds);
+    await button(page, "Play").click();
+  });
+  expect(late).toBeLessThan(2000);
+  // The first sound may be the rest of a note, so this looks at the next one.
   const heard = await sound.heard();
-  const next = heard.onset(jumped + 150, jumped + 2000);
-  test.info().annotations.push({ type: "jump", description: `${(next - jumped).toFixed(0)} ms` });
+  const next = heard.onset(jumped + late + 300, jumped + late + 1600);
   expect(Math.abs(heard.centsFrom(48 + 25, next + 30, next + 230))).toBeLessThan(40);
   await expect(time(page)).toHaveText(/^25:2\d /);
   await look(page);
@@ -480,6 +491,7 @@ test.describe("on a bad connection", () => {
     await caption(page, "The connection breaks. What's already here goes on");
     connection.cut();
     // That saves some time until the end of what's here.
+    const jump = 20 - (await place(page, seconds));
     await jumpTo(page, 20 / seconds);
     await songPast(page, 22, seconds);
     const reason = page.getByText("The connection to Armonic is broken");
@@ -499,7 +511,7 @@ test.describe("on a bad connection", () => {
     await expect(reason).toHaveCount(0);
     const [seen, heard] = [await read(), await sound.heard()];
     // On the screen, the song only jumped when I wanted it to.
-    expect(seen.jumps(seconds)).toEqual([expect.closeTo(18, 0)]);
+    expect(seen.jumps(seconds)).toEqual([expect.closeTo(jump, 0)]);
     const moving = seen.pictures.find(
       ({ at, place }) => at > restored && place * seconds > waitedAt + 0.05,
     );

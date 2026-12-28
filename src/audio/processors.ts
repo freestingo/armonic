@@ -24,11 +24,13 @@ export type TapeMessage =
 registerProcessor(
   "tape",
   class extends AudioWorkletProcessor {
+    readonly #tape: Tape;
     #isOpen = true;
 
     constructor({ processorOptions }: { processorOptions: Recorded }) {
       super();
       const tape = new Tape(processorOptions, sampleRate);
+      this.#tape = tape;
       this.port.onmessage = ({ data }: MessageEvent<TapeMessage>) => {
         if ("add" in data) {
           tape.add(data.add, data.sides);
@@ -42,13 +44,12 @@ registerProcessor(
           this.#isOpen = false;
         }
       };
-      this.process = (_input, outputs) => {
-        tape.fill(outputs.flat(), currentFrame);
-        return this.#isOpen;
-      };
     }
 
-    process: (inputs: Float32Array[][], outputs: Float32Array[][]) => boolean;
+    process(_inputs: Float32Array[][], outputs: Float32Array[][]) {
+      this.#tape.fill(outputs.flat(), currentFrame);
+      return this.#isOpen;
+    }
   },
 );
 

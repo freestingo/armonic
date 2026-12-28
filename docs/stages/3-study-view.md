@@ -61,6 +61,8 @@ T4 is measured with a recording made for it, whose notes begin clearly. In real 
 
 W1 is measured without a slow connection in between.
 
+For T7, the test imitates what a browser does to a hidden tab, because the browser for the tests never hides one. A trial with a really hidden tab in Chrome showed the same on 28 December 2026.
+
 In W2, the song goes on for as long as there's sound left, which can be half a minute. Then it waits, and goes on by itself as soon as it can.
 
 Only files in the FLAC format can be cut into pieces without losing anything. For a mix, the laptop has always made them. From the second PR on, it also saves solo piano that way. Solo piano that was done before goes through the laptop once more. That happens by itself.
