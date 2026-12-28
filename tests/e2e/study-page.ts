@@ -121,7 +121,7 @@ export async function pointAt(page: Page, share: number) {
   await page.mouse.move(x, y, { steps: 5 });
 }
 
-type Picture = {
+export type Picture = {
   /** The time of this picture, like `Date.now()`. */
   at: number;
   /** How far the lower edge of each note is above the keys, and where its middle is. */
@@ -200,20 +200,33 @@ export class Seen {
     };
   }
 
-  /** How a key was lit, one state after the other, with the times when each began and ended. */
+  /** How a key was lit, one state after the other. */
   lights(name: string) {
-    const states: { light: string; from: number; to: number }[] = [];
-    this.pictures.forEach(({ at, lights }, i) => {
+    return this.pictures.flatMap(({ lights }, i) => {
       const light = lights[name];
-      const latest = states.at(-1);
-      if (latest && latest.to === Number.POSITIVE_INFINITY && latest.light !== light) {
-        latest.to = at;
-      }
-      if (light && this.pictures[i - 1]?.lights[name] !== light) {
-        states.push({ light, from: at, to: Number.POSITIVE_INFINITY });
-      }
+      return light && this.pictures[i - 1]?.lights[name] !== light ? [light] : [];
     });
-    return states;
+  }
+
+  /**
+   * Every picture that shows something wrong. `states` says what has to be visible from which second
+   * of the song on, and `time` turns the time of a picture into such a second. Within 50 ms of a
+   * change, a picture may show what was there before, or what comes next.
+   *
+   * This judges the pictures, and not when something changes. If a slow computer doesn't draw any
+   * at that moment, nobody can see the change either.
+   */
+  wrong<State>(
+    shown: (picture: Picture) => State,
+    states: [from: number, state: State][],
+    time: (at: number) => number,
+  ) {
+    const stateAt = (second: number) => states.findLast(([from]) => from <= second)?.[1];
+    return this.pictures.flatMap((picture) => {
+      const [second, state] = [time(picture.at), shown(picture)];
+      const right = [-0.05, 0, 0.05].map((around) => stateAt(second + around));
+      return right.includes(state) ? [] : [{ second, state }];
+    });
   }
 
   /**
@@ -242,14 +255,6 @@ export class Seen {
       const share = (place - before.place) / (now.place - before.place);
       return [before.at + (now.at - before.at) * share];
     });
-  }
-
-  /** From when to when the pedal was shown as down. */
-  pedal() {
-    const changes = this.pictures.filter(
-      ({ pedal }, i) => pedal !== (this.pictures[i - 1]?.pedal ?? false),
-    );
-    return changes.map(({ at }) => at);
   }
 }
 

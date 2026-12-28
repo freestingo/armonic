@@ -173,7 +173,7 @@ test("The keyboard only shows the part that the song uses, so that its keys are 
   for (const name of names) {
     const { x } = await middleOf(key(page, name));
     expect(Math.abs(seen.arrival(name).middle - x), `${name} and its key`).toBeLessThan(1.5);
-    expect(seen.lights(name).map(({ light }) => light)).toContain("held");
+    expect(seen.lights(name)).toContain("held");
   }
 
   await openSong(page, armonic, "All of them", { notes: tune("A0 C8", [1, 2]), seconds: 4 });

@@ -13,6 +13,7 @@ import {
   jumpTo,
   keyboard,
   openSong,
+  type Picture,
   place,
   pointAt,
   pointIn,
@@ -81,18 +82,26 @@ test("While a key is held, it's lit. If its note rings on because of the pedal, 
     const began = heard.onset(at - 300, at + 300) + heard.latency - start * 1000;
     return (at: number) => (at - began) / 1000;
   };
-  const lights = (name: string, start: number) => {
-    const time = inSong(name, start);
-    return seen.lights(name).map(({ light, from, to }) => [light, time(from), time(to)]);
+  const before = Number.NEGATIVE_INFINITY;
+  const expectLights = (name: string, start: number, ...lit: [number, string | undefined][]) => {
+    expect(seen.lights(name)).toEqual(lit.flatMap(([, light]) => light ?? []));
+    const shown = ({ lights }: Picture) => lights[name];
+    const wrong = seen.wrong(shown, [[before, undefined], ...lit], inSong(name, start));
+    expect(wrong, `pictures with the wrong light on ${name}`).toEqual([]);
   };
-  const about = (seconds: number) => expect.closeTo(seconds, 1);
-  expect(lights("E4", 1)).toEqual([["held", about(1), about(2)]]);
-  expect(lights("C4", 3)).toEqual([
-    ["held", about(3), about(3.8)],
-    ["ringing", about(3.8), about(5.4)],
-  ]);
-  expect(lights("G4", 6.2)).toEqual([["held", about(6.2), about(7)]]);
-  expect(seen.pedal().map(inSong("C4", 3))).toEqual([about(2.6), about(5.4)]);
+  expectLights("E4", 1, [1, "held"], [2, undefined]);
+  expectLights("C4", 3, [3, "held"], [3.8, "ringing"], [5.4, undefined]);
+  expectLights("G4", 6.2, [6.2, "held"], [7, undefined]);
+  const wrong = seen.wrong(
+    (picture) => picture.pedal,
+    [
+      [before, false],
+      [2.6, true],
+      [5.4, false],
+    ],
+    inSong("C4", 3),
+  );
+  expect(wrong, "pictures with the wrong pedal").toEqual([]);
 
   // What these states look like. The lower part of a white key has no black ones next to it.
   await expect(button(page, "Play")).toBeVisible();
