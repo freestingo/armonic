@@ -63,12 +63,35 @@
   box-shadow: 0 2px 3px oklch(0 0 0 / 0.45);
 }
 
-.white-key[aria-pressed="true"],
-.black-key[aria-pressed="true"] {
+.white-key[data-light="ringing"] {
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-primary) 42%, oklch(0.95 0.004 230)),
+    color-mix(in srgb, var(--color-primary) 30%, white)
+  );
+}
+
+.black-key[data-light="ringing"] {
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-primary) 45%, oklch(0.25 0.008 235)),
+    color-mix(in srgb, var(--color-primary) 40%, oklch(0.22 0.008 235))
+  );
+}
+
+.keyboard > :is([data-light="held"], [aria-pressed="true"]) {
   background: linear-gradient(
     color-mix(in oklch, var(--color-primary), black 18%),
     var(--color-primary)
   );
+}
+
+.key-name {
+  position: absolute;
+  inset: auto 0 0.4rem;
+  color: oklch(0.42 0.01 235);
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
 }
 
 .keyboard:disabled > * {
@@ -85,6 +108,45 @@
   color: var(--color-primary-foreground);
   padding: 0.0625rem 0.625rem;
   font-weight: 600;
+}
+
+/* The falling notes. Only whole parts move, which the browser does without drawing them again. */
+.falling-part {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.falling-note,
+.falling-tail,
+.falling-pedal {
+  position: absolute;
+}
+
+.falling-note {
+  min-height: 4px;
+  /* Leaves a gap to the next key, and to the next note on the same key. */
+  border: solid transparent;
+  border-width: 1px 1px 0;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--color-primary) var(--strength), var(--color-background))
+    padding-box;
+  pointer-events: auto;
+}
+
+/* How long a note rings on after its key was let go. */
+.falling-tail {
+  background:
+    linear-gradient(var(--color-primary), var(--color-primary)) center / 6px 100% no-repeat;
+  opacity: 0.25;
+}
+
+.falling-pedal {
+  inset-inline: 0;
+  border: solid color-mix(in oklab, var(--color-foreground) 14%, transparent);
+  border-width: 1px 0;
+  background: color-mix(in oklab, var(--color-foreground) 5%, transparent);
 }
 
 progress {

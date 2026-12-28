@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiSongsRouteImport } from './routes/api/songs'
+import { Route as SongsIdRouteImport } from './routes/songs.$id'
 import { Route as ApiLaptopSplatRouteImport } from './routes/api/laptop.$'
 import { Route as ApiSongsIdWhatRouteImport } from './routes/api/songs.$id.$what'
 
@@ -36,6 +37,11 @@ const ApiSongsRoute = ApiSongsRouteImport.update({
   path: '/api/songs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SongsIdRoute = SongsIdRouteImport.update({
+  id: '/songs/$id',
+  path: '/songs/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLaptopSplatRoute = ApiLaptopSplatRouteImport.update({
   id: '/api/laptop/$',
   path: '/api/laptop/$',
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/songs': typeof ApiSongsRouteWithChildren
+  '/songs/$id': typeof SongsIdRoute
   '/api/laptop/$': typeof ApiLaptopSplatRoute
   '/api/songs/$id/$what': typeof ApiSongsIdWhatRoute
 }
@@ -60,6 +67,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/songs': typeof ApiSongsRouteWithChildren
+  '/songs/$id': typeof SongsIdRoute
   '/api/laptop/$': typeof ApiLaptopSplatRoute
   '/api/songs/$id/$what': typeof ApiSongsIdWhatRoute
 }
@@ -69,6 +77,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/songs': typeof ApiSongsRouteWithChildren
+  '/songs/$id': typeof SongsIdRoute
   '/api/laptop/$': typeof ApiLaptopSplatRoute
   '/api/songs/$id/$what': typeof ApiSongsIdWhatRoute
 }
@@ -79,6 +88,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/health'
     | '/api/songs'
+    | '/songs/$id'
     | '/api/laptop/$'
     | '/api/songs/$id/$what'
   fileRoutesByTo: FileRoutesByTo
@@ -87,6 +97,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/health'
     | '/api/songs'
+    | '/songs/$id'
     | '/api/laptop/$'
     | '/api/songs/$id/$what'
   id:
@@ -95,6 +106,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/health'
     | '/api/songs'
+    | '/songs/$id'
     | '/api/laptop/$'
     | '/api/songs/$id/$what'
   fileRoutesById: FileRoutesById
@@ -104,6 +116,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiSongsRoute: typeof ApiSongsRouteWithChildren
+  SongsIdRoute: typeof SongsIdRoute
   ApiLaptopSplatRoute: typeof ApiLaptopSplatRoute
 }
 
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/api/songs'
       fullPath: '/api/songs'
       preLoaderRoute: typeof ApiSongsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/songs/$id': {
+      id: '/songs/$id'
+      path: '/songs/$id'
+      fullPath: '/songs/$id'
+      preLoaderRoute: typeof SongsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/laptop/$': {
@@ -171,6 +191,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiSongsRoute: ApiSongsRouteWithChildren,
+  SongsIdRoute: SongsIdRoute,
   ApiLaptopSplatRoute: ApiLaptopSplatRoute,
 }
 export const routeTree = rootRouteImport

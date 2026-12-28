@@ -17,6 +17,10 @@ export const getLibrary = createServerFn({ method: "GET" }).handler(async () => 
   return { songs, folder: folderState, laptop: processing.laptop() };
 });
 
+export const getSong = createServerFn({ method: "GET" })
+  .validator(text)
+  .handler(({ data }) => armonic().library.song(data));
+
 export const tryAgain = createServerFn({ method: "POST" })
   .validator(text)
   .handler(({ data }) => armonic().library.setProblem(data, null));

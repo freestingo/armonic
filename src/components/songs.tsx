@@ -6,7 +6,7 @@ import { DeleteSong } from "~/components/delete-song";
 import { Downloads } from "~/components/downloads";
 import { Notice } from "~/components/notice";
 import { Player } from "~/components/player";
-import { Button } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
 import { Progress } from "~/components/ui/progress";
 import type { FolderState } from "~/server/audio-folder";
 import { getLibrary, tryAgain } from "~/server/library.functions";
@@ -95,6 +95,11 @@ function SongRow({ song, laptop, refresh }: { song: Song; laptop: Laptop; refres
         >
           Try again
         </Button>
+      )}
+      {status.kind === "done" && (
+        <Link to="/songs/$id" params={{ id: song.id }} className={buttonVariants()}>
+          Open
+        </Link>
       )}
       <Button
         variant="outline"

@@ -3,8 +3,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { SettingsIcon } from "lucide-react";
 import { Notice } from "~/components/notice";
 import { PianoKeyboard } from "~/components/piano-keyboard";
+import { PianoStatus } from "~/components/piano-status";
 import { Songs } from "~/components/songs";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import { fromServer } from "~/from-server";
 import { usePiano } from "~/piano/use-piano";
 import { getLibrary } from "~/server/library.functions";
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { version, failedUpdate, library } = Route.useLoaderData();
-  const { state, retry } = usePiano();
+  const piano = usePiano();
   return (
     <main className="flex h-dvh min-h-112 flex-col">
       <header className="flex items-center justify-between gap-6 px-6 py-4">
@@ -51,29 +52,18 @@ function Home() {
         </div>
       )}
       <Songs {...library} />
-      <PianoKeyboard piano={state.status === "ready" ? state.piano : undefined}>
-        {state.status === "loading" && (
-          <>
-            <p role="status">Getting the piano ready…</p>
-            <progress aria-label="Piano sounds loaded" value={state.share} max={1} />
-          </>
-        )}
-        {state.status === "failed" && (
-          <>
-            <p role="alert">
-              The piano sounds couldn't be loaded. Check your connection to Armonic.
+      <div className="group">
+        {/* This stays away for a moment after every note, or it would flicker while someone plays. */}
+        <div className="flex h-11 items-center justify-center gap-3 px-6 text-sm transition-opacity delay-1500 duration-500 group-has-[[aria-pressed=true]]:opacity-0 group-has-[[aria-pressed=true]]:delay-0 group-has-[[aria-pressed=true]]:duration-0">
+          <PianoStatus {...piano} />
+          {piano.state.status === "ready" && (
+            <p className="truncate text-muted-foreground">
+              Click a key to hear it. The closer to its front edge, the louder it plays.
             </p>
-            <Button variant="outline" size="sm" onClick={retry}>
-              Try again
-            </Button>
-          </>
-        )}
-        {state.status === "ready" && (
-          <p className="truncate text-muted-foreground">
-            Click a key to hear it. The closer to its front edge, the louder it plays.
-          </p>
-        )}
-      </PianoKeyboard>
+          )}
+        </div>
+        <PianoKeyboard piano={piano.state.status === "ready" ? piano.state.piano : undefined} />
+      </div>
     </main>
   );
 }

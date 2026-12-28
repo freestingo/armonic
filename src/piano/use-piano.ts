@@ -1,47 +1,64 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { audioClock } from "~/audio/clock";
 import { Piano } from "./piano";
 
 export type PianoState =
   { status: "loading"; share: number } | { status: "ready"; piano: Piano } | { status: "failed" };
 
-/** Loads the piano when the page opens, and again when `retry` is called. */
-export function usePiano() {
-  const [state, setState] = useState<PianoState>({ status: "loading", share: 0 });
-  const [attempt, setAttempt] = useState(0);
+// There's one piano for all pages. Its recordings stay, so that the next page can play at once.
+let state: PianoState = { status: "loading", share: 0 };
+let loading = false;
+const listeners = new Set<() => void>();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt has to load again
-  useEffect(() => {
-    const abort = new AbortController();
-    const context = audioClock();
-    const output = new GainNode(context, { gain: 0.8 });
-    output.connect(context.destination);
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
-    setState({ status: "loading", share: 0 });
-    Piano.load({
+function change(next: PianoState) {
+  state = next;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+async function load() {
+  if (loading || state.status === "ready") {
+    return;
+  }
+  loading = true;
+  change({ status: "loading", share: 0 });
+  const abort = new AbortController();
+  const context = audioClock();
+  const output = new GainNode(context, { gain: 0.8 });
+  output.connect(context.destination);
+  try {
+    const piano = await Piano.load({
       context,
       output,
       signal: abort.signal,
       onProgress: (share) => {
         if (!abort.signal.aborted) {
-          setState({ status: "loading", share });
+          change({ status: "loading", share });
         }
       },
-    }).then(
-      (piano) => !abort.signal.aborted && setState({ status: "ready", piano }),
-      () => {
-        if (!abort.signal.aborted) {
-          abort.abort();
-          setState({ status: "failed" });
-        }
-      },
-    );
-    return () => {
-      abort.abort();
-      output.disconnect();
-    };
-  }, [attempt]);
+    });
+    change({ status: "ready", piano });
+  } catch {
+    abort.abort();
+    output.disconnect();
+    change({ status: "failed" });
+  }
+  loading = false;
+}
 
-  const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
-  return { state, retry };
+/** The piano, which starts loading when the first page needs it, and again when `retry` is called. */
+export function usePiano() {
+  const current = useSyncExternalStore(subscribe, () => state);
+  useEffect(() => {
+    void load();
+  }, []);
+  return { state: current, retry: () => void load() };
 }

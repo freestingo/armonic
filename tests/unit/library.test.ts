@@ -56,6 +56,14 @@ describe("adding a song", () => {
     expect(await readFile(join(root, "stems", first, "original.mp3"))).toEqual(prelude);
   });
 
+  it("can be found by its number, but without where its files are", async () => {
+    const added = await addPrelude();
+    const [listed] = await library.songs();
+    expect(await library.song(added)).toEqual(listed);
+    expect(listed).not.toHaveProperty("folder");
+    expect(await library.song("0123456789ab")).toBeUndefined();
+  });
+
   it("leaves nothing behind if Armonic doesn't take the file", async () => {
     expect(await add(Buffer.from("Milk, eggs"))).toMatchObject({ because: "file" });
     expect(await library.songs()).toEqual([]);

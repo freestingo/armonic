@@ -4,6 +4,7 @@ import { look } from "./film";
 import { standInLaptop } from "./laptop";
 import { key, openPiano, pressAndHold } from "./piano-page";
 import { pickFile, prelude, song } from "./songs-page";
+import { button, songPast } from "./study-page";
 
 // Shown on every PR, so that you can see and hear that the main features still work.
 // Every new feature gets a short moment here. It may last a minute at most.
@@ -30,6 +31,13 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   await expect(song(page, "Prelude (MP3)")).toContainText("Done");
   await look(page);
 
+  await song(page, "Prelude (MP3)").getByRole("link", { name: "Open" }).click();
+  await button(page, "Play").click();
+  await songPast(page, 6.6, 7.4);
+  const studied = Date.now();
+  await page.getByRole("link", { name: "Songs" }).click();
+  await expect(key(page, "C4")).toBeEnabled();
+
   // The first bars of Bach's Prelude in C major, played softly and then louder.
   const bars = ["C4 E4 G4 C5 E5 G4 C5 E5", "C4 D4 A4 D5 F5 A4 D5 F5", "B3 D4 G4 D5 F5 G4 D5 F5"];
   const notes = [...bars, "C4 E4 G4 C5 E5"].join(" ").split(" ");
@@ -41,6 +49,7 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   }
 
   const heard = await sound.heard();
+  expect(heard.level(studied - 5000, studied)).toBeGreaterThan(-40);
   for (const pressed of heard.presses.slice(-notes.length)) {
     expect(heard.level(pressed + 40, pressed + 160)).toBeGreaterThan(-50);
   }

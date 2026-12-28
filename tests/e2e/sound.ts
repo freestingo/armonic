@@ -7,6 +7,7 @@ type Tap = {
   right: string;
   presses: number[];
   delays: number[];
+  latency: number;
 };
 
 /**
@@ -39,6 +40,11 @@ export class Heard {
   readonly presses: number[];
   /** How long after each press a sound began, in milliseconds. Not a number if it wasn't silent before. */
   readonly delays: number[];
+  /**
+   * The browser prepares its sound a little ahead. This is how many milliseconds later than the
+   * times here someone hears it.
+   */
+  readonly latency: number;
 
   constructor(tap: Tap) {
     const decode = (text: string) =>
@@ -49,6 +55,17 @@ export class Heard {
     this.right = decode(tap.right);
     this.presses = tap.presses;
     this.delays = tap.delays;
+    this.latency = tap.latency;
+  }
+
+  /** When a sound begins between these times. What still rings from before doesn't count. */
+  onset(from: number, to: number) {
+    const part = this.#part(from, to);
+    const loudest = (sound: Float32Array) =>
+      sound.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    const before = loudest(part.subarray(0, this.rate * 0.05));
+    const index = part.findIndex((value) => Math.abs(value) > Math.max(0.0015, before * 3));
+    return index < 0 ? Number.NaN : from + (index / this.rate) * 1000;
   }
 
   /** Loudness in decibels. 0 is as loud as possible, and below -70 is silence. */
@@ -251,6 +268,15 @@ function tapEveryOutput() {
         position += 128;
         return position - 128;
       });
+      // The browser knows when which moment of the sound comes out of the speakers.
+      const { contextTime = 0, performanceTime = 0 } =
+        (latest as AudioContext | undefined)?.getOutputTimestamp() ?? {};
+      const madeAt = startedAt + ((positions.at(-1) ?? 0) / rate) * 1000;
+      const heardAt =
+        performance.timeOrigin +
+        performanceTime +
+        ((blocks.at(-1)?.time ?? 0) - contextTime) * 1000;
+      const latency = performanceTime > 0 ? heardAt - madeAt : 0;
       const join = (side: "left" | "right") => {
         const all = new Float32Array(position);
         blocks.forEach((block, i) => {
@@ -270,6 +296,7 @@ function tapEveryOutput() {
         right: join("right"),
         presses: presses.map(({ at }) => at),
         delays: presses.map(delayAfter),
+        latency,
       };
     },
   };

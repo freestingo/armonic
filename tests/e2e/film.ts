@@ -74,7 +74,8 @@ export async function filmTest(
   await writeFile(`${scene}.wav`, heard.toWav());
   const about = {
     title: testInfo.title,
-    soundStartsAfter: heard.startedAt - firstFrame,
+    // Browsers prepare their sound ahead. In the film, it comes when someone would have heard it.
+    soundStartsAfter: heard.startedAt + heard.latency - firstFrame,
     faster: {
       speed: SPEED,
       waits: waits.map(({ from, to }) => ({ from: from - firstFrame, to: to - firstFrame })),
