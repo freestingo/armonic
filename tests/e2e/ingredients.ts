@@ -61,8 +61,10 @@ export function volumesOf(
   sounds: Sound[],
   { heard, began, from, to }: Part & { heard: Heard; began: number },
 ) {
-  const all = heard.mono(began + from * 1000, began + to * 1000);
+  // It counts whole samples. If a part began between two of them, a time on the clock wouldn't be
+  // exact enough to always end up at the same one as the recordings.
   const first = Math.round(from * heard.rate);
+  const all = heard.mono(began + (first / heard.rate) * 1000, began + to * 1000);
   const parts = sounds.map((sound) => sound.subarray(first, first + all.length));
   const together = (a: Sound, b: Sound) =>
     a.reduce((sum, value, i) => sum + value * (b[i] ?? 0), 0);
