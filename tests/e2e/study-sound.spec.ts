@@ -14,6 +14,7 @@ import {
   jumpTo,
   openSong,
   place,
+  Seen,
   setVolume,
   slider,
   sliders,
@@ -332,9 +333,10 @@ test("When I switch to another tab, the music goes on without stumbling. When I 
     melody,
     Array.from({ length: 118 }, (_, i) => 0.5 + i / 2),
   );
-  const names = ["C4", "E4", "G4", "B4"];
+  // No name comes back while the last note with it may still be on the page.
+  const names = "C4 E4 G4 B4 A4 F4 D4 G3".split(" ");
   const starts = Array.from({ length: 28 }, (_, i) => 1.5 + 2 * i);
-  const notes = starts.flatMap((start, i) => tune(names[i % 4] ?? "", [start], 0.3));
+  const notes = starts.flatMap((start, i) => tune(names[i % 8] ?? "", [start], 0.3));
   const rate = 44_100;
   const original = writeFlac([musicBox(recorded, seconds, rate)], rate);
   await openSong(page, armonic, "Behind another tab", { notes, seconds, recording: { original } });
@@ -379,6 +381,11 @@ test("When I switch to another tab, the music goes on without stumbling. When I 
     const inSong = (at - heard.latency - began) / 1000;
     expect(Math.abs(place * seconds - inSong), "the place on the strip").toBeLessThan(0.1);
   }
+  // The next note falls as usual, and touches its key when someone hears it.
+  const audible = (start: number) => began + start * 1000 + heard.latency;
+  const next = starts.findIndex((start) => audible(start) > back + 500);
+  const arrived = new Seen(visible).arrival(names[next % 8] ?? "").at;
+  expect(Math.abs(arrived - audible(starts[next] ?? 0)), "the next note").toBeLessThan(40);
 });
 
 /** Counts the pieces of sound that have arrived, and their bytes. */
