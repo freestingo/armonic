@@ -11,6 +11,9 @@ const KNOWN = { ...readMidi(readFileSync("tests/songs/known.mid")), seconds: 10 
 const recorded = (name: string) => readFileSync(`tests/songs/known-${name}.flac`);
 const MIX = { ...KNOWN, recording: { backing: recorded("backing"), piano: recorded("piano") } };
 
+// GitHub runs it on Linux. On Windows, no song would even open.
+test.skip(process.platform === "win32", "Playwright's WebKit for Windows can't play any sound");
+
 test("Every PR also opens Armonic at the size of a phone in WebKit, the engine of Safari", async ({
   page,
   armonic,

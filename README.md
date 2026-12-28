@@ -27,7 +27,7 @@ pnpm image       # builds the Docker image
 pnpm test:e2e    # tests that image in two browsers
 ```
 
-The first time, `pnpm exec playwright install chromium webkit` gets these two browsers.
+The first time, `pnpm exec playwright install chromium webkit` gets these two browsers. WebKit can't play any sound on Windows, so its test only runs on Linux and macOS, and on GitHub for every PR.
 
 The worker that isolates the piano and writes down its notes is a Python program in `worker/`. It has its own commands, which only need Docker:
 
