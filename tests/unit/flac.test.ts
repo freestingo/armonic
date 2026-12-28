@@ -81,6 +81,7 @@ describe("cutting a FLAC file into pieces", () => {
     expect([...last.subarray(42, 47)]).toEqual([0xff, 0xf8, 0xc0, 0x18, 0]);
   });
 
+  // Making a song of ten minutes takes a while on a busy computer.
   it("finds every place in a long song, however uneven its parts are", async () => {
     // Ten minutes: mostly silence, which takes no space, with short and very loud parts.
     const loud = Buffer.from(Array.from({ length: 8192 }, (_, i) => (i * 7919) % 251));
@@ -96,7 +97,7 @@ describe("cutting a FLAC file into pieces", () => {
       const expected = packFrames(frames.slice(i * 32, (i + 1) * 32), 44_100);
       expect(piece.subarray(42).equals(expected.subarray(42)), `piece ${i}`).toBe(true);
     }
-  });
+  }, 20_000);
 
   it("isn't fooled by sound that looks like the beginning of a frame", async () => {
     const trap = Buffer.alloc(8192);

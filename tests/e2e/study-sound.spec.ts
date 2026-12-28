@@ -308,12 +308,8 @@ test("The original and the MIDI piano sound at the same moment, also after pausi
   for (const { clicked, place, until } of played) {
     // On a busy computer, a click takes a while. So this looks for the moment when it played on.
     const about = clicked + 150 - place * 1000;
-    const { at: began } = beginningOf(recording, {
-      heard: clicks,
-      from: place,
-      to: place + 2.5,
-      about,
-    });
+    const part = { from: place, to: place + 2.5, within: 2000 };
+    const { at: began } = beginningOf(recording, { heard: clicks, ...part, about });
     const complete = starts
       .filter((start) => start > place + 0.25)
       .map((start) => began + start * 1000)
@@ -523,8 +519,9 @@ test.describe("on a bad connection", () => {
     await caption(page, "The connection breaks. What's already here goes on");
     connection.cut();
     // That saves some time until the end of what's here.
-    const jump = 20 - (await place(page, seconds));
+    const [before, clicked] = [await place(page, seconds), Date.now()];
     await jumpTo(page, 20 / seconds);
+    const took = (Date.now() - clicked) / 1000;
     await songPast(page, 22, seconds);
     const reason = page.getByText("The connection to Armonic is broken");
     await expect(reason).toHaveCount(0);
@@ -542,15 +539,18 @@ test.describe("on a bad connection", () => {
     await songPast(page, waitedAt + 3, seconds);
     await expect(reason).toHaveCount(0);
     const [seen, heard] = [await read(), await sound.heard()];
-    // On the screen, the song only jumped when I wanted it to.
-    expect(seen.jumps(seconds)).toEqual([expect.closeTo(jump, 0)]);
+    // On the screen, the song only jumped when I wanted it to. It played on until the click worked.
+    const [jump = 0, ...others] = seen.jumps(seconds);
+    expect(others).toEqual([]);
+    expect(jump).toBeLessThan(20 - before + 0.5);
+    expect(jump).toBeGreaterThan(20 - before - took - 0.5);
     const moving = seen.pictures.find(
       ({ at, place }) => at > restored && place * seconds > waitedAt + 0.05,
     );
     // And what can be heard is at the same place.
     const recording = musicBox(notes, seconds, heard.rate);
     const part = { from: waitedAt + 0.5, to: waitedAt + 2.5 };
-    const expected = (moving?.at ?? 0) - waitedAt * 1000;
+    const expected = moving ? moving.at - moving.place * seconds * 1000 : 0;
     const { at, likeness } = beginningOf(recording, { heard, ...part, about: expected });
     expect(likeness).toBeGreaterThan(0.3);
     expect(Math.abs(at + heard.latency - expected), "in milliseconds").toBeLessThan(150);
