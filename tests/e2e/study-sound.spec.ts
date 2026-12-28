@@ -85,16 +85,18 @@ test("I can set the volume of the backing track, the isolated piano and the MIDI
   await setVolume(page, "MIDI piano", 0.6);
   expect(await Promise.all(IN_MIX.map((name) => volumeOf(page, name)))).toEqual([100, 0, 60]);
   await caption(page, "First without the isolated piano, to get to know the MIDI piano");
-  const clickedFirst = await playUntil(page, 7.5);
+  const clickedFirst = await playToTheEnd(page);
   const without = await sound.heard();
   const [band, isolated] = await openFiles(page, [BAND, PIANO], without.rate);
   if (!band || !isolated) {
     throw new Error("The files can't be opened");
   }
   // At the top, the band sounds exactly like its file. Without it, only the MIDI piano is left.
-  const whole = { heard: without, from: 0.1, to: 7 };
-  const firstBegan = beginningOf(band, { ...whole, about: clickedFirst + 200 }).at;
-  const midi = without.without([band], firstBegan).mono(firstBegan, firstBegan + 7400);
+  const early = { from: 0.1, to: 1.4 };
+  const firstBegan = beginningOf(band, { heard: without, ...early, about: clickedFirst + 200 }).at;
+  const midi = without
+    .without([band], firstBegan)
+    .mono(firstBegan, firstBegan + MIX.seconds * 1000);
 
   await setVolume(page, "Backing track", 0.6);
   await setVolume(page, "Isolated piano", 0.6);
@@ -111,7 +113,6 @@ test("I can set the volume of the backing track, the isolated piano and the MIDI
   }
   const over = Date.now();
   const heard = await sound.heard();
-  const early = { from: 0.1, to: 1.4 };
   const began = beginningOf(band, { heard, ...early, about: clicked + 200 }).at;
   const all = [band, isolated, midi];
   const between = (from = began, to = over) => {
