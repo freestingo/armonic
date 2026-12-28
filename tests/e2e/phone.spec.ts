@@ -8,6 +8,7 @@ import { silentFlac } from "./flac";
 import { standInLaptop } from "./laptop";
 import { type Note, readMidi, tune } from "./midi";
 import {
+  BOTH_WAYS,
   boxOf,
   expectToFit,
   LARGEST_SIDEWAYS,
@@ -326,7 +327,7 @@ test("A tap on the falling notes pauses the song, and another one goes on. When 
 });
 
 test.describe("upright", () => {
-  test.use({ viewport: UPRIGHT });
+  test.use({ viewport: UPRIGHT, filmSize: BOTH_WAYS });
 
   test("When I hold my phone upright, the study view fits on it too, with everything in it", async ({
     page,

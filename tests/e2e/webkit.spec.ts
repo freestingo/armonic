@@ -3,7 +3,16 @@ import { keyName } from "../../src/piano/keys";
 import { expect, test } from "./armonic";
 import { look } from "./film";
 import { readMidi } from "./midi";
-import { boxOf, expectToFit, middleOf, notes, SIDEWAYS, UPRIGHT, whiteKeys } from "./phone-page";
+import {
+  BOTH_WAYS,
+  boxOf,
+  expectToFit,
+  middleOf,
+  notes,
+  SIDEWAYS,
+  UPRIGHT,
+  whiteKeys,
+} from "./phone-page";
 import { key } from "./piano-page";
 import { button, openSong, place, songPast, watch } from "./study-page";
 
@@ -13,6 +22,7 @@ const MIX = { ...KNOWN, recording: { backing: recorded("backing"), piano: record
 
 // GitHub runs it on Linux. On Windows, no song would even open.
 test.skip(process.platform === "win32", "Playwright's WebKit for Windows can't play any sound");
+test.use({ filmSize: BOTH_WAYS });
 
 test("Every PR also opens Armonic at the size of a phone in WebKit, the engine of Safari", async ({
   page,

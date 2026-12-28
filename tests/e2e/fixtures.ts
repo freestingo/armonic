@@ -8,6 +8,8 @@ type Fixtures = {
   noHiddenProblems: undefined;
   /** Hears what the page plays. */
   sound: Awaited<ReturnType<typeof listenTo>>;
+  /** How large the film is, for a test that changes the size of the page. */
+  filmSize: { width: number; height: number } | undefined;
   film: undefined;
 };
 
@@ -20,10 +22,11 @@ export const test = base.extend<Fixtures>({
   sound: async ({ page }, use) => {
     await use(await listenTo(page));
   },
+  filmSize: [undefined, { option: true }],
   film: [
-    async ({ page, sound }, use, testInfo) => {
+    async ({ page, sound, filmSize }, use, testInfo) => {
       if (FILMING) {
-        await filmTest(page, sound, testInfo, () => use(undefined));
+        await filmTest(page, sound, testInfo, () => use(undefined), filmSize);
       } else {
         await use(undefined);
       }

@@ -9,6 +9,8 @@ export const SMALLER_SIDEWAYS = { width: 712, height: 327 };
 export const LARGEST_SIDEWAYS = { width: 956, height: 440 };
 export const UPRIGHT = { width: 390, height: 664 };
 export const SMALLER_UPRIGHT = { width: 375, height: 629 };
+/** For the film: a phone that gets turned has space in it both ways. */
+export const BOTH_WAYS = { width: SIDEWAYS.width, height: UPRIGHT.height };
 
 export const notes = (page: Page) => page.getByTestId("notes");
 /** Everything in the study view that has to be there, apart from the keys. */
