@@ -84,6 +84,7 @@ Accuracy matters more than speed. Processing may take hours.
 
 - The laptop comes first. The phone, in landscape, follows in stage 4.
 - Everything that makes sound runs off one audio clock. In the listening test, separate players drifted up to 128 ms apart, which sounds like doubled notes. The target is to keep the original and the MIDI within 20 ms of each other at every speed, checked by a test.
+- The picture follows what can be heard, and not what the browser is preparing. On a laptop, that's about 50 ms later, and more with wireless headphones.
 - Armonic plays the piano with its own small player. The candidate for changing speed is `signalsmith-stretch` (MIT).
 - The samples are the Splendid Grand Piano: public domain, four velocity layers. Armonic uses 116 of its recordings, one for about every third key, which are 11 MB to load and take about 300 MB of memory. All of them would have taken over 500 MB. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
 - Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together.

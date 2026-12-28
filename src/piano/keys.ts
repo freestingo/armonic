@@ -12,6 +12,9 @@ const BLACK_SHIFT: Record<string, number> = { "C♯": -0.1, "D♯": 0.1, "F♯":
 
 export const KEYS: Key[] = buildKeys();
 
+/** The keys that people look for first to find their way. */
+export const isC = ({ midi }: Key) => midi % 12 === 0;
+
 export function keyName(midi: number): string {
   return `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 }

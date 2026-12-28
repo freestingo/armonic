@@ -6,7 +6,7 @@ import { DeleteSong } from "~/components/delete-song";
 import { Downloads } from "~/components/downloads";
 import { Notice } from "~/components/notice";
 import { Player } from "~/components/player";
-import { Button } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
 import { Progress } from "~/components/ui/progress";
 import type { FolderState } from "~/server/audio-folder";
 import { getLibrary, tryAgain } from "~/server/library.functions";
@@ -73,7 +73,7 @@ function SongRow({ song, laptop, refresh }: { song: Song; laptop: Laptop; refres
   const [listening, setListening] = useState(false);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-48 flex-1">
         <p className="truncate font-medium">{song.title}</p>
         <p className="text-sm text-muted-foreground">
           {song.kind === "mix" ? "Mix" : "Solo piano"} · {clock(song.seconds)} · Added
@@ -83,29 +83,37 @@ function SongRow({ song, laptop, refresh }: { song: Song; laptop: Laptop; refres
         </p>
         <SongStatus status={status} title={song.title} />
       </div>
-      {status.kind === "failed" && (
+      {/* On a phone, the buttons have a line of their own. */}
+      <div className="flex items-center gap-2 sm:gap-4">
+        {status.kind === "failed" && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              // If Armonic can't be reached right now, the button stays.
+              tryAgain({ data: song.id })
+                .then(refresh)
+                .catch(() => {});
+            }}
+          >
+            Try again
+          </Button>
+        )}
+        {status.kind === "done" && (
+          <Link to="/songs/$id" params={{ id: song.id }} className={buttonVariants()}>
+            Open
+          </Link>
+        )}
         <Button
           variant="outline"
-          onClick={() => {
-            // If Armonic can't be reached right now, the button stays.
-            tryAgain({ data: song.id })
-              .then(refresh)
-              .catch(() => {});
-          }}
+          aria-expanded={listening}
+          onClick={() => setListening((before) => !before)}
         >
-          Try again
+          <HeadphonesIcon data-icon="inline-start" />
+          Listen
         </Button>
-      )}
-      <Button
-        variant="outline"
-        aria-expanded={listening}
-        onClick={() => setListening((before) => !before)}
-      >
-        <HeadphonesIcon data-icon="inline-start" />
-        Listen
-      </Button>
-      {status.kind === "done" && <Downloads song={song} />}
-      <DeleteSong song={song} onDeleted={refresh} />
+        {status.kind === "done" && <Downloads song={song} />}
+        <DeleteSong song={song} onDeleted={refresh} />
+      </div>
       {listening && (
         <div className="basis-full">
           <Player song={song} />

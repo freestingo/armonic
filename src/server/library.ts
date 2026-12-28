@@ -23,6 +23,18 @@ type Unfinished = Problem & { because: "step" | "results" };
 
 const UNFINISHED = ".part";
 
+/** What the pages get to know about a song. */
+const FOR_PAGES = {
+  id: songs.id,
+  title: songs.title,
+  kind: songs.kind,
+  seconds: songs.seconds,
+  addedBy: songs.addedBy,
+  addedAt: songs.addedAt,
+  stage: songs.stage,
+  problem: songs.problem,
+};
+
 /** All songs. Each one has a folder of its own, named after its number, for all its files. */
 export class Library {
   readonly #database: Database;
@@ -37,11 +49,13 @@ export class Library {
 
   /** The newest ones first. */
   songs(): Promise<Song[]> {
-    const { id, title, kind, seconds, addedBy, addedAt, stage, problem } = songs;
-    return this.#database
-      .select({ id, title, kind, seconds, addedBy, addedAt, stage, problem })
-      .from(songs)
-      .orderBy(desc(addedAt));
+    return this.#database.select(FOR_PAGES).from(songs).orderBy(desc(songs.addedAt));
+  }
+
+  /** One of them, unless it was deleted. */
+  async song(id: string): Promise<Song | undefined> {
+    const [song] = await this.#database.select(FOR_PAGES).from(songs).where(eq(songs.id, id));
+    return song;
   }
 
   /** Nothing is left of a song that doesn't arrive completely, or that Armonic doesn't take. */

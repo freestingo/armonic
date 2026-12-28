@@ -1,20 +1,20 @@
-import { cn } from "cn";
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { KEYS, type Key, touchFromPosition } from "~/piano/keys";
+import { type PointerEvent, type Ref, useEffect, useRef, useState } from "react";
+import { isC, KEYS, type Key, touchFromPosition } from "~/piano/keys";
 import type { Note, Piano } from "~/piano/piano";
 
 const percent = (share: number) => `${share * 100}%`;
 
 /**
- * The 88 keys. Without a piano they're visible, but can't be played yet. The children are shown
- * above them, where the names of the notes appear while keys are held.
+ * The 88 keys. Without a piano they're visible, but can't be played yet. While keys are held, the
+ * names of their notes appear above them, on top of whatever is there.
  */
 export function PianoKeyboard({
   piano,
-  children,
+  ref,
 }: {
   piano: Piano | undefined;
-  children: ReactNode;
+  /** The element that contains all keys, from the lowest to the highest. */
+  ref?: Ref<HTMLFieldSetElement>;
 }) {
   const sounding = useRef(new Map<number, Note>());
   const [held, setHeld] = useState<ReadonlyMap<number, Key>>(new Map());
@@ -56,31 +56,24 @@ export function PianoKeyboard({
 
   const heldKeys = new Set(held.values());
   return (
-    <div>
-      <div className="relative h-11">
-        {/* This stays away for a moment after every note, or it would flicker while someone plays. */}
-        <div
-          className={cn(
-            "flex h-full items-center justify-center gap-3 px-6 text-sm transition-opacity",
-            heldKeys.size > 0 ? "opacity-0 duration-0" : "delay-1500 duration-500",
-          )}
-        >
-          {children}
-        </div>
-        <div className="pointer-events-none absolute inset-x-3 inset-y-0" aria-live="polite">
-          {[...heldKeys].map((key) => (
-            <span
-              key={key.midi}
-              data-testid="note-name"
-              className="key-label"
-              style={{ left: percent(key.left + key.width / 2) }}
-            >
-              {key.name}
-            </span>
-          ))}
-        </div>
+    <div className="relative">
+      <div
+        className="pointer-events-none absolute inset-x-3 bottom-full z-1 h-11"
+        aria-live="polite"
+      >
+        {[...heldKeys].map((key) => (
+          <span
+            key={key.midi}
+            data-testid="note-name"
+            className="key-label"
+            style={{ left: percent(key.left + key.width / 2) }}
+          >
+            {key.name}
+          </span>
+        ))}
       </div>
       <fieldset
+        ref={ref}
         aria-label="Piano"
         disabled={!piano}
         className="keyboard relative h-[clamp(9rem,26vh,15rem)] touch-none select-none"
@@ -97,7 +90,9 @@ export function PianoKeyboard({
             onPointerDown={(event) => press(event, key)}
             onPointerUp={(event) => letGo(event.pointerId)}
             onPointerCancel={(event) => letGo(event.pointerId)}
-          />
+          >
+            {isC(key) && <span className="key-name">{key.name}</span>}
+          </button>
         ))}
       </fieldset>
     </div>

@@ -17,6 +17,10 @@ const PAGE = "videos/page";
 // The recorder sees the screen a little late, so the sound has to wait for the picture.
 const PICTURE_DELAY = 60;
 
+/** Fits a scene into the film. A page the size of a phone gets space on both sides. */
+const FIT =
+  "scale=1280:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1280:720:-1:-1:0x27272a";
+
 const run = (command, args, options = {}) =>
   execFileSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28, ...options });
 
@@ -71,7 +75,7 @@ function film(titles, output) {
   const parts = scenes.map((scene, i) => {
     const delay = Math.max(0, Math.round(scene.soundStartsAfter + PICTURE_DELAY));
     return (
-      `[${2 * i}:v]${scene.video}fps=30,scale=1280:720:flags=lanczos,setsar=1,format=yuv420p[v${i}];` +
+      `[${2 * i}:v]${scene.video}fps=30,${FIT},setsar=1,format=yuv420p[v${i}];` +
       `[${2 * i + 1}:a]adelay=${delay}:all=1,aresample=48000,apad,atrim=0:${scene.recorded}` +
       `${scene.sound}[a${i}];`
     );

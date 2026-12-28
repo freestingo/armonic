@@ -8,6 +8,7 @@ const SONGS = [
   "**/folder.spec.ts",
   "**/processing.spec.ts",
   "**/safety.spec.ts",
+  "**/study.spec.ts",
   "**/tour.spec.ts",
 ];
 

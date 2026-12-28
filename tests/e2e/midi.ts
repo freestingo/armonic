@@ -1,3 +1,5 @@
+import { KEYS } from "~/piano/keys";
+
 /** All times are in seconds. The velocity says how hard the key was struck, from 1 to 127. */
 export type Note = { key: number; velocity: number; start: number; end: number };
 export type Stretch = { start: number; end: number };
@@ -80,4 +82,58 @@ function readTrack(track: Buffer) {
     at += length;
   }
   return events;
+}
+
+/** Notes with these names, such as "C4 F♯4", which start at these times and are held this long. */
+export function tune(names: string, starts: number[], length = 0.25, velocity = 80): Note[] {
+  return names.split(" ").map((name, i) => {
+    const key = KEYS.find((one) => one.name === name)?.midi;
+    const start = starts[i];
+    if (key === undefined || start === undefined) {
+      throw new Error(`${name} isn't a key, or has no start`);
+    }
+    return { key, velocity, start, end: start + length };
+  });
+}
+
+/** Makes the MIDI file that the laptop would hand in for this music. */
+export function writeMidi({ notes, pedal }: Music): Buffer {
+  const events = [
+    ...notes.flatMap(({ key, velocity, start, end }) => [
+      { at: start, data: [0x90, key, velocity] },
+      { at: end, data: [0x80, key, 0] },
+    ]),
+    ...pedal.flatMap(({ start, end }) => [
+      { at: start, data: [0xb0, 64, 127] },
+      { at: end, data: [0xb0, 64, 0] },
+    ]),
+  ].sort((a, b) => a.at - b.at || (a.data[0] ?? 0) - (b.data[0] ?? 0));
+  const track: number[] = [];
+  let before = 0;
+  for (const { at, data } of events) {
+    // Without a tempo, a quarter note lasts half a second.
+    const tick = Math.round(at * 2 * TICKS);
+    track.push(...inPieces(tick - before), ...data);
+    before = tick;
+  }
+  track.push(0, 0xff, 0x2f, 0);
+  const head = Buffer.alloc(22);
+  head.write("MThd", 0);
+  head.writeUInt32BE(6, 4);
+  head.writeUInt16BE(1, 10);
+  head.writeUInt16BE(TICKS, 12);
+  head.write("MTrk", 14);
+  head.writeUInt32BE(track.length, 18);
+  return Buffer.concat([head, Buffer.from(track)]);
+}
+
+const TICKS = 960;
+
+/** The reverse of `number` above. */
+function inPieces(value: number): number[] {
+  const bytes = [value & 0x7f];
+  for (let rest = value >> 7; rest > 0; rest >>= 7) {
+    bytes.unshift((rest & 0x7f) | 0x80);
+  }
+  return bytes;
 }
