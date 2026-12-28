@@ -16,9 +16,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { audioClock } from "~/audio/clock";
+import { audioClock, whenSilenced } from "~/audio/clock";
 import { Mixer } from "~/audio/mixer";
-import { type Recorded, Recording, type Trouble } from "~/audio/recording";
+import { type Recorded, Recording, sparingSupply, type Trouble } from "~/audio/recording";
 import { speakers } from "~/audio/speakers";
 import { Downloads } from "~/components/downloads";
 import { Panel } from "~/components/panel";
@@ -30,6 +30,8 @@ import { Speed, SpeedNow } from "~/components/speed";
 import { Strip } from "~/components/strip";
 import { Button } from "~/components/ui/button";
 import { Volumes } from "~/components/volumes";
+import { isHandheld } from "~/handheld";
+import { bookmarkIn, forget, remember } from "~/music/bookmark";
 import { lightsAt, showLights } from "~/music/key-lights";
 import type { Music } from "~/music/midi";
 import { Playback } from "~/music/playback";
@@ -38,6 +40,7 @@ import { partWith, WHOLE } from "~/piano/part";
 import type { Piano } from "~/piano/piano";
 import { usePart } from "~/piano/use-part";
 import { usePiano } from "~/piano/use-piano";
+import { keepScreenOn } from "~/screen-lock";
 import { getSong } from "~/server/library.functions";
 import { clock } from "~/songs/clock";
 import type { Song } from "~/songs/song";
@@ -73,12 +76,27 @@ export function Study({ song, music, recorded }: Finished) {
   useEffect(() => {
     mixer.open();
     recording.open();
+    const leave = whenSilenced(() => playback.pause());
     return () => {
+      leave();
       playback.pause();
       recording.close();
       mixer.close();
     };
   }, [mixer, playback, recording]);
+  useEffect(() => (playing ? keepScreenOn() : undefined), [playing]);
+  useEffect(() => {
+    const save = () => remember(song.id, playback.bookmark);
+    save();
+    const leave = playback.subscribe(save);
+    // If a phone runs out of memory while the song plays, it closes the page without a warning.
+    const timer = setInterval(() => playback.state === "playing" && save(), 1000);
+    return () => {
+      leave();
+      clearInterval(timer);
+      forget();
+    };
+  }, [playback, song.id]);
 
   function playOrPause() {
     if (playback.state !== "paused") {
@@ -224,8 +242,10 @@ function prepare({ song, music, recorded }: Finished) {
       ? [track("backing"), track("piano")]
       : [track("piano", mixer.input("original"))];
   const starts = music.notes.map(({ start }) => start);
-  const recording = new Recording(context, recorded, tracks, starts);
-  const playback = new Playback(music, song.seconds, context, recording);
+  const supply = isHandheld() ? sparingSupply(recorded) : undefined;
+  const recording = new Recording(context, recorded, tracks, starts, supply);
+  const bookmark = bookmarkIn(song.id);
+  const playback = new Playback(music, song.seconds, context, recording, bookmark);
   return { mixer, recording, playback };
 }
 
@@ -241,15 +261,25 @@ const REASONS: Record<Trouble, string> = {
   file: "The recording of this song can't be loaded.",
 };
 
-/** Says why the music doesn't go on. Mostly, the next piece is there before anyone could read it. */
+const subscribeToClock = (listener: () => void) => {
+  const clock = audioClock();
+  clock.addEventListener("statechange", listener);
+  return () => clock.removeEventListener("statechange", listener);
+};
+
+const NO_SOUND =
+  "This device doesn't play any sound at the moment, maybe because of a call. The music waits, and goes on when that's over.";
+
+/** Says why the music doesn't go on. Mostly, that's over before anyone could read it. */
 function Waiting({ recording }: { recording: Recording }) {
   const trouble = useSyncExternalStore(recording.subscribe, recording.trouble);
+  const isAwake = useSyncExternalStore(subscribeToClock, () => audioClock().state === "running");
   return (
     <p
       role="status"
       className="absolute inset-x-6 top-4 mx-auto w-fit animate-in rounded-lg border border-primary bg-popover px-4 py-3 text-popover-foreground shadow-lg fill-mode-backwards delay-500 fade-in"
     >
-      {trouble ? REASONS[trouble] : "Loading the recording…"}
+      {isAwake ? (trouble ? REASONS[trouble] : "Loading the recording…") : NO_SOUND}
     </p>
   );
 }

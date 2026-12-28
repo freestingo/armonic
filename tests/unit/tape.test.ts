@@ -135,6 +135,20 @@ describe("the tape", () => {
     expect(tape.isBusy).toBe(false);
   });
 
+  it("is over at once if it has to be, and can begin again after that", () => {
+    const tape = load(
+      record(() => 0.5, {}),
+      48_000,
+    );
+    tape.play(0, 0.2);
+    listen(tape, 0, 1280);
+    tape.stop(true);
+    expect(tape.isBusy).toBe(false);
+    expect(largest(listen(tape, 1280, 2560)[0] ?? [])).toBe(0);
+    tape.play(4000, 0.2);
+    expect(listen(tape, 2560, 5120)[0]?.at(-1)).toBe(0.5);
+  });
+
   it("goes on elsewhere after a jump, and plays nothing twice", () => {
     const tape = load(
       record((time) => (time < 0.5 ? 0.25 : 0.75), {}),

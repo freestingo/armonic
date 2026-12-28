@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TapeMessage } from "~/audio/processors";
-import { Recording } from "~/audio/recording";
+import { Recording, sparingSupply } from "~/audio/recording";
 
 /** A song of 100 seconds, in pieces of three seconds. */
 const ABOUT = { rate: 1000, samples: 100_000, perPiece: 3000 };
@@ -97,6 +97,33 @@ describe("a recording in pieces", () => {
     expect(forgotten()).toEqual([0, 1, 2]);
     expect(recording.readyUntil(10)).toBe(42);
   });
+
+  // From the usual ones up to the best recordings that people can buy
+  it.each([44_100, 48_000, 88_200, 96_000, 176_400, 192_000])(
+    "never needs more than 50 MB on a phone with %i samples per second, but always has enough to go on",
+    async (rate) => {
+      const about = { rate, samples: 1800 * rate, perPiece: 32 * 4096 };
+      const track = (address: string) => ({ address, output: {} as AudioNode });
+      const tracks = [track("/a"), track("/b")];
+      const supply = sparingSupply(about);
+      recording = new Recording({} as AudioContext, about, tracks, [], supply);
+      recording.open();
+      await settle();
+      let most = 0;
+      // A passage begins far away from here, which takes the most.
+      const passage = { start: 100.7, end: 900 };
+      for (let place = 500; place < 540; place += 0.25) {
+        recording.follow(place, passage);
+        await settle();
+        most = Math.max(most, added().length - forgotten().length);
+        // At twice the speed, it needs four seconds to begin.
+        expect(recording.readyUntil(place)).toBeGreaterThan(place + 4);
+        expect(recording.readyUntil(passage.start)).toBeGreaterThan(passage.start + 4);
+      }
+      // Two tracks with two sides each, and four bytes for every sample
+      expect((most * about.perPiece * 2 * 2 * 4) / 1e6).toBeLessThan(50);
+    },
+  );
 
   it("loads nothing after the end, where there's nothing to wait for", async () => {
     recording.open();

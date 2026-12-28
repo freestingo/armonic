@@ -20,12 +20,29 @@ export type Passage = { start: number; end: number };
 /** Why a piece doesn't arrive: nobody answers, the server can't reach it, or it doesn't exist. */
 export type Trouble = "connection" | "folder" | "file";
 
-/** How much sound is ready, ahead of the place that's played and behind it, in seconds. */
-const [AHEAD, BEHIND] = [30, 10];
+/** How much sound is ready, in seconds. */
+export type Supply = {
+  /** After the place that's played. */
+  ahead: number;
+  /** Before that, for a jump back. */
+  behind: number;
+  /** From the beginning of a passage on, so that it can begin again at any time. */
+  beginning: number;
+};
+const PLENTY: Supply = { ahead: 30, behind: 10, beginning: 30 };
 /** After a failure, it tries again after this many milliseconds. */
 const PAUSE = 1000;
 /** A piece that takes longer than this many milliseconds is too slow to be played anyway. */
 const PATIENCE = 15_000;
+
+/**
+ * What's enough on a phone, which closes pages that need a lot of memory. If a recording has more
+ * samples per second than usual, the same memory is full after fewer seconds.
+ */
+export function sparingSupply({ rate }: Recorded): Supply {
+  const share = Math.min(1, 48_000 / rate);
+  return { ahead: 30 * share, behind: 5 * share, beginning: Math.max(5, 10 * share) };
+}
 
 /**
  * The sound of a song, which arrives in pieces. A whole song would take too long to load, and too
@@ -36,6 +53,7 @@ export class Recording {
   readonly #about: Recorded;
   readonly #tracks: Track[];
   readonly #starts: number[];
+  readonly #supply: Supply;
   readonly #opener: BaseAudioContext;
   readonly #loaded = new Set<number>();
   readonly #listeners = new Set<() => void>();
@@ -49,11 +67,18 @@ export class Recording {
   #loading: AbortSignal | undefined;
 
   /** `starts` says when the notes in it begin, so that they stay sharp at any speed. */
-  constructor(context: AudioContext, about: Recorded, tracks: Track[], starts: number[] = []) {
+  constructor(
+    context: AudioContext,
+    about: Recorded,
+    tracks: Track[],
+    starts: number[] = [],
+    supply = PLENTY,
+  ) {
     this.#context = context;
     this.#about = about;
     this.#tracks = tracks;
     this.#starts = starts;
+    this.#supply = supply;
     // At the recording's own rate, the browser doesn't change a single number.
     this.#opener = new OfflineAudioContext(2, 1, about.rate);
   }
@@ -95,7 +120,8 @@ export class Recording {
   }
 
   stop() {
-    this.#tell({ stop: true });
+    // If the clock stands still, for example during a call, a fade would only be heard afterwards.
+    this.#tell({ stop: true, atOnce: this.#context.state !== "running" });
   }
 
   /**
@@ -186,7 +212,8 @@ export class Recording {
       return undefined;
     }
     const wanted = this.#wanted();
-    const [first, now] = [this.#pieceAt(this.#place - BEHIND), this.#pieceAt(this.#place)];
+    const first = this.#pieceAt(this.#place - this.#supply.behind);
+    const now = this.#pieceAt(this.#place);
     for (const piece of this.#loaded) {
       if (!wanted.has(piece) && (piece < first || piece > now)) {
         this.#loaded.delete(piece);
@@ -199,12 +226,13 @@ export class Recording {
   /** The pieces that are played next, in this order. */
   #wanted(): Set<number> {
     const [place, passage] = [this.#place, this.#passage];
-    const all = this.#pieces(place, place + AHEAD);
+    const { ahead, beginning } = this.#supply;
+    const all = this.#pieces(place, place + ahead);
     if (!passage) {
       return new Set(all);
     }
     const { start, end } = passage;
-    const [now, again] = [Math.min(place + AHEAD, end), Math.min(start + AHEAD, end)];
+    const [now, again] = [Math.min(place + ahead, end), Math.min(start + beginning, end)];
     // What follows after the passage comes last, for the moment when it doesn't repeat any more.
     // If the song is already behind it, it may still go back to its beginning at any time.
     const next = place < end ? this.#pieces(place, now) : all;

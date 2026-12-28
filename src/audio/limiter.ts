@@ -29,6 +29,13 @@ export class Limiter {
     this.#sum = this.#ahead;
   }
 
+  /** Drops the sound that's still waiting to come out. */
+  forget() {
+    for (const side of this.#waiting) {
+      side.fill(0);
+    }
+  }
+
   /**
    * The output is what came in a moment earlier. A side that isn't there is silent. This runs for
    * every single sample, so it doesn't create anything that has to be cleaned up.

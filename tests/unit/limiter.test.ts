@@ -63,6 +63,16 @@ describe("the limiter", () => {
     expect(volume.subarray(RATE * 3)).toEqual(steady.subarray(RATE * 3));
   });
 
+  it("can forget the sound that hasn't come out yet", () => {
+    const limiter = new Limiter(RATE, 2);
+    const out = [new Float32Array(1024), new Float32Array(1024)];
+    limiter.process([new Float32Array(1024).fill(0.5), new Float32Array(1024).fill(0.5)], out);
+    expect(out[0]?.at(-1)).toBe(0.5);
+    limiter.forget();
+    limiter.process([], out);
+    expect(out.map((side) => largest(side))).toEqual([0, 0]);
+  });
+
   it("lets the last sounds out when nothing comes in any more", () => {
     const limiter = new Limiter(RATE, 2);
     const last = [new Float32Array(128).fill(0.5), new Float32Array(128).fill(0.5)];

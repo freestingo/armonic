@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { audioClock } from "~/audio/clock";
+import { audioClock, whenSilenced } from "~/audio/clock";
 import { Button } from "~/components/ui/button";
 import type { Song } from "~/songs/song";
 
@@ -33,7 +33,11 @@ export function Player({ song }: { song: Song }) {
     source.current ??= audioClock().createMediaElementSource(element.current);
     const sound = source.current;
     sound.connect(sound.context.destination);
-    return () => sound.disconnect();
+    const leave = whenSilenced(() => element.current?.pause());
+    return () => {
+      leave();
+      sound.disconnect();
+    };
   }, []);
 
   function change(next: Recording) {

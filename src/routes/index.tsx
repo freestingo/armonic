@@ -1,12 +1,14 @@
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { SettingsIcon } from "lucide-react";
+import { useEffect } from "react";
 import { Notice } from "~/components/notice";
 import { PianoKeyboard } from "~/components/piano-keyboard";
 import { PianoStatus } from "~/components/piano-status";
 import { Songs } from "~/components/songs";
 import { buttonVariants } from "~/components/ui/button";
 import { fromServer } from "~/from-server";
+import { forget } from "~/music/bookmark";
 import { usePiano } from "~/piano/use-piano";
 import { getLibrary } from "~/server/library.functions";
 import { type FailedUpdate, failedUpdate } from "~/server/updates";
@@ -30,6 +32,8 @@ export const Route = createFileRoute("/")({
 function Home() {
   const { version, failedUpdate, library } = Route.useLoaderData();
   const phone = usePhone();
+  // Whoever sees the list has left the song, even if the page was closed in the meantime.
+  useEffect(forget, []);
   return (
     <main className="flex h-dvh min-h-112 flex-col phone:min-h-0">
       <header className="flex items-center justify-between gap-6 px-6 py-4 phone:px-4 phone:py-1">

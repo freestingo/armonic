@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heardTime } from "~/audio/clock";
 import type { Passage } from "~/audio/recording";
+import type { Bookmark } from "~/music/bookmark";
 import { lightsAt } from "~/music/key-lights";
 import type { Music } from "~/music/midi";
 import { Playback } from "~/music/playback";
@@ -8,7 +9,7 @@ import type { Piano } from "~/piano/piano";
 
 /** The browser's audio clock. What it prepares is heard 0.1 seconds later. */
 const LATENCY = 0.1;
-class FakeClock {
+class FakeClock extends EventTarget {
   state = "running";
   get currentTime() {
     return performance.now() / 1000;
@@ -79,12 +80,19 @@ class FakeRecording {
 
 let playback: Playback;
 let recording: FakeRecording;
+let clock: FakeClock;
+/** The browser puts its sound to sleep, or wakes it up. */
+const turnClock = (state: string) => {
+  clock.state = state;
+  clock.dispatchEvent(new Event("statechange"));
+};
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["performance", "setInterval", "clearInterval"] });
   vi.advanceTimersByTime(1000);
   struck = [];
   recording = new FakeRecording();
-  playback = new Playback(music, 10, new FakeClock() as unknown as AudioContext, recording);
+  clock = new FakeClock();
+  playback = new Playback(music, 10, clock as unknown as AudioContext, recording);
 });
 afterEach(() => vi.useRealTimers());
 const pass = (seconds: number) => vi.advanceTimersByTime(seconds * 1000);
@@ -460,6 +468,72 @@ describe("the recording that belongs to the notes", () => {
     pass(3);
     expect([playback.state, playback.place]).toEqual(["paused", 0]);
     playback.play(piano);
+    expect(playback.state).toBe("playing");
+  });
+});
+
+describe("a bookmark", () => {
+  const open = (bookmark: Bookmark) =>
+    new Playback(music, 10, clock as unknown as AudioContext, recording, bookmark);
+
+  it("opens the song at the same place, with the same speed and passage", () => {
+    playback.changeSpeed(0.5);
+    playback.jumpTo(2);
+    playback.markBeginning();
+    playback.jumpTo(4);
+    playback.markEnd();
+    playback.jumpTo(3);
+    const { bookmark } = playback;
+    const again = open(bookmark);
+    expect(again.bookmark).toEqual(bookmark);
+    expect(again).toMatchObject({ state: "paused", place: 3, speed: 0.5, repeats: true });
+    // The recording loads this place first, and the beginning of the passage.
+    expect([recording.followed, recording.needed]).toEqual([3, bookmark.marks]);
+    struck = [];
+    again.play(piano);
+    // First the rest of the passage, and then the whole passage again
+    expect(recording.played.map(({ place }) => place)).toEqual([3, bookmark.marks.start]);
+    expect(recording.speeds).toEqual([0.5, 0.5]);
+  });
+
+  it("never leads out of the song, or into a passage without an end", () => {
+    const again = open({ place: 99, speed: 1, marks: { start: 2 }, repeats: true });
+    expect([again.place, again.repeats]).toEqual([10, false]);
+  });
+});
+
+describe("a sound that sleeps", () => {
+  it("holds up the song until it's awake", () => {
+    turnClock("suspended");
+    const listener = vi.fn();
+    playback.subscribe(listener);
+    playback.play(piano);
+    pass(3);
+    expect([playback.state, playback.place, struck.length]).toEqual(["waiting", 0, 0]);
+    turnClock("interrupted");
+    expect(playback.state).toBe("waiting");
+    turnClock("running");
+    expect(playback.state).toBe("playing");
+    expect(keys()).toEqual([60, 64]);
+    // Once for the click, and once for the beginning
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't start a song that nobody wants to hear any more", () => {
+    turnClock("suspended");
+    playback.play(piano);
+    playback.pause();
+    turnClock("running");
+    expect([playback.state, struck.length]).toEqual(["paused", 0]);
+  });
+
+  it("still has to wait for the recording after that", () => {
+    recording.readyUntil = () => 0;
+    turnClock("suspended");
+    playback.play(piano);
+    turnClock("running");
+    expect(playback.state).toBe("waiting");
+    recording.arrive(5);
     expect(playback.state).toBe("playing");
   });
 });

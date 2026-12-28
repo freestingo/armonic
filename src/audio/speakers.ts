@@ -1,4 +1,4 @@
-import { audioClock } from "./clock";
+import { audioClock, whenSilenced } from "./clock";
 import processors from "./processors?worker&url";
 
 let limiter: AudioNode | undefined;
@@ -8,11 +8,23 @@ export async function loadSpeakers() {
   if (!limiter) {
     const clock = audioClock();
     await clock.audioWorklet.addModule(processors);
-    limiter ??= new AudioWorkletNode(clock, "limiter", {
-      ...{ channelCount: 2, channelCountMode: "explicit", outputChannelCount: [2] },
-    });
-    limiter.connect(clock.destination);
+    limiter ??= connectLimiter(clock);
   }
+}
+
+function connectLimiter(clock: AudioContext): AudioNode {
+  const node = new AudioWorkletNode(clock, "limiter", {
+    ...{ channelCount: 2, channelCountMode: "explicit", outputChannelCount: [2] },
+  });
+  node.connect(clock.destination);
+  // If a phone takes the sound away, the last few milliseconds are still on their way through it.
+  // Without this, they'd be heard as soon as the sound is back.
+  whenSilenced(() => {
+    if (clock.state !== "running") {
+      node.port.postMessage("forget");
+    }
+  });
+  return node;
 }
 
 /**

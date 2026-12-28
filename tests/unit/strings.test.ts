@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Piano } from "~/piano/piano";
 import { FakeParam } from "./fake-param";
 
-let clock: { currentTime: number; decodeAudioData: () => Promise<object> };
+let clock: { currentTime: number; state: string; decodeAudioData: () => Promise<object> };
 let volume: FakeParam;
 let source: { begins: number; ends: number };
 let piano: Piano;
+/** Without that, nobody can hear the note, whatever its volume is. */
+let isConnected: boolean;
 beforeEach(async () => {
-  clock = { currentTime: 1, decodeAudioData: async () => ({}) };
+  clock = { currentTime: 1, state: "running", decodeAudioData: async () => ({}) };
+  isConnected = true;
   vi.stubGlobal("fetch", async () => new Response("sound"));
   vi.stubGlobal(
     "GainNode",
@@ -17,6 +20,9 @@ beforeEach(async () => {
         this.gain = volume = new FakeParam(gain);
       }
       connect = () => {};
+      disconnect = () => {
+        isConnected = false;
+      };
     },
   );
   vi.stubGlobal(
@@ -43,7 +49,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** How loud the note is at a moment, compared with its full volume. */
 function loudness(at: number) {
-  return at < source.begins || at >= source.ends ? 0 : volume.at(at) / loudest;
+  const isSilent = !isConnected || at < source.begins || at >= source.ends;
+  return isSilent ? 0 : volume.at(at) / loudest;
 }
 let loudest = 1;
 function press(plan: { at?: number; since?: number } = { at: 2 }) {
@@ -111,5 +118,14 @@ describe("a note on the piano", () => {
     expect(loudness(2)).toBe(0);
     expect(loudness(2.1)).toBeGreaterThan(0.99);
     expect(loudness(3.4)).toBeGreaterThan(0.99);
+  });
+
+  it("is over at once if the clock stands still, and doesn't come back when it goes on", () => {
+    const note = press();
+    clock.currentTime = 2.5;
+    expect(loudness(2.5)).toBe(1);
+    clock.state = "interrupted";
+    note.silence();
+    expect([2.5, 2.51, 3].map(loudness)).toEqual([0, 0, 0]);
   });
 });

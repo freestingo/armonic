@@ -28,7 +28,7 @@ export type TapeMessage =
   | { add: number; sides: Float32Array[] }
   | { forget: number }
   | { play: { from: number; place: number; speed: number } }
-  | { stop: true }
+  | { stop: true; atOnce: boolean }
   | { close: true };
 
 /** They take a moment to load, so all songs share them. Only one song plays at a time. */
@@ -62,7 +62,7 @@ registerProcessor(
           const { from, place, speed } = data.play;
           tape.play(Math.round(from * sampleRate), place, speed);
         } else if ("stop" in data) {
-          tape.stop();
+          tape.stop(data.atOnce);
         } else {
           tape.stop();
           this.#isOpen = false;
@@ -81,6 +81,12 @@ registerProcessor(
   "limiter",
   class extends AudioWorkletProcessor {
     readonly #limiter = new Limiter(sampleRate, 2);
+
+    constructor() {
+      super();
+      // The page only has one thing to say to it.
+      this.port.onmessage = () => this.#limiter.forget();
+    }
 
     process([input = []]: Float32Array[][], [output = []]: Float32Array[][]) {
       this.#limiter.process(input, output);

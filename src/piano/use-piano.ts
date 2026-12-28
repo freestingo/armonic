@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { audioClock } from "~/audio/clock";
+import { isHandheld } from "~/handheld";
 import { Piano } from "./piano";
 
 export type PianoState =
@@ -39,6 +40,7 @@ async function load() {
       context,
       output,
       signal: abort.signal,
+      savesMemory: isHandheld(),
       onProgress: (share) => {
         if (!abort.signal.aborted) {
           change({ status: "loading", share });

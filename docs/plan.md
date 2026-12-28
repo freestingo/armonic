@@ -82,15 +82,16 @@ Accuracy matters more than speed. Processing may take hours.
 
 ## Study view and sound
 
-- The laptop came first. On a phone, the same page has a layout of its own: one line of buttons, sliders that open over the falling notes, and only the part of the keyboard that the song uses. Two fingers on the notes change that part, and on the keys they play chords.
+- The laptop came first. On a phone, the same page has a layout of its own: one line of buttons, sliders that open over the falling notes, and only the part of the keyboard that the song uses. Two fingers on the notes change that part, and on the keys they play chords. Put on the home screen, Armonic opens without the browser's bars.
+- On a phone, the song pauses as soon as nobody hears or sees it: during a call, when the phone is locked, or behind another app. Armonic then lets its sound sleep until the next touch. If it stayed awake, iPhones would sometimes play nothing at all afterwards. Phones also close pages in the background without telling them, so Armonic always remembers the place in the open song.
 - Everything that makes sound runs off one audio clock. In the listening test, separate players drifted up to 128 ms apart, which sounds like doubled notes. The target is to keep the original and the MIDI within 20 ms of each other at every speed, checked by a test.
 - The picture follows what can be heard, and not what the browser is preparing. On a laptop, that's about 50 ms later, and more with wireless headphones.
 - Armonic plays the piano and the recording with its own small players. The browser's own player for audio files can't be kept in step with the MIDI piano. The speed changes with the core of `signalsmith-stretch` (MIT). At 100%, the recording doesn't go through it at all.
 - Slowing a recording down blurs the beginnings of its notes, so that they come late. The MIDI file says when they are. So Armonic plays these moments at their natural speed, and what's between them a little slower instead. The library also never hears about a speed below 50%, because it would then make steady tones waver on purpose.
 - A passage begins and ends right before a note, so that it repeats in rhythm. The next round is planned two seconds ahead, which leaves no gap. Its beginning stays loaded from the moment when it's marked, however long the passage gets.
 - A recording at full volume sounds exactly like its file. Together with the MIDI piano, it could get too loud and distort. A limiter turns everything down for these moments only.
-- The samples are the Splendid Grand Piano: public domain, four velocity layers. Armonic uses 116 of its recordings, one for about every third key, which are 11 MB to load and take about 300 MB of memory. All of them would have taken over 500 MB. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
-- Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together. The server cuts the laptop's FLAC files into pieces of about three seconds, and each of them is a complete file that every browser can open. The browser has half a minute of sound ready, so short gaps in the connection go unnoticed.
+- The samples are the Splendid Grand Piano: public domain, four velocity layers. Armonic uses 116 of its recordings, one for about every third key, which are 11 MB to load and take about 310 MB of memory. All of them would have taken over 500 MB. A phone opens the softer ones with half of their samples, which saves 130 MB. Nothing gets lost by that: in 40 notes from low to high and from soft to hard, no part of the sound that anyone can hear differed by more than half a decibel. Armonic serves them itself instead of loading them from a public site. If four layers aren't expressive enough, the Salamander Grand Piano has 16 and is about ten times the size.
+- Audio is loaded in pieces. A 7-minute stereo track takes about 155 MB once decoded, which is too much for a phone when several tracks play together. The server cuts the laptop's FLAC files into pieces of about three seconds, and each of them is a complete file that every browser can open. The browser has half a minute of sound ready, so short gaps in the connection go unnoticed. On a phone, all of that together with the piano takes less than 250 MB.
 
 ## How a change gets made
 
@@ -154,6 +155,8 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | Deliberate exceptions to the one-week rule for packages | No exceptions | The rule should protect the project, not hold it back. Nitro was the first exception |
 | Falling notes | A sideways piano roll | Keys are large enough to click and look like a real keyboard |
 | A phone only shows the keys that a song uses | The whole keyboard | All 88 keys would be 14 pixels wide on it, and a finger needs 44 |
+| On a phone, the song pauses when nobody sees it | Playing on in the background | The owner wants it that way. A laptop goes on behind another tab |
+| A phone opens the softer piano recordings with half of their samples | Leaving out the ones that a song doesn't need | Every key still works, and nobody hears the difference |
 | View-only | Editing notes in version 1 | Real use will show what kind of editing is worth building |
 | Videos recorded from the tests | Videos filmed by the AI | They can't go out of date or show only what the AI chose |
 | Public repo | Private with GitHub Pro | GitHub enforces the checks and runs the tests for free |
