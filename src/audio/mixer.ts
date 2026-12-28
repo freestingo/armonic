@@ -21,32 +21,46 @@ const FIRST: Volumes = {
 };
 /** How long a change takes, in seconds. Without that, it would crackle. */
 const FADE = 0.03;
+/**
+ * How far ahead a change is planned. Browsers tell the page the time a little late, Firefox by up to
+ * 12 ms. A change that should have begun by then would start with a jump.
+ */
+const LEAD = 0.02;
+
+/** A change of a volume, and when it begins on the audio clock. */
+type Fade = { from: number; to: number; start: number };
+type Channel = { input: GainNode; fade: Fade };
 
 /** Sets how loud each sound of a song is. This browser remembers it for the next song. */
 export class Mixer {
   readonly #context: BaseAudioContext;
-  readonly #inputs: Map<Sound, GainNode>;
+  readonly #channels: Map<Sound, Channel>;
   readonly #listeners = new Set<() => void>();
   #volumes = remembered();
 
   constructor(context: BaseAudioContext, output: AudioNode) {
     this.#context = context;
-    this.#inputs = new Map(
+    this.#channels = new Map(
       SOUNDS.map((sound) => {
-        const input = new GainNode(context, { gain: gainOf(this.#volumes[sound]) });
+        const gain = gainOf(this.#volumes[sound]);
+        const input = new GainNode(context, { gain });
         input.connect(output);
-        return [sound, input];
+        return [sound, { input, fade: { from: gain, to: gain, start: 0 } }];
       }),
     );
   }
 
   /** Where a sound has to go in. */
   input(sound: Sound): AudioNode {
-    const input = this.#inputs.get(sound);
-    if (!input) {
+    return this.#channel(sound).input;
+  }
+
+  #channel(sound: Sound): Channel {
+    const channel = this.#channels.get(sound);
+    if (!channel) {
       throw new Error(`There's no volume for ${sound}`);
     }
-    return input;
+    return channel;
   }
 
   readonly volumes = () => this.#volumes;
@@ -61,17 +75,27 @@ export class Mixer {
   change(sound: Sound, change: Partial<Volume>) {
     const volume = { ...this.#volumes[sound], ...change };
     this.#volumes = { ...this.#volumes, [sound]: volume };
-    const { gain } = this.input(sound) as GainNode;
-    const now = this.#context.currentTime;
-    gain.cancelScheduledValues(now);
-    gain.setValueAtTime(gain.value, now);
-    gain.linearRampToValueAtTime(gainOf(volume), now + FADE);
+    this.#fadeTo(this.#channel(sound), gainOf(volume));
     remember(this.#volumes);
     for (const listener of this.#listeners) {
       listener();
     }
   }
+
+  #fadeTo(channel: Channel, to: number) {
+    const start = this.#context.currentTime + LEAD;
+    // If the volume is still changing, it goes on from where it will be by then.
+    const from = valueAt(channel.fade, start);
+    channel.fade = { from, to, start };
+    const { gain } = channel.input;
+    gain.cancelScheduledValues(start);
+    gain.linearRampToValueAtTime(from, start);
+    gain.linearRampToValueAtTime(to, start + FADE);
+  }
 }
+
+const valueAt = ({ from, to, start }: Fade, time: number) =>
+  from + (to - from) * Math.min(1, Math.max(0, (time - start) / FADE));
 
 /** Ears notice a change of a loud sound less than one of a soft sound. This evens it out. */
 const gainOf = ({ level, isOn }: Volume) => (isOn ? (level / 100) ** 2 : 0);
