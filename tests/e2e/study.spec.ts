@@ -463,3 +463,35 @@ test.describe("when a song's notes aren't there", () => {
     await look(page);
   });
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test("On a phone, I can read the title of a finished song and use all its buttons", async ({
+    page,
+    armonic,
+  }) => {
+    const title = "A song with a longer title";
+    await addFinishedSong(page, armonic, title, { notes: tune("C4", [1]), seconds: 2 });
+    const text = song(page, title).getByText(title, { exact: true });
+    const cutOff = await text.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
+    expect(cutOff).toBe(0);
+    await look(page);
+    // Every button is completely on the screen, and nothing lies on top of anything else.
+    const boxes = [await text.boundingBox()];
+    for (const part of await song(page, title).locator("a, button").all()) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+      boxes.push(await part.boundingBox());
+    }
+    expect(boxes).toHaveLength(5);
+    for (const [i, a] of boxes.entries()) {
+      for (const b of boxes.slice(i + 1)) {
+        const apart = a && b && (a.x + a.width <= b.x || a.y + a.height <= b.y);
+        expect(apart, `${JSON.stringify(a)} and ${JSON.stringify(b)}`).toBe(true);
+      }
+    }
+    await song(page, title).getByRole("link", { name: "Open" }).click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await look(page);
+  });
+});
