@@ -11,11 +11,21 @@ export function audioClock(): AudioContext {
   if (!context) {
     const clock = new AudioContext({ latencyHint: "interactive" });
     for (const touch of TOUCHES) {
-      window.addEventListener(touch, () => void clock.resume().catch(() => {}), { capture: true });
+      window.addEventListener(touch, () => wake(clock), { capture: true });
     }
     context = clock;
   }
   return context;
+}
+
+/**
+ * If the sound is already awake, it has to be left alone. Safari would throw away what's about to
+ * be played, and start its output again, with every finger that touches the screen.
+ */
+function wake(clock: AudioContext) {
+  if (clock.state !== "running") {
+    void clock.resume().catch(() => {});
+  }
 }
 
 /** The latest answer of `heardTime` for each clock. */
