@@ -92,6 +92,24 @@ describe("a recording at another speed", () => {
     }
   });
 
+  it.each([0.25, 0.5])("keeps every note in one piece, wherever it begins, at %f", (speed) => {
+    const [first, second] = [1, 1.2];
+    const clicks = metronome([first, second], SECONDS, RATE);
+    // The library works in steps of 30 ms, and gets its orders every 2.9 ms. So it takes 90 ms
+    // until a note falls on the same point again.
+    for (let i = 0; i < 45; i++) {
+      const place = first - 0.05 + i * 0.002 * speed;
+      const at = 0.2 + (second - place) / speed;
+      const heard = listen(tapeWith(clicks, [first, second]), at + 0.1, [
+        { at: 0.2, place, speed },
+      ]);
+      const power = (from: number, to: number) =>
+        part(heard, at + from, at + to).reduce((sum, value) => sum + value * value, 0);
+      // A click is over after 12 ms.
+      expect(power(-0.003, 0.015) / power(-0.05, 0.05), `from ${place} s`).toBeGreaterThan(0.9);
+    }
+  });
+
   it("hardly lets anyone hear a note before it begins", () => {
     const clicks = metronome(starts, SECONDS, RATE);
     const heard = listen(tapeWith(clicks, starts), 5, [{ at: 0.2, place: 0, speed: 0.25 }]);

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./armonic";
 import { caption, cut, look } from "./film";
 import { metronome, musicBox, writeFlac } from "./flac";
-import { tune } from "./midi";
+import { type Note, tune } from "./midi";
 import type { Heard } from "./sound";
 import {
   button,
@@ -147,7 +147,12 @@ test("The original and the MIDI piano stay within 20 ms of each other, at every 
     const late = starts
       .flatMap((start) => momentsAt(seen, heard, start / seconds))
       .filter((due) => due > from + 350 && due < to - 250)
-      .map((due) => piano.onset(due - 200, due + 200) - clicks.attack(due - 200, due + 200));
+      .map((due) => {
+        const click = clicks.attack(due - 200, due + 200);
+        const half = clicks.halfway(due - 200, due + 200);
+        expect(half - click, `half of a click is over, ${what}`).toBeLessThan(12);
+        return piano.onset(due - 200, due + 200) - click;
+      });
     const description = `${what}: ${late.map((ms) => ms.toFixed(1)).join(", ")} ms`;
     test.info().annotations.push({ type: "late", description });
     expect(late.length, description).toBeGreaterThanOrEqual(2);
@@ -156,6 +161,27 @@ test("The original and the MIDI piano stay within 20 ms of each other, at every 
     }
   }
 });
+
+/**
+ * A recording of these notes. Behind them, it has a high tone that never stops. Wherever the sound
+ * has a gap, that tone has one too.
+ */
+function withTone(notes: Note[], seconds: number) {
+  const tone = (i: number) => 0.05 * Math.sin((2 * Math.PI * 9000 * i) / RATE);
+  return writeFlac([musicBox(notes, seconds, RATE).map((value, i) => value + tone(i))], RATE);
+}
+
+/** Checks that the tone never gets softer, not even for as many milliseconds as `atOnce`. */
+function expectNoGap(heard: Heard, from: number, to: number, atOnce = 5) {
+  const high = heard.high();
+  const levels = Array.from({ length: Math.floor((to - from) / 2) }, (_, i) =>
+    high.level(from + 2 * i, from + 2 * i + atOnce),
+  );
+  const usual = levels.toSorted((a, b) => a - b)[levels.length >> 1] ?? 0;
+  const gaps = levels.flatMap((level, i) => (level < usual - 3 ? [2 * i] : []));
+  const where = `${gaps.length * 2} ms without the tone that never stops, from ${gaps[0]} ms on`;
+  expect(gaps.length, where).toBe(0);
+}
 
 /** Where the passage begins and ends on the strip, from 0 to 1. */
 async function passageOn(page: Page) {
@@ -175,15 +201,11 @@ test("I can mark the beginning and the end of a passage. It repeats without a ga
   armonic,
   sound,
 }) => {
-  // Behind the notes, the recording has a high tone that never stops. Wherever the sound has a
-  // gap, that tone has one too.
   const seconds = 20;
   const starts = every(0.5, 0.5, 19);
   const notes = tune(repeat("C4 D4 E4 F4 G4 A4 B4 C5", starts), starts, 0.3);
-  const tone = (i: number) => 0.05 * Math.sin((2 * Math.PI * 9000 * i) / RATE);
-  const recording = musicBox(notes, seconds, RATE).map((value, i) => value + tone(i));
-  const original = writeFlac([recording], RATE);
-  await openSong(page, armonic, "Once more", { notes, seconds, recording: { original } });
+  const recording = { original: withTone(notes, seconds) };
+  await openSong(page, armonic, "Once more", { notes, seconds, recording });
   await setVolume(page, "Original", 1);
   const read = await watch(page);
   await button(page, "Play").click();
@@ -235,13 +257,57 @@ test("I can mark the beginning and the end of a passage. It repeats without a ga
       expect(Math.abs(low.centsFrom(key, at + 30, at + 230)), "its pitch").toBeLessThan(40);
     }
   }
-  const high = heard.high();
-  const usual = high.level(marked + 500, turnedOff);
-  for (let at = marked + 500; at < turnedOff; at += 2) {
-    expect(high.level(at, at + 5), "the tone that never stops").toBeGreaterThan(usual - 3);
-  }
+  expectNoGap(heard, marked + 500, turnedOff);
   // After that, the song simply goes on.
   const after = new Seen(seen.pictures.filter(({ at }) => at > turnedOff + 200));
   expect(after.jumps(seconds)).toEqual([]);
   await expect(strip(page).getByTestId("passage")).toBeVisible();
+});
+
+test("A long passage goes back to its beginning without a gap too, although that was played a while ago", async ({
+  page,
+  armonic,
+  sound,
+}) => {
+  const seconds = 30;
+  const starts = every(0.5, 0.5, 29);
+  const notes = tune(repeat("C4 D4 E4 F4 G4 A4 B4 C5", starts), starts, 0.3);
+  const recording = { original: withTone(notes, seconds) };
+  await openSong(page, armonic, "From the top", { notes, seconds, recording });
+  await setVolume(page, "Original", 1);
+  const read = await watch(page);
+  await button(page, "Play").click();
+  await songPast(page, 1, seconds);
+  await button(page, "Passage begins here").click();
+  await setSpeed(page, 200);
+  await caption(page, "The passage gets long");
+  await songPast(page, 18, seconds);
+  await setSpeed(page, 100);
+  await page.waitForTimeout(500);
+  const marking = Date.now();
+  await button(page, "Passage ends here").click();
+  await page.waitForTimeout(2500);
+  const { from, to } = await passageOn(page);
+  await cut(page);
+  const [seen, heard] = [await read(), await sound.heard()];
+
+  // Without a passage, Armonic only keeps the last ten seconds, and the piece of three seconds around them.
+  const long = (to - from) * seconds;
+  expect(long).toBeGreaterThan(14);
+  const after = new Seen(seen.pictures.filter(({ at }) => at > marking - 200));
+  expect(after.jumps(seconds)).toEqual([expect.closeTo(-long, 0)]);
+  // It jumps right after the click, and not at the end of a wave. Within 5 ms, one part of the tone
+  // then turns into another, and that may cost a little of its volume.
+  expectNoGap(heard, marking - 200, marking + 2500, 10);
+  // The first note is over before the next picture. One look says when the second one is due, and
+  // after that, only the sound counts.
+  const low = heard.low();
+  const second = starts.findIndex((start) => start > from * seconds + 0.3);
+  const [due = 0] = momentsAt(after, heard, (starts[second] ?? 0) / seconds);
+  const began = low.onset(due - 200, due + 200);
+  for (const [i, { key, start }] of notes.slice(second, second + 3).entries()) {
+    const at = low.onset(began + i * 500 - 100, began + i * 500 + 100);
+    expect(Math.abs(at - began - i * 500), `the note at ${start} s`).toBeLessThan(5);
+    expect(Math.abs(low.centsFrom(key, at + 30, at + 230)), "its pitch").toBeLessThan(40);
+  }
 });

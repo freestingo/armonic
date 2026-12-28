@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heardTime } from "~/audio/clock";
+import type { Passage } from "~/audio/recording";
 import { lightsAt } from "~/music/key-lights";
 import type { Music } from "~/music/midi";
 import { Playback } from "~/music/playback";
@@ -50,6 +51,7 @@ class FakeRecording {
   stops = 0;
   isPlaying = false;
   followed = 0;
+  needed: Passage | undefined;
   #listener = () => {};
   play(from: number, place: number, speed: number) {
     this.played.push({ from, place });
@@ -60,8 +62,9 @@ class FakeRecording {
     this.stops++;
     this.isPlaying = false;
   }
-  follow(place: number) {
+  follow(place: number, passage?: Passage) {
     this.followed = place;
+    this.needed = passage;
   }
   subscribe = (listener: () => void) => {
     this.#listener = listener;
@@ -328,6 +331,40 @@ describe("a passage", () => {
     playback.repeat(false);
     playback.stop();
     expect(playback.place).toBe(0);
+  });
+
+  it("waits for its beginning if that isn't there when its end gets marked", () => {
+    playback.jumpTo(1);
+    playback.markBeginning();
+    playback.play(piano);
+    pass(3.2);
+    recording.readyUntil = (place) => (place < 3 ? place : Number.POSITIVE_INFINITY);
+    playback.markEnd();
+    // Otherwise, only the notes would play at first.
+    expect([playback.state, playback.place]).toEqual(["waiting", expect.closeTo(0.97)]);
+    expect(recording.isPlaying).toBe(false);
+    recording.arrive(3.97);
+    expect(playback.state).toBe("playing");
+    expect(recording.played.at(-1)?.place).toBeCloseTo(0.97);
+    pass(3);
+    expect(playback.place).toBeCloseTo(0.97 + ((3 - 0.05 - LATENCY) % long));
+  });
+
+  it("has its beginning ready from the moment when that gets marked", () => {
+    const beginning = { start: expect.closeTo(0.97), end: Number.POSITIVE_INFINITY };
+    playback.jumpTo(1);
+    expect(recording.needed).toBeUndefined();
+    playback.play(piano);
+    playback.markBeginning();
+    pass(0.3);
+    expect(recording.needed).toEqual(beginning);
+    pass(2.9);
+    playback.markEnd();
+    pass(0.3);
+    expect(recording.needed).toEqual({ ...beginning, end: expect.closeTo(3.97) });
+    playback.repeat(false);
+    pass(0.3);
+    expect(recording.needed).toEqual(beginning);
   });
 
   it("also waits for its beginning before it begins again", () => {

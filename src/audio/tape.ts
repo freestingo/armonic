@@ -1,6 +1,6 @@
 import type { Attacks } from "./attacks";
 import type { Recorded } from "./recording";
-import { PORTION, type Stretcher } from "./stretcher";
+import { PORTION, type Source, type Stretcher } from "./stretcher";
 
 /** From this moment on, the song goes on from a place at a certain speed. */
 type Turn = {
@@ -194,21 +194,26 @@ export class Tape {
     // Until it's heard, the work is spread over all the blocks that are left.
     const blocks = Math.max(1, Math.floor((begin - time) / length));
     for (let i = 0; i < Math.min(MOST, Math.ceil(missing / blocks)); i++) {
-      stretcher.make((sample) => this.#inRecording(run, sample), this.#copy);
+      stretcher.make((sample) => this.#sourceOf(run, sample), this.#copy);
     }
     return stretcher.next >= until(time + length);
   }
 
-  /** Which sample of the recording belongs to a sample at another speed. */
-  #inRecording(run: Run, sample: number) {
+  /** What of the recording belongs to a sample at another speed. */
+  #sourceOf(run: Run, sample: number): Source {
+    const { rate } = this.#about;
     const time = run.from + (sample * this.#up) / this.#down;
     if (time < run.from) {
       // It gets going at the recording's own speed. Then it begins in step with what was heard before.
       const begin = this.#attacks.inRecording(run.place, run.speed);
-      return (begin + (time - run.from) / this.#clockRate) * this.#about.rate;
+      return { sample: (begin + (time - run.from) / this.#clockRate) * rate, pace: 1 };
     }
     const { speed } = run.turns.findLast((turn) => turn.from <= time) ?? run;
-    return this.#attacks.inRecording(this.#placeIn(run, time), speed) * this.#about.rate;
+    const place = this.#placeIn(run, time);
+    return {
+      sample: this.#attacks.inRecording(place, speed) * rate,
+      pace: this.#attacks.paceAt(place, speed),
+    };
   }
 
   /** Reads samples for the clock, from a position in parts of a sample. */

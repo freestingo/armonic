@@ -50,6 +50,24 @@ export class Attacks {
     return begin + ((place - from) / (to - from)) * (end - begin);
   }
 
+  /**
+   * How fast the recording runs on average from this place to the beginning of the nearest note.
+   * The library makes its sound out of overlapping blocks. With this speed, each of them has that
+   * note at the same moment. With the speed at the place itself, some would have it much too late.
+   */
+  paceAt(place: number, speed: number): number {
+    const next = this.#after(place);
+    const [last, following] = [this.#starts[next - 1], this.#starts[next]];
+    const isLast =
+      following === undefined || (last !== undefined && place - last < following - place);
+    const nearest = isLast ? last : following;
+    if (nearest === undefined || speed >= 1) {
+      return speed;
+    }
+    const distance = nearest - place;
+    return distance === 0 ? 1 : ((nearest - this.inRecording(place, speed)) / distance) * speed;
+  }
+
   /** How many notes have begun at this place. */
   #after(place: number) {
     let [low, high] = [0, this.#starts.length];

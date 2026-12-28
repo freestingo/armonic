@@ -24,6 +24,9 @@ export const PORTION = 128;
 /** How many of the latest samples it keeps. */
 const KEPT = 4096;
 
+/** Which sample of the recording to use, and how fast the recording runs around it. */
+export type Source = { sample: number; pace: number };
+
 /** Makes sound at another speed, as if it were a recording of its own that nobody has heard yet. */
 export class Stretcher {
   readonly #core: Core;
@@ -87,26 +90,24 @@ export class Stretcher {
   }
 
   /**
-   * Makes the next samples. `inRecording` says which sample of the recording belongs to one of its
-   * own, and `copy` gets a part of the recording.
+   * Makes the next samples. `sourceOf` says what belongs to one of them, and `copy` gets a part of
+   * the recording.
    */
   make(
-    inRecording: (sample: number) => number,
+    sourceOf: (sample: number) => Source,
     copy: (side: number, first: number, into: Float32Array) => void,
   ) {
     const core = this.#core;
     if (this.#inputs[0]?.buffer !== core.HEAP8.buffer) {
       this.#connect();
     }
-    const middle = this.#next + this.#after;
-    const place = inRecording(middle);
-    const speed = (inRecording(middle + PORTION) - place) / PORTION;
-    // It needs everything around this place. Handing in all of it each time allows any jump.
-    const first = Math.round(place) - this.#after;
+    const { sample, pace } = sourceOf(this.#next + this.#after);
+    // It needs everything around this sample. Handing in all of it each time allows any jump.
+    const first = Math.round(sample) - this.#after;
     for (const [side, input] of this.#inputs.entries()) {
       copy(side, first, input);
     }
-    core._seek(this.#size, Math.max(speed, LOWEST));
+    core._seek(this.#size, Math.max(pace, LOWEST));
     core._process(0, PORTION);
     const at = this.#next % KEPT;
     for (const [side, recent] of this.#recent.entries()) {

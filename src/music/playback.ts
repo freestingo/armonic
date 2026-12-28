@@ -97,6 +97,16 @@ export class Playback {
     return this.#repeats && start !== undefined && end !== undefined ? { start, end } : undefined;
   }
 
+  /**
+   * What has to stay loaded besides the next part of the song: the passage. As long as it has no
+   * end, or doesn't repeat, that's its beginning, so that the song can go back there at once.
+   */
+  get #needed(): Passage | undefined {
+    const { start } = this.#marks;
+    const beginning = start === undefined ? start : { start, end: Number.POSITIVE_INFINITY };
+    return this.#passage ?? beginning;
+  }
+
   /** Goes on from the current place. After the end, that's the beginning. */
   play(piano: Piano) {
     if (this.#state === "paused") {
@@ -187,7 +197,7 @@ export class Playback {
       sound.silence();
     }
     this.#struck = [];
-    this.#recording.follow(place, this.#passage);
+    this.#recording.follow(place, this.#needed);
   }
 
   #stop(place: number) {
@@ -232,9 +242,17 @@ export class Playback {
    */
   #change(passage?: Passage) {
     const isBehind = (place: number) => passage !== undefined && place >= passage.end;
-    if (this.#state === "playing") {
-      const from = this.#context.currentTime + LEAD_FOR_CHANGES;
-      const place = this.#placeAt(from);
+    const from = this.#context.currentTime + LEAD_FOR_CHANGES;
+    const place = this.#state === "playing" ? this.#placeAt(from) : this.#place;
+    const next = isBehind(place) ? passage?.start : undefined;
+    if (this.#state !== "playing") {
+      this.#place = next ?? place;
+      this.#recording.follow(this.#place, this.#needed);
+      this.#goOnIfReady();
+    } else if (passage && !this.#isReady(next ?? place, ENOUGH)) {
+      // The beginning of the passage may be far away. Without its recording, only the notes would play.
+      this.#wait(next ?? this.place);
+    } else {
       // What was planned for later gets planned again.
       this.#runs = this.#runs.filter((run) => run.from < from);
       const current = this.#runs.at(-1);
@@ -245,13 +263,8 @@ export class Playback {
         }
         return stays;
       });
-      const next = isBehind(place) ? passage?.start : undefined;
       this.#begin({ from, place: next ?? place, speed: this.#speed }, next === undefined);
       this.#handOver();
-    } else {
-      this.#place = isBehind(this.#place) ? (passage?.start ?? 0) : this.#place;
-      this.#recording.follow(this.#place, this.#passage);
-      this.#goOnIfReady();
     }
     this.#tell();
   }
@@ -286,12 +299,12 @@ export class Playback {
   /** Has to happen regularly while the song plays or waits. */
   #look() {
     if (this.#state === "waiting") {
-      this.#recording.follow(this.#place, this.#passage);
+      this.#recording.follow(this.#place, this.#needed);
       return;
     }
     // The browser is already busy with this place, a little ahead of what can be heard.
     const prepared = this.#placeAt(this.#context.currentTime);
-    this.#recording.follow(prepared, this.#passage);
+    this.#recording.follow(prepared, this.#needed);
     if (this.place >= this.seconds && !this.#passageAt(this.#runs.at(-1)?.place ?? 0)) {
       this.pause();
     } else if (this.#isReady(prepared, TOO_LITTLE)) {

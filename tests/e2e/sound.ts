@@ -78,6 +78,21 @@ export class Heard {
     return from + (part.findIndex((value) => Math.abs(value) > loudest / 4) / this.rate) * 1000;
   }
 
+  /**
+   * When half of the sound between these times is over. After a short sound in one piece, that's
+   * soon. If it was torn apart, most of it comes later.
+   */
+  halfway(from: number, to: number) {
+    const power = this.mono(from, to).map((value) => value * value);
+    const all = power.reduce((sum, value) => sum + value, 0);
+    let sum = 0;
+    const index = power.findIndex((value) => {
+      sum += value;
+      return sum >= all / 2;
+    });
+    return from + (index / this.rate) * 1000;
+  }
+
   /** Loudness in decibels. 0 is as loud as possible, and below -70 is silence. */
   level(from: number, to: number) {
     const part = this.mono(from, to);

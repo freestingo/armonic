@@ -98,7 +98,10 @@ export class Recording {
     this.#tell({ stop: true });
   }
 
-  /** Loads what comes after this place, and forgets what's far away from it. */
+  /**
+   * Loads what comes after this place, and forgets what's far away from it, but not the beginning
+   * of the passage. If that has no end yet, it's infinite.
+   */
   follow(place: number, passage?: Passage) {
     this.#place = place;
     this.#passage = passage;
@@ -197,13 +200,15 @@ export class Recording {
   #wanted(): Set<number> {
     const [place, passage] = [this.#place, this.#passage];
     const all = this.#pieces(place, place + AHEAD);
-    if (!passage || place >= passage.end) {
+    if (!passage) {
       return new Set(all);
     }
     const { start, end } = passage;
     const [now, again] = [Math.min(place + AHEAD, end), Math.min(start + AHEAD, end)];
     // What follows after the passage comes last, for the moment when it doesn't repeat any more.
-    return new Set([...this.#pieces(place, now), ...this.#pieces(start, again), ...all]);
+    // If the song is already behind it, it may still go back to its beginning at any time.
+    const next = place < end ? this.#pieces(place, now) : all;
+    return new Set([...next, ...this.#pieces(start, again), ...all]);
   }
 
   /** Every piece with sound from between two places. */

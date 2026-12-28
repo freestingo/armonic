@@ -40,6 +40,16 @@ describe("the beginnings of notes in a slower recording", () => {
     }
   });
 
+  it.each([0.25, 0.5, 0.75])("are reached in time from everywhere, at %f", (speed) => {
+    for (const place of [0, 0.8, 0.98, 0.999, 1, 1.001, 1.04, 1.9, 2.1, 2.95, 2.99]) {
+      const start = place < 2 ? 1 : 3;
+      const recorded = start - attacks.inRecording(place, speed);
+      expect(attacks.paceAt(place, speed) * ((start - place) / speed)).toBeCloseTo(recorded, 9);
+    }
+    expect(attacks.paceAt(3, speed)).toBe(1);
+    expect(new Attacks([], 5).paceAt(2, speed)).toBe(speed);
+  });
+
   it("don't matter at the recording's own speed, above it, and outside of the song", () => {
     for (const place of [-1, 0, 0.99, 1.01, 4, 5, 6]) {
       expect([1, 1.5, 2].map((speed) => attacks.inRecording(place, speed))).toEqual([
@@ -47,6 +57,7 @@ describe("the beginnings of notes in a slower recording", () => {
         place,
         place,
       ]);
+      expect([1, 1.5, 2].map((speed) => attacks.paceAt(place, speed))).toEqual([1, 1.5, 2]);
     }
     expect([-1, 0, 5, 6].map((place) => attacks.inRecording(place, 0.5))).toEqual([-1, 0, 5, 6]);
     expect(new Attacks([], 5).inRecording(2, 0.5)).toBeCloseTo(2);

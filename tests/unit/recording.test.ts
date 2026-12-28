@@ -78,8 +78,24 @@ describe("a recording in pieces", () => {
     // First the end of the passage, then its beginning, and then what follows if it doesn't repeat
     expect(added().slice(11)).toEqual([21, 22, 23, 11, 12, 13, ...numbers(24, 31)]);
     expect(forgotten()).toEqual([0, 1, 2]);
-    recording.follow(65);
+    // Someone has just marked its end, and the song hasn't gone back yet.
+    recording.follow(71, { start: 10, end: 70 });
+    await settle();
+    expect(added().at(-1)).toBe(33);
+    expect(recording.readyUntil(10)).toBe(42);
+    recording.follow(71);
     expect(forgotten()).toEqual([0, 1, 2, ...numbers(3, 13)]);
+  });
+
+  it("keeps the beginning of a passage as long as that has no end", async () => {
+    recording.open();
+    await settle();
+    recording.follow(50, { start: 10, end: Number.POSITIVE_INFINITY });
+    await settle();
+    // What comes next is still more important.
+    expect(added().slice(11)).toEqual([...numbers(16, 26), 11, 12, 13]);
+    expect(forgotten()).toEqual([0, 1, 2]);
+    expect(recording.readyUntil(10)).toBe(42);
   });
 
   it("loads nothing after the end, where there's nothing to wait for", async () => {
