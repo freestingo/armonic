@@ -27,12 +27,14 @@ const RATE = 44_100;
 function scales(seconds: number) {
   const names = "C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5".split(" ");
   const starts = Array.from({ length: seconds - 2 }, (_, i) => 1 + i);
-  const melody = starts.map((_, i) => names[(i * 5) % names.length]).join(" ");
-  const recording = { original: writeFlac([musicBox(tune(melody, starts), seconds, RATE)], RATE) };
-  // A low note of the MIDI piano rings all the time, so that a sudden end would be heard.
+  const melody = tune(starts.map((_, i) => names[(i * 5) % names.length]).join(" "), starts, 0.5);
+  const recording = { original: writeFlac([musicBox(melody, seconds, RATE)], RATE) };
+  // A low note of the MIDI piano rings all the time, so that a sudden end would be heard. The laptop
+  // has heard the melody too. Here, its notes are too soft to hear them twice.
   const long = Array.from({ length: Math.floor(seconds / 5) }, (_, i) => i * 5 + 0.5);
-  const notes = tune(long.map(() => "C3").join(" "), long, 4.5, 60);
-  return { notes, seconds, recording, melody: tune(melody, starts) };
+  const low = tune(long.map(() => "C3").join(" "), long, 4.5, 60);
+  const notes = [...low, ...melody.map((note) => ({ ...note, velocity: 1 }))];
+  return { notes, seconds, recording, melody };
 }
 
 test("I hear a song on an iPhone, even if it's in silent mode", async ({
