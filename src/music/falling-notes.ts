@@ -65,8 +65,9 @@ export class FallingNotes {
         bar.style.setProperty("--strength", `${strengthOf(note)}%`);
         const tail = box("falling-tail", note.end, note.silent);
         for (const part of [bar, tail]) {
-          part.style.left = `${key.left * 100}%`;
-          part.style.width = `${key.width * 100}%`;
+          part.classList.add("over-key");
+          part.style.setProperty("--left", String(key.left));
+          part.style.setProperty("--width", String(key.width));
         }
         return note.silent > note.end ? [tail, bar] : [bar];
       }),

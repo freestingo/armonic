@@ -58,8 +58,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build the Docker image
         run: pnpm image
-      - name: Install the test browser
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Install the test browsers
+        run: pnpm exec playwright install --with-deps --only-shell chromium webkit
       - name: End-to-end tests
         run: pnpm test:e2e
       - name: Pack the tested image

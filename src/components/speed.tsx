@@ -5,10 +5,22 @@ import { Slider } from "./slider";
 
 const RANGE = { min: 25, max: 200, step: 5 };
 
+const usePercent = (playback: Playback) =>
+  Math.round(useSyncExternalStore(playback.subscribe, () => playback.speed) * 100);
+
+/** Only says how fast the song is, for the button that opens the slider on a phone. */
+export function SpeedNow({ playback }: { playback: Playback }) {
+  return (
+    <>
+      <GaugeIcon />
+      <span className="tabular-nums">{usePercent(playback)}%</span>
+    </>
+  );
+}
+
 /** Makes the song faster or slower. A click on the name goes back to the recording's own speed. */
 export function Speed({ playback }: { playback: Playback }) {
-  const speed = useSyncExternalStore(playback.subscribe, () => playback.speed);
-  const percent = Math.round(speed * 100);
+  const percent = usePercent(playback);
   return (
     <Slider
       label="Speed"

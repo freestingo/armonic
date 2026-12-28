@@ -55,9 +55,11 @@ In E1, an empty name can't be saved. If Armonic can't be reached, I see that and
 
 M1 and M7 are tested at the size of an iPhone 13 Pro in Safari, which is 750 × 342 pixels sideways and 390 × 664 upright, and on a smaller phone.
 
+In M3, at least two octaves are visible, so that everyone can tell where on the piano they are. In M4, the two fingers are on the falling notes, because on the keys they play.
+
 M5 comes from [stage 1](1-foundation.md#not-in-this-stage), which left it for the phone layout.
 
-In M9, large enough means at least 44 pixels wide and high. That's [Apple's standard size](https://developer.apple.com/design/human-interface-guidelines/accessibility).
+In M9, large enough means at least 44 pixels wide and high. That's [Apple's standard size](https://developer.apple.com/design/human-interface-guidelines/accessibility). The keys of the piano don't count, because M3 and M4 are about them. Safari itself keeps a page away from the notch, unless the page asks for the whole screen.
 
 H1 to H3 depend on the phone itself. Tests can only imitate that, so a real phone has the last word.
 

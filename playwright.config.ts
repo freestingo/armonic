@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const UPDATES = "**/updates.spec.ts";
 const MODELS = "**/models.spec.ts";
 const LAPTOP = "**/laptop.spec.ts";
+const WEBKIT = "**/webkit.spec.ts";
 const SONGS = [
   "**/songs.spec.ts",
   "**/rename.spec.ts",
@@ -12,6 +13,7 @@ const SONGS = [
   "**/study.spec.ts",
   "**/study-sound.spec.ts",
   "**/study-speed.spec.ts",
+  "**/phone.spec.ts",
   "**/tour.spec.ts",
 ];
 
@@ -35,7 +37,7 @@ export default defineConfig({
   projects: [
     {
       name: "app",
-      testIgnore: [UPDATES, MODELS, LAPTOP, ...SONGS],
+      testIgnore: [UPDATES, MODELS, LAPTOP, WEBKIT, ...SONGS],
       use: { ...devices["Desktop Chrome"] },
     },
     // Each of these starts an Armonic of its own, and the updates even install a whole server.
@@ -47,6 +49,14 @@ export default defineConfig({
       dependencies: ["app"],
       timeout: 60_000,
       use: { ...devices["Desktop Chrome"] },
+    },
+    // The engine of Safari, at the size of a phone. That isn't an iPhone, but closer to one.
+    {
+      name: "webkit",
+      testMatch: WEBKIT,
+      dependencies: ["songs"],
+      timeout: 60_000,
+      use: { ...devices["iPhone 13 Pro landscape"] },
     },
     {
       name: "updates",

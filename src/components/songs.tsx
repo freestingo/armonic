@@ -33,7 +33,7 @@ export function Songs(library: Library) {
   return (
     <section
       aria-labelledby="songs"
-      className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3 px-6"
+      className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3 px-6 phone:gap-2 phone:px-4"
     >
       <div className="flex items-center justify-between gap-4">
         <h2 id="songs" className="text-lg font-semibold">
@@ -74,7 +74,7 @@ function SongRow({ song, laptop, refresh }: { song: Song; laptop: Laptop; refres
   const [listening, setListening] = useState(false);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
-      <div className="min-w-48 flex-1">
+      <div className="min-w-48 flex-1 phone:portrait:basis-full">
         <p className="truncate font-medium">{song.title}</p>
         <p className="text-sm text-muted-foreground">
           {song.kind === "mix" ? "Mix" : "Solo piano"} · {clock(song.seconds)} · Added
@@ -106,11 +106,12 @@ function SongRow({ song, laptop, refresh }: { song: Song; laptop: Laptop; refres
         )}
         <Button
           variant="outline"
+          className="phone:w-11 phone:gap-0 phone:px-0 phone:has-data-[icon=inline-start]:pl-0"
           aria-expanded={listening}
           onClick={() => setListening((before) => !before)}
         >
           <HeadphonesIcon data-icon="inline-start" />
-          Listen
+          <span className="phone:sr-only">Listen</span>
         </Button>
         {status.kind === "done" && <Downloads song={song} />}
         <div className="flex">

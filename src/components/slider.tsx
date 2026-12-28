@@ -13,10 +13,13 @@ type Props = Omit<ComponentProps<"button">, "value"> & {
 export function Slider({ label, value, range, onValue, isOff, ...name }: Props) {
   const level = (value - range.min) / (range.max - range.min);
   return (
-    <div data-off={isOff || undefined} className="group/slider min-w-0 flex-1 sm:w-30">
+    <div
+      data-off={isOff || undefined}
+      className="group/slider min-w-0 flex-1 sm:w-30 phone:flex phone:w-full phone:items-center phone:gap-3"
+    >
       <button
         type="button"
-        className="flex h-6 max-w-full items-center gap-1.5 rounded-sm text-xs font-medium outline-none group-data-off/slider:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex h-6 max-w-full items-center gap-1.5 rounded-sm phone:h-11 phone:w-32 phone:shrink-0 text-xs phone:text-sm font-medium outline-none group-data-off/slider:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         {...name}
       />
       <input

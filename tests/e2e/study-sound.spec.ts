@@ -455,14 +455,19 @@ test("A song of 30 minutes starts to play within two seconds, just like a short 
     await song(page, title).getByRole("link", { name: "Open" }).click();
     await button(page, "Play").click();
   };
+  /** The time only counts from here on, because the list isn't a part of opening a song. */
+  const backToList = async () => {
+    await page.getByRole("link", { name: "Songs" }).click();
+    await expect(page.getByRole("heading", { name: "Songs" })).toBeVisible();
+  };
   // Only the recording counts here. The notes of the MIDI piano are always there from the start.
   await song(page, "Ten seconds").getByRole("link", { name: "Open" }).click();
   await soundName(page, "MIDI piano").click();
-  await page.getByRole("link", { name: "Songs" }).click();
+  await backToList();
 
   expect(await timeToSound("Ten seconds", openAndPlay("Ten seconds"))).toBeLessThan(2000);
   await button(page, "Pause").click();
-  await page.getByRole("link", { name: "Songs" }).click();
+  await backToList();
   const loaded = countSound(page);
   expect(await timeToSound("Half an hour", openAndPlay("Half an hour"))).toBeLessThan(2000);
   await expect(time(page)).toHaveText(/ \/ 30:00$/);

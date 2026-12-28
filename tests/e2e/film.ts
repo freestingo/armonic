@@ -57,6 +57,7 @@ export async function filmTest(
   sound: { heard(): Promise<Heard> },
   testInfo: TestInfo,
   runTest: () => Promise<void>,
+  size = page.viewportSize() ?? { width: 1280, height: 720 },
 ) {
   await mkdir(FOLDER, { recursive: true });
   testInfo.setTimeout(testInfo.timeout + 60_000);
@@ -69,7 +70,7 @@ export async function filmTest(
   await page.screencast.start({
     path: `${scene}.webm`,
     // A smaller window gets enlarged later, which makes its text larger in the film.
-    size: page.viewportSize() ?? { width: 1280, height: 720 },
+    size,
     fps: 30,
     onFrame: ({ timestamp }) => {
       firstFrame ||= timestamp;

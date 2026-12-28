@@ -14,11 +14,11 @@ export const Route = createFileRoute("/settings")({
 function Settings() {
   const { folder, freeSpace, lastCopy } = Route.useLoaderData();
   return (
-    <main className="mx-auto grid max-w-2xl gap-8 px-6 py-4">
+    <main className="mx-auto grid max-w-2xl gap-8 px-6 py-4 phone:px-4 phone:pt-1">
       <header className="grid gap-4">
         <Link
           to="/"
-          className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground phone:h-11 phone:pr-3"
         >
           <ArrowLeftIcon className="size-4" />
           Songs

@@ -82,7 +82,7 @@ Accuracy matters more than speed. Processing may take hours.
 
 ## Study view and sound
 
-- The laptop comes first. The phone, in landscape, follows in stage 4.
+- The laptop came first. On a phone, the same page has a layout of its own: one line of buttons, sliders that open over the falling notes, and only the part of the keyboard that the song uses. Two fingers on the notes change that part, and on the keys they play chords.
 - Everything that makes sound runs off one audio clock. In the listening test, separate players drifted up to 128 ms apart, which sounds like doubled notes. The target is to keep the original and the MIDI within 20 ms of each other at every speed, checked by a test.
 - The picture follows what can be heard, and not what the browser is preparing. On a laptop, that's about 50 ms later, and more with wireless headphones.
 - Armonic plays the piano and the recording with its own small players. The browser's own player for audio files can't be kept in step with the MIDI piano. The speed changes with the core of `signalsmith-stretch` (MIT). At 100%, the recording doesn't go through it at all.
@@ -153,6 +153,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | TanStack Start and SQLite | A .NET backend, or Next.js | One language from database to screen, and little need for server-rendered pages |
 | Deliberate exceptions to the one-week rule for packages | No exceptions | The rule should protect the project, not hold it back. Nitro was the first exception |
 | Falling notes | A sideways piano roll | Keys are large enough to click and look like a real keyboard |
+| A phone only shows the keys that a song uses | The whole keyboard | All 88 keys would be 14 pixels wide on it, and a finger needs 44 |
 | View-only | Editing notes in version 1 | Real use will show what kind of editing is worth building |
 | Videos recorded from the tests | Videos filmed by the AI | They can't go out of date or show only what the AI chose |
 | Public repo | Private with GitHub Pro | GitHub enforces the checks and runs the tests for free |

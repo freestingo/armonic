@@ -21,11 +21,18 @@ export function Downloads({ song }: { song: Song }) {
   const save = new URLSearchParams({ save: song.title });
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" />}>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="outline"
+            className="phone:w-11 phone:gap-0 phone:px-0 phone:has-data-[icon=inline-start]:pl-0"
+          />
+        }
+      >
         <DownloadIcon data-icon="inline-start" />
-        Download
+        <span className="phone:sr-only">Download</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="phone:w-44">
         <DropdownMenuGroup>
           {Object.entries(FILES[song.kind]).map(([what, label]) => (
             <DropdownMenuItem

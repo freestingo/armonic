@@ -19,15 +19,15 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   await expect(page.locator("[data-slot=dialog-overlay]")).toHaveCount(0);
   await look(page);
 
-  const laptop = standInLaptop(armonic.url);
+  const worker = standInLaptop(armonic.url);
   const recording = readFileSync(prelude("flac"));
-  await laptop.takeStep();
-  await laptop.report(0.6, 9 * 60);
+  await worker.takeStep();
+  await worker.report(0.6, 9 * 60);
   await expect(song(page, "Prelude (MP3)")).toContainText("Isolating the piano");
   await look(page);
-  await laptop.finishStep({ "backing.flac": recording, "piano.flac": recording });
-  await laptop.takeStep();
-  await laptop.finishStep({ "piano.mid": readFileSync("tests/songs/prelude.mid") });
+  await worker.finishStep({ "backing.flac": recording, "piano.flac": recording });
+  await worker.takeStep();
+  await worker.finishStep({ "piano.mid": readFileSync("tests/songs/prelude.mid") });
   await expect(song(page, "Prelude (MP3)")).toContainText("Done");
   await rename(page, "Prelude (MP3)", "Prelude in C");
   await expect(song(page, "Prelude in C")).toContainText("Done");
@@ -45,8 +45,14 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   await button(page, "Passage begins here").click();
   await songPast(page, 6, 7.4);
   await button(page, "Passage ends here").click();
-  await page.waitForTimeout(4000);
+  await page.waitForTimeout(3500);
+  // The same song, still playing, on a screen as small as that of a phone
+  const laptop = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 750, height: 342 });
+  await expect(button(page, "Volumes")).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(3500);
   const studied = Date.now();
+  await page.setViewportSize(laptop);
   await page.getByRole("link", { name: "Songs" }).click();
   // Until the list is here, the song's page stays, which has a piano too.
   await expect(page.getByRole("heading", { name: "Songs" })).toBeVisible();
