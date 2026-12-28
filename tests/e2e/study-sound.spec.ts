@@ -48,13 +48,22 @@ async function playToTheEnd(page: Page) {
   return clicked;
 }
 
+/** Plays the song from its beginning up to this place, and says when that began. */
+async function playUntil(page: Page, place: number) {
+  const clicked = Date.now();
+  await button(page, "Play").click();
+  await songPast(page, place, 10);
+  await button(page, "Stop").click();
+  return clicked;
+}
+
 /**
  * Listens to the MIDI piano while nothing else can be heard, to know its sound. It's the same every
  * time that a song is played from its beginning. The result finds it again, together with others.
  */
-async function learnMidi(page: Page, sound: Listener) {
-  const clicked = await playToTheEnd(page);
-  const learned = (await sound.heard()).mono(clicked, clicked + 10_500);
+async function learnMidi(page: Page, sound: Listener, until: number) {
+  const clicked = await playUntil(page, until);
+  const learned = (await sound.heard()).mono(clicked, clicked + until * 1000);
   return (search: { heard: Heard; began: number; from: number; to: number }) => {
     const { heard, began } = search;
     const { at } = beginningOf(learned, { ...search, about: began - 100 });
@@ -69,41 +78,39 @@ test("I can set the volume of the backing track, the isolated piano and the MIDI
 }) => {
   await openSong(page, armonic, "Ten seconds with a band", MIX);
   await expect(sliders(page)).toHaveCount(3);
-  // Together, they aren't too loud like this. So nothing has to be turned down.
-  await setVolume(page, "Backing track", 0.6);
+  // Together, they're never too loud in this test. So nothing has to be turned down.
+  await setVolume(page, "Backing track", 1);
   await setVolume(page, "Isolated piano", 0);
   await setVolume(page, "MIDI piano", 0.6);
-  expect(await Promise.all(IN_MIX.map((name) => volumeOf(page, name)))).toEqual([60, 0, 60]);
+  expect(await Promise.all(IN_MIX.map((name) => volumeOf(page, name)))).toEqual([100, 0, 60]);
   await caption(page, "First without the isolated piano, to get to know the MIDI piano");
-  const clickedFirst = await playToTheEnd(page);
+  const clickedFirst = await playUntil(page, 7.5);
   const without = await sound.heard();
   const [band, isolated] = await openFiles(page, [BAND, PIANO], without.rate);
   if (!band || !isolated) {
     throw new Error("The files can't be opened");
   }
-  // The band says exactly when the song began. Without it, only the MIDI piano is left.
-  const whole = { heard: without, from: 0.1, to: 9 };
+  // At the top, the band sounds exactly like its file. Without it, only the MIDI piano is left.
+  const whole = { heard: without, from: 0.1, to: 7 };
   const firstBegan = beginningOf(band, { ...whole, about: clickedFirst + 200 }).at;
-  const [volume = 0] = volumesOf([band], { ...whole, began: firstBegan }).volumes;
-  const midi = without
-    .without([band.map((value) => value * volume)], firstBegan)
-    .mono(firstBegan, firstBegan + 10_000);
+  const midi = without.without([band], firstBegan).mono(firstBegan, firstBegan + 7400);
 
+  await setVolume(page, "Backing track", 0.6);
   await setVolume(page, "Isolated piano", 0.6);
   await caption(page, "Now all three. One after the other gets softer");
   const clicked = Date.now();
   await button(page, "Play").click();
-  await songPast(page, 1.8, 10);
+  await songPast(page, 1.5, 10);
   const moves: { from: number; to: number }[] = [];
   for (const name of IN_MIX) {
     const from = Date.now();
     await setVolume(page, name, 0.3);
     moves.push({ from, to: Date.now() });
-    await page.waitForTimeout(1900);
+    await page.waitForTimeout(1500);
   }
   const over = Date.now();
   const heard = await sound.heard();
-  const early = { from: 0.1, to: 1.6 };
+  const early = { from: 0.1, to: 1.4 };
   const began = beginningOf(band, { heard, ...early, about: clicked + 200 }).at;
   const all = [band, isolated, midi];
   const between = (from = began, to = over) => {
@@ -135,11 +142,11 @@ test("I can set the volume of the backing track, the isolated piano and the MIDI
   await setVolume(page, "Original", 1);
   const clickedSolo = Date.now();
   await button(page, "Play").click();
-  await songPast(page, 2, 10);
+  await songPast(page, 1.5, 10);
   const lowered = { from: Date.now(), to: 0 };
   await setVolume(page, "Original", 0.3);
   lowered.to = Date.now();
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(1500);
   const solo = await sound.heard();
   const start = beginningOf(isolated, { heard: solo, ...early, about: clickedSolo + 200 }).at;
   const original = (from: number, to: number) => {
@@ -147,8 +154,8 @@ test("I can set the volume of the backing track, the isolated piano and the MIDI
     return volumesOf([isolated], { heard: solo, began: start, ...part }).volumes[0] ?? 0;
   };
   expect(original(start + 100, lowered.from)).toBeCloseTo(1, 2);
-  expect(original(lowered.to + 150, lowered.to + 1600)).toBeLessThan(0.5);
-  expect(original(lowered.to + 150, lowered.to + 1600)).toBeGreaterThan(0.02);
+  expect(original(lowered.to + 150, lowered.to + 1400)).toBeLessThan(0.5);
+  expect(original(lowered.to + 150, lowered.to + 1400)).toBeGreaterThan(0.02);
 });
 
 test("One click on the name of a sound turns it off or on again, so that I can quickly compare the original with the MIDI piano", async ({
@@ -165,7 +172,7 @@ test("One click on the name of a sound turns it off or on again, so that I can q
   await original.click();
   await expect(original).toHaveAttribute("aria-pressed", "false");
   await caption(page, "Only the MIDI piano");
-  const findMidi = await learnMidi(page, sound);
+  const findMidi = await learnMidi(page, sound, 5);
 
   await original.click();
   await midiPiano.click();
@@ -174,7 +181,7 @@ test("One click on the name of a sound turns it off or on again, so that I can q
   await button(page, "Play").click();
   const changes = [Date.now()];
   const change = async (...names: (typeof original)[]) => {
-    await page.waitForTimeout(1900);
+    await page.waitForTimeout(1600);
     for (const name of names) {
       await name.click();
     }
@@ -189,10 +196,10 @@ test("One click on the name of a sound turns it off or on again, so that I can q
   expect(await levels()).toEqual(chosen);
 
   const [piano = new Float32Array()] = await openFiles(page, [PIANO], heard.rate);
-  const began = beginningOf(piano, { heard, from: 0.1, to: 1.5, about: clicked + 200 }).at;
+  const began = beginningOf(piano, { heard, from: 0.1, to: 1.3, about: clicked + 200 }).at;
   const after = (change: number) => {
     const from = Math.max(0.1, ((changes[change] ?? 0) - began) / 1000 + 0.15);
-    return { heard, began, from, to: from + 1.4 };
+    return { heard, began, from, to: from + 1.2 };
   };
   const midi = findMidi(after(1));
   const [first, second, third] = [0, 1, 2].map((i) => volumesOf([piano, midi], after(i)).volumes);
