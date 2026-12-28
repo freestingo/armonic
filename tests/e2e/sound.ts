@@ -166,10 +166,22 @@ export class Heard {
     return this.#withSound(sound);
   }
 
-  #withSound(sound: Float32Array): Heard {
+  #withSound(left: Float32Array, right = left): Heard {
     const { rate, startedAt, presses, delays, latency } = this;
     const heard = new Heard({ rate, startedAt, left: "", right: "", presses, delays, latency });
-    return Object.assign(heard, { left: sound, right: sound });
+    return Object.assign(heard, { left, right });
+  }
+
+  /** The same with what another page has played later. */
+  followedBy(later: Heard): Heard {
+    const from = Math.round(((later.startedAt - this.startedAt) / 1000) * this.rate);
+    const [left, right] = (["left", "right"] as const).map((side) => {
+      const sound = new Float32Array(Math.max(this[side].length, from + later[side].length));
+      sound.set(this[side]);
+      sound.set(later[side], from);
+      return sound;
+    });
+    return this.#withSound(left ?? this.left, right);
   }
 
   /** What was heard between these times, with both sides mixed together. */
