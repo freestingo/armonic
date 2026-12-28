@@ -1,8 +1,17 @@
-import { type PointerEvent, type Ref, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type Ref,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { isC, KEYS, type Key, touchFromPosition } from "~/piano/keys";
 import type { Note, Piano } from "~/piano/piano";
 
-const percent = (share: number) => `${share * 100}%`;
+/** Where something is along the keyboard, for the classes `at-key` and `over-key`. */
+export const place = (left: number, width?: number) =>
+  ({ "--left": left, "--width": width }) as CSSProperties;
 
 /**
  * The 88 keys. Without a piano they're visible, but can't be played yet. While keys are held, the
@@ -56,7 +65,7 @@ export function PianoKeyboard({
 
   const heldKeys = new Set(held.values());
   return (
-    <div className="relative">
+    <div className="relative shrink-0 overflow-x-clip">
       <div
         className="pointer-events-none absolute inset-x-3 bottom-full z-1 h-11"
         aria-live="polite"
@@ -65,8 +74,8 @@ export function PianoKeyboard({
           <span
             key={key.midi}
             data-testid="note-name"
-            className="key-label"
-            style={{ left: percent(key.left + key.width / 2) }}
+            className="key-label at-key"
+            style={place(key.left + key.width / 2)}
           >
             {key.name}
           </span>
@@ -76,7 +85,7 @@ export function PianoKeyboard({
         ref={ref}
         aria-label="Piano"
         disabled={!piano}
-        className="keyboard relative h-[clamp(9rem,26vh,15rem)] touch-none select-none"
+        className="keyboard relative h-[clamp(9rem,26vh,15rem)] touch-none select-none phone:h-[clamp(5rem,24dvh,8.5rem)]"
       >
         {KEYS.map((key) => (
           <button
@@ -85,8 +94,8 @@ export function PianoKeyboard({
             tabIndex={-1}
             aria-label={key.name}
             aria-pressed={heldKeys.has(key)}
-            className={key.black ? "black-key" : "white-key"}
-            style={{ left: percent(key.left), width: percent(key.width) }}
+            className={`over-key ${key.black ? "black-key" : "white-key"}`}
+            style={place(key.left, key.width)}
             onPointerDown={(event) => press(event, key)}
             onPointerUp={(event) => letGo(event.pointerId)}
             onPointerCancel={(event) => letGo(event.pointerId)}

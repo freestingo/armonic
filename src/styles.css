@@ -22,13 +22,35 @@
   --color-ring: var(--color-primary);
 }
 
+/* A small screen, such as that of a phone, upright or sideways. `usePhone` has the same rule. */
+@custom-variant phone {
+  @media (width < 640px), (height < 480px) {
+    @slot;
+  }
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
   }
+  html {
+    /* Tapping twice shouldn't enlarge the page. */
+    touch-action: manipulation;
+  }
   button:not(:disabled) {
     cursor: pointer;
   }
+}
+
+/* Everything that belongs to a key has its place as a share of the whole keyboard. On a phone, only
+   a part of the keyboard may fill the screen, and then everything gets wider and moves with it. */
+.at-key,
+.over-key {
+  left: calc((var(--left) - var(--part-left, 0)) / var(--part-width, 1) * 100%);
+}
+
+.over-key {
+  width: calc(var(--width) / var(--part-width, 1) * 100%);
 }
 
 .keyboard {
@@ -86,7 +108,9 @@
 
 .key-name {
   position: absolute;
-  inset: auto 0 0.4rem;
+  /* On a phone, a key can be narrower than its name. */
+  z-index: 1;
+  inset: auto -0.5rem 0.4rem;
   color: oklch(0.42 0.01 235);
   font-size: 0.625rem;
   font-weight: 500;
@@ -167,6 +191,11 @@ progress {
   appearance: none;
   background: var(--line) center / 100% 4px no-repeat;
   cursor: pointer;
+
+  @variant phone {
+    --handle: 1.625rem;
+    height: 2.75rem;
+  }
 }
 
 /* The same frame as around the buttons, while someone uses the keyboard. */

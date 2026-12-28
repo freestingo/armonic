@@ -12,6 +12,7 @@ const SONGS = [
   "**/study.spec.ts",
   "**/study-sound.spec.ts",
   "**/study-speed.spec.ts",
+  "**/phone.spec.ts",
   "**/tour.spec.ts",
 ];
 

@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftIcon, PauseIcon, PlayIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  SquareIcon,
+  Volume2Icon,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -14,11 +21,12 @@ import { Mixer } from "~/audio/mixer";
 import { type Recorded, Recording, type Trouble } from "~/audio/recording";
 import { speakers } from "~/audio/speakers";
 import { Downloads } from "~/components/downloads";
+import { Panel } from "~/components/panel";
 import { PassageButtons } from "~/components/passage-buttons";
 import { PianoKeyboard } from "~/components/piano-keyboard";
 import { PianoStatus } from "~/components/piano-status";
 import { Roll } from "~/components/roll";
-import { Speed } from "~/components/speed";
+import { Speed, SpeedNow } from "~/components/speed";
 import { Strip } from "~/components/strip";
 import { Button } from "~/components/ui/button";
 import { Volumes } from "~/components/volumes";
@@ -26,12 +34,15 @@ import { lightsAt, showLights } from "~/music/key-lights";
 import type { Music } from "~/music/midi";
 import { Playback } from "~/music/playback";
 import { useAtPlace, usePlace } from "~/music/use-place";
+import { partWith, WHOLE } from "~/piano/part";
 import type { Piano } from "~/piano/piano";
+import { usePart } from "~/piano/use-part";
 import { usePiano } from "~/piano/use-piano";
 import { getSong } from "~/server/library.functions";
 import { clock } from "~/songs/clock";
 import type { Song } from "~/songs/song";
 import { useFresh } from "~/songs/use-fresh";
+import { usePhone } from "~/use-phone";
 
 const SKIP = 5;
 type Finished = { song: Song; music: Music; recorded: Recorded };
@@ -45,6 +56,14 @@ export function Study({ song, music, recorded }: Finished) {
   const state = useSyncExternalStore(playback.subscribe, () => playback.state);
   const playing = state !== "paused";
   const second = useAtPlace(playback, Math.floor);
+  const phone = usePhone();
+  const frame = useRef<HTMLElement>(null);
+  // A phone has no space for the whole keyboard, so it begins with the keys that the song uses.
+  const part = useMemo(
+    () => (phone ? partWith(music.notes.map(({ key }) => key)) : WHOLE),
+    [phone, music],
+  );
+  const grip = usePart(frame, part);
   const keyboard = useRef<HTMLFieldSetElement>(null);
   usePlace(playback, (place) => {
     if (keyboard.current) {
@@ -75,60 +94,93 @@ export function Study({ song, music, recorded }: Finished) {
     ArrowRight: () => skip(SKIP),
   });
 
+  const heading = <Heading opened={song} />;
+  const speed = <Speed playback={playback} />;
+  const passage = <PassageButtons playback={playback} />;
+  const volumes = <Volumes mixer={mixer} kind={song.kind} />;
+  const buttons = (
+    <>
+      <Button
+        variant="outline"
+        size="icon-lg"
+        aria-label="Stop"
+        title="Stop"
+        onClick={() => playback.stop()}
+      >
+        <SquareIcon />
+      </Button>
+      <Button
+        variant="outline"
+        size="icon-lg"
+        aria-label="Back five seconds"
+        title="Back five seconds (left arrow)"
+        onClick={() => skip(-SKIP)}
+        className="relative"
+      >
+        <RotateCcwIcon className="size-6" />
+        <span className="absolute text-[0.55rem] font-bold">{SKIP}</span>
+      </Button>
+      <Button
+        size="icon"
+        aria-label={playing ? "Pause" : "Play"}
+        title={`${playing ? "Pause" : "Play"} (space bar)`}
+        disabled={!sounds}
+        onClick={playOrPause}
+        className="size-11 rounded-full"
+      >
+        {playing ? (
+          <PauseIcon className="size-5 fill-current" />
+        ) : (
+          <PlayIcon className="size-5 fill-current" />
+        )}
+      </Button>
+      <p role="timer" className="ml-1 font-medium tabular-nums phone:mr-1 phone:text-sm">
+        {clock(second)}
+        <span className="font-normal text-muted-foreground"> / {clock(song.seconds)}</span>
+      </p>
+    </>
+  );
+
   return (
-    <main className="flex h-dvh min-h-112 flex-col">
-      <Heading opened={song} />
-      <div className="flex flex-wrap items-center gap-2.5 px-6 pb-3">
-        <Button
-          variant="outline"
-          size="icon-lg"
-          aria-label="Stop"
-          title="Stop"
-          onClick={() => playback.stop()}
-        >
-          <SquareIcon />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon-lg"
-          aria-label="Back five seconds"
-          title="Back five seconds (left arrow)"
-          onClick={() => skip(-SKIP)}
-          className="relative"
-        >
-          <RotateCcwIcon className="size-6" />
-          <span className="absolute text-[0.55rem] font-bold">{SKIP}</span>
-        </Button>
-        <Button
-          size="icon"
-          aria-label={playing ? "Pause" : "Play"}
-          title={`${playing ? "Pause" : "Play"} (space bar)`}
-          disabled={!sounds}
-          onClick={playOrPause}
-          className="size-11 rounded-full"
-        >
-          {playing ? (
-            <PauseIcon className="size-5 fill-current" />
-          ) : (
-            <PlayIcon className="size-5 fill-current" />
-          )}
-        </Button>
-        <p role="timer" className="ml-1 font-medium tabular-nums">
-          {clock(second)}
-          <span className="font-normal text-muted-foreground"> / {clock(song.seconds)}</span>
-        </p>
-        <div className="flex items-center gap-5 sm:mx-4">
-          <Speed playback={playback} />
-          <PassageButtons playback={playback} />
+    <main ref={frame} className="flex h-dvh min-h-112 flex-col phone:min-h-0">
+      {phone ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-2 py-0.5">
+          {heading}
+          {buttons}
+          {/* Upright, the rest gets a line of its own. */}
+          <span className="basis-full landscape:hidden" />
+          <Panel label="Speed" sign={<SpeedNow playback={playback} />}>
+            {speed}
+          </Panel>
+          {passage}
+          <Panel label="Volumes" sign={<Volume2Icon />}>
+            {volumes}
+          </Panel>
         </div>
-        <div className="flex flex-1 items-center gap-3 text-sm">
-          <PianoStatus {...piano} />
-        </div>
-        <Volumes mixer={mixer} kind={song.kind} />
-      </div>
+      ) : (
+        <>
+          {heading}
+          <div className="flex flex-wrap items-center gap-2.5 px-6 pb-3">
+            {buttons}
+            <div className="flex items-center gap-5 sm:mx-4">
+              {speed}
+              {passage}
+            </div>
+            <div className="flex flex-1 items-center gap-3 text-sm">
+              <PianoStatus {...piano} />
+            </div>
+            {volumes}
+          </div>
+        </>
+      )}
       <Strip playback={playback} />
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <Roll playback={playback} />
+        <Roll playback={playback} onTap={playOrPause} grip={grip} />
+        {phone && (
+          <div className="absolute inset-x-2 top-2 mx-auto flex w-fit items-center gap-3 rounded-lg bg-popover px-3 py-1 text-sm shadow-lg empty:hidden">
+            <PianoStatus {...piano} />
+          </div>
+        )}
         {state === "waiting" && <Waiting recording={recording} />}
       </div>
       <PianoKeyboard piano={sounds?.keys} ref={keyboard} />
@@ -141,16 +193,21 @@ function Heading({ opened }: { opened: Song }) {
   const load = useCallback(async () => (await getSong({ data: opened.id })) ?? opened, [opened]);
   const { value: song } = useFresh(opened, load);
   return (
-    <header className="flex items-center gap-4 px-6 py-3">
+    // On a phone, its parts are in one line with the buttons. Upright, they fill the first line.
+    <header className="flex items-center gap-4 px-6 py-3 phone:contents">
       <Link
         to="/"
-        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground phone:size-11 phone:justify-center"
       >
-        <ArrowLeftIcon className="size-4" />
-        Songs
+        <ArrowLeftIcon className="size-4 phone:size-5" />
+        <span className="phone:sr-only">Songs</span>
       </Link>
-      <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{song.title}</h1>
-      <Downloads song={song} />
+      <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight phone:text-base phone:portrait:basis-[calc(100%-6.5rem)]">
+        {song.title}
+      </h1>
+      <div className="phone:landscape:order-last">
+        <Downloads song={song} />
+      </div>
     </header>
   );
 }

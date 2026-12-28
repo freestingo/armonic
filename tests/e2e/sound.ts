@@ -12,6 +12,11 @@ type Tap = {
 };
 /** Silence that isn't from the page, counted in samples. See `unbroken`. */
 type Pause = { at: number; length: number };
+/**
+ * How long the sound of a busy computer may stand still: a tenth of a second, and this share of the
+ * time. GitHub's machines have lost up to half a percent.
+ */
+const BUSY = { once: 0.1, share: 0.02 };
 
 /**
  * Listens to everything the page plays, like a microphone inside the browser. It works
@@ -172,12 +177,21 @@ export class Heard {
    * then has a pause, so that the times in it stay right. From this time on, `unbroken` leaves such
    * pauses out, and every sample follows the one that the page has made before it. That's what it
    * takes to compare the sound with a file, or to look for gaps that the page itself has made.
+   *
+   * If the sound stands still for much longer than that, the page itself needs too much computing
+   * power, and that's a mistake.
    */
   unbroken(since: number): Heard {
     const first = Math.round(((since - this.startedAt) / 1000) * this.rate);
     const pauses = this.pauses.filter(({ at }) => at >= first);
+    const all = pauses.reduce((sum, { length }) => sum + length, 0);
+    const [lost, seconds] = [all, this.left.length - first].map((samples) => samples / this.rate);
+    if ((lost ?? 0) > BUSY.once + BUSY.share * (seconds ?? 0)) {
+      const long = `${lost?.toFixed(2)} of ${seconds?.toFixed(1)} seconds`;
+      throw new Error(`All sound stood still for ${long}. That's too much for a busy computer`);
+    }
     const join = (sound: Float32Array) => {
-      const joined = new Float32Array(sound.length - pauses.reduce((sum, p) => sum + p.length, 0));
+      const joined = new Float32Array(sound.length - all);
       let [from, to] = [0, 0];
       for (const { at, length } of [...pauses, { at: sound.length, length: 0 }]) {
         joined.set(sound.subarray(from, at), to);

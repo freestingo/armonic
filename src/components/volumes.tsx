@@ -22,7 +22,7 @@ const SOUNDS: Record<Kind, [Sound, string][]> = {
 export function Volumes({ mixer, kind }: { mixer: Mixer; kind: Kind }) {
   const volumes = useSyncExternalStore(mixer.subscribe, mixer.volumes);
   return (
-    <fieldset aria-label="Volume" className="flex min-w-0 gap-5">
+    <fieldset aria-label="Volume" className="flex min-w-0 gap-5 phone:flex-col phone:gap-0">
       {SOUNDS[kind].map(([sound, name]) => {
         const { level, isOn } = volumes[sound];
         const Icon = isOn ? Volume2Icon : VolumeOffIcon;

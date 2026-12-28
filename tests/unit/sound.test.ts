@@ -45,6 +45,15 @@ describe("the pauses of a busy computer", () => {
     expect([...later.unbroken(5000).left]).toEqual([1, 2, 3, 0, 4]);
   });
 
+  it("may not be too long, because then the page itself is too slow", () => {
+    // Of ten seconds, it may lose three tenths.
+    const sound = Array.from({ length: 10_000 }, () => 1);
+    const lost = (length: number) => () =>
+      heard(5000, sound, undefined, [{ at: 4000, length }]).unbroken(5000);
+    expect(lost(290)).not.toThrow();
+    expect(lost(310)).toThrow("All sound stood still for 0.31 of 10.0 seconds");
+  });
+
   it("are still known when another page follows", () => {
     const both = heard(5000, [9, 9]).followedBy(
       heard(5003, [1, 0, 2], undefined, [{ at: 1, length: 1 }]),

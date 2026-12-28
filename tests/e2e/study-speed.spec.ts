@@ -2,8 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./armonic";
 import { caption, cut, look } from "./film";
 import { metronome, musicBox, writeFlac } from "./flac";
-import { type Note, tune } from "./midi";
+import { tune } from "./midi";
 import type { Heard } from "./sound";
+import { expectNoGap, withTone } from "./steady-tone";
 import {
   button,
   jumpTo,
@@ -161,28 +162,6 @@ test("The original and the MIDI piano stay within 20 ms of each other, at every 
     }
   }
 });
-
-/**
- * A recording of these notes. Behind them, it has a high tone that never stops. Wherever the sound
- * has a gap, that tone has one too.
- */
-function withTone(notes: Note[], seconds: number) {
-  const tone = (i: number) => 0.05 * Math.sin((2 * Math.PI * 9000 * i) / RATE);
-  return writeFlac([musicBox(notes, seconds, RATE).map((value, i) => value + tone(i))], RATE);
-}
-
-/** Checks that the tone never gets softer, not even for as many milliseconds as `atOnce`. */
-function expectNoGap(heard: Heard, from: number, to: number, atOnce = 5) {
-  const high = heard.high();
-  const levels = Array.from({ length: Math.floor((to - from) / 2) }, (_, i) =>
-    high.level(from + 2 * i, from + 2 * i + atOnce),
-  );
-  // Even if it's gone for most of the time, its usual volume isn't silence.
-  const usual = levels.toSorted((a, b) => b - a)[Math.floor(levels.length / 20)] ?? 0;
-  const gaps = levels.flatMap((level, i) => (level < usual - 3 ? [2 * i] : []));
-  const where = `${gaps.length * 2} ms without the tone that never stops, from ${gaps[0]} ms on`;
-  expect(gaps.length, where).toBe(0);
-}
 
 /** Where the passage begins and ends on the strip, from 0 to 1. */
 async function passageOn(page: Page) {
