@@ -405,8 +405,14 @@ test("A song of 30 minutes starts to play within two seconds, just like a short 
     return [minute[i % perNote] ?? Buffer.alloc(8192)];
   });
   const long = packFrames(frames, rate);
-  const starts = Array.from({ length: 7000 }, (_, i) => i / 4);
-  const notes = starts.flatMap((start) => tune("C4", [start], 0.2));
+  // The MIDI file has the same notes, and three more to each of them, like a real long song.
+  const apart = (perNote * 4096) / rate;
+  const notes = Array.from({ length: 1930 }, (_, i) => i * apart).flatMap((start) =>
+    [0, -12, -8, -5].map((below) => {
+      const key = 48 + Math.floor(start / 60) + below;
+      return { key, velocity: below ? 40 : 90, start, end: start + 0.4 };
+    }),
+  );
   await addFinishedSong(page, armonic, "Half an hour", {
     ...{ notes, seconds, recording: { backing: long, piano: long } },
   });
@@ -570,9 +576,11 @@ test("After a click on a volume, the space bar and the arrow keys still belong t
     await page.keyboard.press(key);
     expect(await place(page, 90)).toBeCloseTo(before + seconds, 0);
     expect(await volumeOf(page, "MIDI piano"), key).toBe(value);
+    await look(page);
   }
   await page.keyboard.press("Space");
   await expect(button(page, "Pause")).toBeVisible();
+  await look(page);
   // The other two arrow keys have nothing else to do, so they change the volume.
   await page.keyboard.press("ArrowUp");
   expect(await volumeOf(page, "MIDI piano")).toBeGreaterThan(value);

@@ -169,6 +169,12 @@ progress {
   cursor: pointer;
 }
 
+/* The same frame as around the buttons, while someone uses the keyboard. */
+.volume:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid color-mix(in oklab, var(--color-ring) 50%, transparent);
+}
+
 .volume::-webkit-slider-thumb {
   box-sizing: border-box;
   width: var(--handle);

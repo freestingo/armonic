@@ -35,7 +35,7 @@ export function Volumes({ mixer, kind }: { mixer: Mixer; kind: Kind }) {
               aria-pressed={isOn}
               title={isOn ? "Turn off" : "Turn on"}
               onClick={() => mixer.change(sound, { isOn: !isOn })}
-              className="flex h-6 max-w-full items-center gap-1.5 rounded-sm text-xs font-medium group-data-off/sound:text-muted-foreground"
+              className="flex h-6 max-w-full items-center gap-1.5 rounded-sm text-xs font-medium outline-none group-data-off/sound:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <Icon className="size-3.5 shrink-0" />
               <span className="truncate group-data-off/sound:line-through">{name}</span>
