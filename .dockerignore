@@ -5,4 +5,5 @@
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !tsconfig.json
+!stretch-core.ts
 !vite.config.ts

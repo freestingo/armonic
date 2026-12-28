@@ -59,6 +59,12 @@ In N1, the moment a note sounds is when someone hears it. Browsers prepare their
 
 T4 is measured with a recording made for it, whose notes begin clearly. In real songs, the MIDI piano also repeats the laptop's own mistakes, if it wrote down a note a little too early or too late.
 
+At another speed, a recording has a faint shadow before each attack. So T4 counts from the moment when a click has reached a quarter of its strength. Each click also has to arrive in one piece.
+
+In T3, the MIDI piano plays its notes later and longer when the song is slower, but each of them sounds as natural as always.
+
+In T5, a mark moves to the beginning of the nearest note, because nobody clicks at exactly the right moment. If there's no note within a quarter of a second, it stays where it is. While a passage repeats, Stop goes back to its beginning. A second test marks a long passage, because its beginning was played long before its end.
+
 W1 is measured without a slow connection in between.
 
 For T7, the test imitates what a browser does to a hidden tab, because the browser for the tests never hides one. A trial with a really hidden tab in Chrome showed the same on 28 December 2026.

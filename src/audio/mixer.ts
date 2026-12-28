@@ -31,23 +31,54 @@ const LEAD = 0.02;
 type Fade = { from: number; to: number; start: number };
 type Channel = { input: GainNode; fade: Fade };
 
+/** The keys that someone clicks have no slider. They're a little softer than the loudest sound. */
+const KEYS = 0.7;
+/** The last sounds of a song may still die away for so many milliseconds. */
+const FAREWELL = 1000;
+
 /** Sets how loud each sound of a song is. This browser remembers it for the next song. */
 export class Mixer {
+  /** Where the sound of the clicked keys goes in. */
+  readonly keys: AudioNode;
   readonly #context: BaseAudioContext;
+  readonly #output: AudioNode;
   readonly #channels: Map<Sound, Channel>;
   readonly #listeners = new Set<() => void>();
   #volumes = remembered();
+  #closing: ReturnType<typeof setTimeout> | undefined;
 
   constructor(context: BaseAudioContext, output: AudioNode) {
     this.#context = context;
+    this.#output = output;
+    this.keys = new GainNode(context, { gain: KEYS });
     this.#channels = new Map(
       SOUNDS.map((sound) => {
         const gain = gainOf(this.#volumes[sound]);
         const input = new GainNode(context, { gain });
-        input.connect(output);
         return [sound, { input, fade: { from: gain, to: gain, start: 0 } }];
       }),
     );
+  }
+
+  /** Connects everything to the output. Before that, there's nothing to hear. */
+  open() {
+    clearTimeout(this.#closing);
+    for (const node of this.#nodes) {
+      node.connect(this.#output);
+    }
+  }
+
+  /** Disconnects everything again. Otherwise, the browser would keep it for every song. */
+  close() {
+    this.#closing = setTimeout(() => {
+      for (const node of this.#nodes) {
+        node.disconnect();
+      }
+    }, FAREWELL);
+  }
+
+  get #nodes(): AudioNode[] {
+    return [this.keys, ...[...this.#channels.values()].map(({ input }) => input)];
   }
 
   /** Where a sound has to go in. */

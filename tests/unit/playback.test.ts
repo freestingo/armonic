@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heardTime } from "~/audio/clock";
+import type { Passage } from "~/audio/recording";
 import { lightsAt } from "~/music/key-lights";
 import type { Music } from "~/music/midi";
 import { Playback } from "~/music/playback";
@@ -27,8 +28,8 @@ const piano = {
       release: (when: number) => {
         note.released = when;
       },
-      silence: () => {
-        note.silenced = performance.now() / 1000;
+      silence: (when = performance.now() / 1000) => {
+        note.silenced = when;
       },
     };
   },
@@ -46,18 +47,24 @@ const music: Music = {
 class FakeRecording {
   readyUntil = (_place: number) => Number.POSITIVE_INFINITY;
   readonly played: { from: number; place: number }[] = [];
+  readonly speeds: number[] = [];
+  stops = 0;
   isPlaying = false;
   followed = 0;
+  needed: Passage | undefined;
   #listener = () => {};
-  play(from: number, place: number) {
+  play(from: number, place: number, speed: number) {
     this.played.push({ from, place });
+    this.speeds.push(speed);
     this.isPlaying = true;
   }
   stop() {
+    this.stops++;
     this.isPlaying = false;
   }
-  follow(place: number) {
+  follow(place: number, passage?: Passage) {
     this.followed = place;
+    this.needed = passage;
   }
   subscribe = (listener: () => void) => {
     this.#listener = listener;
@@ -188,6 +195,194 @@ describe("pausing and jumping", () => {
     }
     const sounding = struck.filter(({ silenced }) => silenced === undefined);
     expect(sounding.map(({ key }) => key)).toEqual([72]);
+  });
+});
+
+describe("another speed", () => {
+  it("applies to the notes, the recording and the place", () => {
+    playback.changeSpeed(0.5);
+    playback.play(piano);
+    const from = struck[0]?.at ?? 0;
+    pass(4);
+    expect(struck.map(({ key, at }) => [key, at - from])).toEqual([
+      [60, 0],
+      [64, expect.closeTo(2)],
+    ]);
+    expect(struck.map(({ released = 0 }) => released - from)).toEqual(
+      [2, 10].map((v) => expect.closeTo(v)),
+    );
+    expect(recording.speeds).toEqual([0.5]);
+    expect(playback.place).toBeCloseTo((4 - 0.05 - LATENCY) / 2);
+    // Something that goes on in the middle has rung for longer than at the usual speed.
+    playback.jumpTo(3);
+    expect(struck.at(-1)).toMatchObject({ key: 64, since: 4 });
+  });
+
+  it("can change while the song plays, and then nothing stops or jumps", () => {
+    playback.play(piano);
+    pass(2.5);
+    const [{ stops }, { place }] = [recording, playback];
+    playback.changeSpeed(2);
+    expect(playback.place).toBeCloseTo(place);
+    expect(recording.stops).toBe(stops);
+    const now = performance.now() / 1000;
+    const { from = 0 } = recording.played.at(-1) ?? {};
+    expect(from).toBeCloseTo(now + 0.15);
+    expect([recording.played.at(-1)?.place, recording.speeds.at(-1)]).toEqual([
+      expect.closeTo(2.6),
+      2,
+    ]);
+    // The E goes on ringing, but falls silent earlier. The G hadn't begun, so it's planned again.
+    const [, e, planned, again] = struck;
+    expect(e).toMatchObject({ key: 64, released: expect.closeTo(from + 1.2) });
+    expect(e?.silenced).toBeUndefined();
+    expect(planned).toMatchObject({ key: 67, silenced: now });
+    expect(again).toMatchObject({ key: 67, at: expect.closeTo(from + 0.7) });
+    pass(1.25);
+    expect(playback.place).toBeCloseTo(2.6 + 2 * (1.25 - 0.15 - LATENCY));
+    expect(keys()).toEqual([60, 64, 67, 67, 72]);
+  });
+
+  it("needs more of the recording if the song is faster", () => {
+    recording.readyUntil = () => 3;
+    playback.changeSpeed(2);
+    playback.play(piano);
+    expect(playback.state).toBe("waiting");
+    playback.changeSpeed(1);
+    expect(playback.state).toBe("playing");
+  });
+});
+
+describe("a passage", () => {
+  function mark(from: number, to: number) {
+    playback.jumpTo(from);
+    playback.markBeginning();
+    playback.jumpTo(to);
+    playback.markEnd();
+  }
+  const long = 3;
+
+  it("repeats in rhythm, with all of its notes and the recording", () => {
+    mark(1, 4);
+    expect([playback.marks, playback.repeats]).toEqual([
+      { start: expect.closeTo(0.97), end: expect.closeTo(3.97) },
+      true,
+    ]);
+    // The song was at the end of it, so it goes back to its beginning.
+    expect(playback.place).toBeCloseTo(0.97);
+    playback.play(piano);
+    const [{ from = 0 } = {}] = recording.played;
+    pass(9);
+    const times = [0, 1, 2, 3].map((i) => i * long);
+    expect(recording.played).toEqual(
+      times.map((time) => ({ from: expect.closeTo(from + time), place: expect.closeTo(0.97) })),
+    );
+    const e = struck.filter(({ key }) => key === 64);
+    expect(e.map(({ at }) => at - from)).toEqual(times.map((time) => expect.closeTo(time + 0.03)));
+    // It would ring until 5 s, but the passage begins again before that.
+    expect(e.slice(0, 3).map(({ silenced = 0 }) => silenced - from)).toEqual(
+      times.slice(1).map((time) => expect.closeTo(time)),
+    );
+    expect(keys()).not.toContain(67);
+    expect(playback.place).toBeCloseTo(0.97 + ((9 - 0.05 - LATENCY) % long));
+    expect(recording.stops).toBe(3);
+  });
+
+  it("lets the song go on once it doesn't repeat any more", () => {
+    mark(1, 4);
+    playback.play(piano);
+    const [{ from = 0 } = {}] = recording.played;
+    pass(2);
+    playback.repeat(false);
+    pass(2);
+    expect(playback.place).toBeCloseTo(0.97 + 4 - 0.05 - LATENCY);
+    const sounding = struck.filter(({ silenced = 0, released = 0 }) => !(silenced > released));
+    expect(sounding.map(({ key, at }) => [key, at - from]).slice(-1)).toEqual([
+      [67, expect.closeTo(3.03)],
+    ]);
+    expect(struck.find(({ key }) => key === 64)?.released).toBeCloseTo(from + 5 - 0.97);
+    expect([playback.repeats, playback.marks.end]).toEqual([false, expect.closeTo(3.97)]);
+  });
+
+  it("begins again without a gap when its end is marked while the song plays", () => {
+    playback.jumpTo(1);
+    playback.markBeginning();
+    playback.play(piano);
+    pass(3.2);
+    const { stops } = recording;
+    playback.markEnd();
+    expect(recording.played.at(-1)).toEqual({
+      from: expect.closeTo(performance.now() / 1000 + 0.15),
+      place: expect.closeTo(0.97),
+    });
+    expect(recording.stops).toBe(stops);
+    pass(0.35);
+    expect(playback.place).toBeCloseTo(0.97 + 0.35 - 0.15 - LATENCY);
+  });
+
+  it("is left by jumping out of it, and Stop goes back to its beginning", () => {
+    mark(1, 4);
+    playback.play(piano);
+    playback.jumpTo(6);
+    pass(1);
+    expect(playback.place).toBeCloseTo(7 - 0.05 - LATENCY);
+    playback.stop();
+    expect([playback.state, playback.place]).toEqual(["paused", expect.closeTo(0.97)]);
+    playback.repeat(false);
+    playback.stop();
+    expect(playback.place).toBe(0);
+  });
+
+  it("waits for its beginning if that isn't there when its end gets marked", () => {
+    playback.jumpTo(1);
+    playback.markBeginning();
+    playback.play(piano);
+    pass(3.2);
+    recording.readyUntil = (place) => (place < 3 ? place : Number.POSITIVE_INFINITY);
+    playback.markEnd();
+    // Otherwise, only the notes would play at first.
+    expect([playback.state, playback.place]).toEqual(["waiting", expect.closeTo(0.97)]);
+    expect(recording.isPlaying).toBe(false);
+    recording.arrive(3.97);
+    expect(playback.state).toBe("playing");
+    expect(recording.played.at(-1)?.place).toBeCloseTo(0.97);
+    pass(3);
+    expect(playback.place).toBeCloseTo(0.97 + ((3 - 0.05 - LATENCY) % long));
+  });
+
+  it("has its beginning ready from the moment when that gets marked", () => {
+    const beginning = { start: expect.closeTo(0.97), end: Number.POSITIVE_INFINITY };
+    playback.jumpTo(1);
+    expect(recording.needed).toBeUndefined();
+    playback.play(piano);
+    playback.markBeginning();
+    pass(0.3);
+    expect(recording.needed).toEqual(beginning);
+    pass(2.9);
+    playback.markEnd();
+    pass(0.3);
+    expect(recording.needed).toEqual({ ...beginning, end: expect.closeTo(3.97) });
+    playback.repeat(false);
+    pass(0.3);
+    expect(recording.needed).toEqual(beginning);
+  });
+
+  it("also waits for its beginning before it begins again", () => {
+    mark(1, 4);
+    playback.jumpTo(3.5);
+    recording.readyUntil = (place) => (place < 3 ? place : Number.POSITIVE_INFINITY);
+    playback.play(piano);
+    expect(playback.state).toBe("waiting");
+    recording.arrive(3.97);
+    expect(playback.state).toBe("playing");
+  });
+
+  it("may end with the song", () => {
+    mark(8, 10);
+    playback.play(piano);
+    pass(5);
+    expect(playback.state).toBe("playing");
+    expect(playback.place).toBeCloseTo(7.97 + ((5 - 0.05 - LATENCY) % 2.03));
   });
 });
 

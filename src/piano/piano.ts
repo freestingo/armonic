@@ -4,10 +4,13 @@ import { chooseRecording, RECORDINGS, releaseSeconds } from "./recordings";
 const FOLDER = "/piano/v1";
 
 export type Note = {
-  /** Lets go of the key, now or at a moment on the audio clock. The note then dies away. */
+  /**
+   * Lets go of the key, now or at a moment on the audio clock. The note then dies away. Until that
+   * happens, the moment can still change.
+   */
   release(at?: number): void;
-  /** Ends the note almost at once, even if it hasn't begun yet. */
-  silence(): void;
+  /** Ends the note almost at once, now or at a moment, even if it hasn't begun yet. */
+  silence(at?: number): void;
 };
 
 type Strike = {
@@ -19,6 +22,8 @@ type Strike = {
 
 /** How long `silence` takes, in seconds. Cutting a note off at once would click. */
 const SILENCING = 0.06;
+/** Browsers tell the page the time a little late. A fade that's due now begins after that. */
+const LEAD = 0.015;
 
 type LoadOptions = {
   context: BaseAudioContext;
@@ -84,20 +89,23 @@ export class Piano {
       envelope.gain.setTargetAtTime(0, from, seconds / 5);
       source.stop(from + seconds * 1.6);
     };
-    let released = false;
+    let released = Number.POSITIVE_INFINITY;
     return {
       release: (when = 0) => {
-        if (!released) {
-          released = true;
-          fade(Math.max(when, now()), releaseSeconds(midi));
+        if (released > now()) {
+          released = Math.max(when, now() + LEAD);
+          // An earlier plan doesn't count any more, but the beginning of the note does.
+          envelope.gain.cancelScheduledValues(Math.max(now(), start) + LEAD / 2);
+          fade(released, releaseSeconds(midi));
         }
       },
-      silence: () => {
-        if (now() < start) {
+      silence: (when = 0) => {
+        const from = Math.max(when, now() + LEAD);
+        if (from <= start) {
           source.stop();
         } else {
-          envelope.gain.cancelScheduledValues(now());
-          fade(now(), SILENCING);
+          envelope.gain.cancelScheduledValues(from);
+          fade(from, SILENCING);
         }
       },
     };

@@ -9,6 +9,8 @@ const TITLE_CARD = 3500;
 /** How many times faster a long wait passes. */
 const SPEED = 10;
 let waits: { from: number; to: number }[] = [];
+/** When the film ended, or 0 if it's still going on. */
+let endedAt = 0;
 
 /** Tells the viewer what happens behind the scenes. It does nothing unless the test is filmed. */
 export async function caption(page: Page, text: string) {
@@ -35,6 +37,18 @@ export async function fastForward(page: Page, text: string, wait: () => Promise<
 }
 
 /**
+ * Ends the film. For a test that only calculates from here on: while it fetches what it has seen
+ * and heard, the page stands still, which would look like a mistake of the app.
+ */
+export async function cut(page: Page) {
+  if (FILMING && !endedAt) {
+    await page.waitForTimeout(700);
+    endedAt = Date.now();
+    await page.screencast.stop();
+  }
+}
+
+/**
  * Films a test with its sound: a title card with the test's title, then the test itself.
  * `pnpm film` turns the scenes into the videos shown on a PR.
  */
@@ -51,6 +65,7 @@ export async function filmTest(
   const scene = `${FOLDER}/${place}`;
   let firstFrame = 0;
   waits = [];
+  endedAt = 0;
   await page.screencast.start({
     path: `${scene}.webm`,
     // A smaller window gets enlarged later, which makes its text larger in the film.
@@ -79,14 +94,15 @@ export async function filmTest(
     return goto(...where);
   };
   await runTest();
-  await page.waitForTimeout(700);
+  await cut(page);
   const heard = await everything();
-  await page.screencast.stop();
   await writeFile(`${scene}.wav`, heard.toWav());
   const about = {
     title: testInfo.title,
     // Browsers prepare their sound ahead. In the film, it comes when someone would have heard it.
     soundStartsAfter: heard.startedAt + heard.latency - firstFrame,
+    // The recorder adds another second in which nothing moves.
+    endsAfter: endedAt - firstFrame,
     faster: {
       speed: SPEED,
       waits: waits.map(({ from, to }) => ({ from: from - firstFrame, to: to - firstFrame })),

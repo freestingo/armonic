@@ -154,7 +154,7 @@ progress {
 }
 
 /* A thin line that's filled up to the middle of its round handle. */
-.volume {
+.slider {
   --handle: 0.875rem;
   --line: linear-gradient(
     to right,
@@ -170,12 +170,12 @@ progress {
 }
 
 /* The same frame as around the buttons, while someone uses the keyboard. */
-.volume:focus-visible {
+.slider:focus-visible {
   border-radius: 6px;
   outline: 3px solid color-mix(in oklab, var(--color-ring) 50%, transparent);
 }
 
-.volume::-webkit-slider-thumb {
+.slider::-webkit-slider-thumb {
   box-sizing: border-box;
   width: var(--handle);
   height: var(--handle);
@@ -185,7 +185,7 @@ progress {
   background: var(--color-background);
 }
 
-.volume::-moz-range-thumb {
+.slider::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--handle);
   height: var(--handle);
@@ -194,7 +194,7 @@ progress {
   background: var(--color-background);
 }
 
-[data-off] > .volume {
+[data-off] > .slider {
   filter: grayscale(1);
   opacity: 0.5;
 }

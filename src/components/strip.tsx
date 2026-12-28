@@ -3,6 +3,7 @@ import type { Music } from "~/music/midi";
 import type { Playback } from "~/music/playback";
 import { useAtPlace, usePlace } from "~/music/use-place";
 import { clock } from "~/songs/clock";
+import { usePassage } from "./passage-buttons";
 
 /** A small picture of all notes in the song. A click or drag on it jumps to that place. */
 export function Strip({ playback }: { playback: Playback }) {
@@ -15,6 +16,8 @@ export function Strip({ playback }: { playback: Playback }) {
     }
   });
   const picture = useMemo(() => draw(music), [music]);
+  const { start, end, repeats } = usePassage(playback);
+  const across = (place: number) => `${(place / seconds) * 100}%`;
 
   function jump({ currentTarget, clientX }: PointerEvent) {
     const { left, width } = currentTarget.getBoundingClientRect();
@@ -51,6 +54,14 @@ export function Strip({ playback }: { playback: Playback }) {
       >
         <path d={picture.path} vectorEffect="non-scaling-stroke" strokeLinecap="square" />
       </svg>
+      {start !== undefined && (
+        <div
+          data-testid="passage"
+          data-off={!repeats || undefined}
+          className="absolute inset-y-0 border-x-2 border-foreground/60 bg-primary/25 data-off:bg-foreground/10"
+          style={{ left: across(start), width: end && across(end - start) }}
+        />
+      )}
       <div
         ref={line}
         data-testid="now"

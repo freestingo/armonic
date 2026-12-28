@@ -83,7 +83,7 @@ function strengthOf({ velocity }: Note): number {
 }
 
 /** A length of time as a part of the height of what's visible. */
-const percent = (seconds: number) => `${((seconds / VISIBLE) * 100).toFixed(4)}%`;
+export const percent = (seconds: number) => `${((seconds / VISIBLE) * 100).toFixed(4)}%`;
 
 function element(className: string) {
   const made = document.createElement("div");

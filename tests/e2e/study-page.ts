@@ -19,17 +19,31 @@ export const slider = (page: Page, name: string) => volumes(page).getByRole("sli
 export const soundName = (page: Page, name: string) =>
   volumes(page).getByRole("button", { name, exact: true });
 
+export const speed = (page: Page) => page.getByRole("slider", { name: "Speed" });
+
 /** Drags the volume of a sound to a place on its slider, from 0, its left end, to 1. */
-export async function setVolume(page: Page, name: string, share: number) {
-  const box = await slider(page, name).boundingBox();
+export const setVolume = (page: Page, name: string, share: number) =>
+  drag(page, slider(page, name), share);
+
+/** Drags the speed to this many percent. */
+export async function setSpeed(page: Page, percent: number) {
+  await drag(page, speed(page), (percent - 25) / (200 - 25));
+  await expect(speed(page)).toHaveValue(String(percent));
+}
+
+async function drag(page: Page, target: Locator, share: number) {
+  const box = await target.boundingBox();
   if (!box) {
-    throw new Error(`There's no volume for ${name} on the screen`);
+    throw new Error("The slider isn't on the screen");
   }
+  const [min = 0, max = 1, value = 0] = await target.evaluate((input: HTMLInputElement) =>
+    [input.min, input.max, input.value].map(Number),
+  );
   // Its handle stays within the line, also at both ends.
   const handle = 14;
   const middleAt = (share: number) => box.x + handle / 2 + share * (box.width - handle);
   const y = box.y + box.height / 2;
-  await page.mouse.move(middleAt((await volumeOf(page, name)) / 100), y);
+  await page.mouse.move(middleAt((value - min) / (max - min)), y);
   await page.mouse.down();
   await page.mouse.move(middleAt(share), y, { steps: 4 });
   await page.mouse.up();
@@ -211,6 +225,23 @@ export class Seen {
       ({ place }, i) => (place - (this.pictures[i - 1]?.place ?? place)) * seconds,
     );
     return steps.filter((step) => step < 0 || step > 1);
+  }
+
+  /** When the song passed a place, from 0 to 1. In a passage that repeats, that's several times. */
+  passed(place: number) {
+    return this.pictures.flatMap((now, i) => {
+      const before = this.pictures[i - 1];
+      if (
+        !before ||
+        before.place >= place ||
+        now.place < place ||
+        now.place - before.place > 0.05
+      ) {
+        return [];
+      }
+      const share = (place - before.place) / (now.place - before.place);
+      return [before.at + (now.at - before.at) * share];
+    });
   }
 
   /** From when to when the pedal was shown as down. */

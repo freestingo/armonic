@@ -6,9 +6,11 @@ import { Mixer } from "~/audio/mixer";
 import { type Recorded, Recording, type Trouble } from "~/audio/recording";
 import { speakers } from "~/audio/speakers";
 import { Downloads } from "~/components/downloads";
+import { PassageButtons } from "~/components/passage-buttons";
 import { PianoKeyboard } from "~/components/piano-keyboard";
 import { PianoStatus } from "~/components/piano-status";
 import { Roll } from "~/components/roll";
+import { Speed } from "~/components/speed";
 import { Strip } from "~/components/strip";
 import { Button } from "~/components/ui/button";
 import { Volumes } from "~/components/volumes";
@@ -40,12 +42,14 @@ export function Study({ song, music, recorded }: Finished) {
     }
   });
   useEffect(() => {
+    mixer.open();
     recording.open();
     return () => {
       playback.pause();
       recording.close();
+      mixer.close();
     };
-  }, [playback, recording]);
+  }, [mixer, playback, recording]);
 
   function playOrPause() {
     if (playback.state !== "paused") {
@@ -82,10 +86,7 @@ export function Study({ song, music, recorded }: Finished) {
           size="icon-lg"
           aria-label="Stop"
           title="Stop"
-          onClick={() => {
-            playback.pause();
-            playback.jumpTo(0);
-          }}
+          onClick={() => playback.stop()}
         >
           <SquareIcon />
         </Button>
@@ -118,7 +119,11 @@ export function Study({ song, music, recorded }: Finished) {
           {clock(second)}
           <span className="font-normal text-muted-foreground"> / {clock(song.seconds)}</span>
         </p>
-        <div className="ml-4 flex flex-1 items-center gap-3 text-sm">
+        <div className="flex items-center gap-5 sm:mx-4">
+          <Speed playback={playback} />
+          <PassageButtons playback={playback} />
+        </div>
+        <div className="flex flex-1 items-center gap-3 text-sm">
           <PianoStatus {...piano} />
         </div>
         <Volumes mixer={mixer} kind={song.kind} />
@@ -144,16 +149,15 @@ function prepare({ song, music, recorded }: Finished) {
     song.kind === "mix"
       ? [track("backing"), track("piano")]
       : [track("piano", mixer.input("original"))];
-  const recording = new Recording(context, recorded, tracks);
+  const starts = music.notes.map(({ start }) => start);
+  const recording = new Recording(context, recorded, tracks, starts);
   const playback = new Playback(music, song.seconds, context, recording);
   return { mixer, recording, playback };
 }
 
 /** The piano that plays the song's notes, and the one for the keys that someone clicks. */
 function forStudying(piano: Piano, mixer: Mixer) {
-  const clicked = new GainNode(audioClock(), { gain: 0.7 });
-  clicked.connect(speakers());
-  return { midi: piano.into(mixer.input("midi")), keys: piano.into(clicked) };
+  return { midi: piano.into(mixer.input("midi")), keys: piano.into(mixer.keys) };
 }
 
 const REASONS: Record<Trouble, string> = {

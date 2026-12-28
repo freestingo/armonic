@@ -17,7 +17,10 @@ type Flac = {
 };
 type Frame = { number: number; at: number };
 
-/** A piece has this many frames. With the laptop's files, that's about three seconds. */
+/**
+ * A piece has this many frames. With the laptop's files, that's about three seconds. Browsers keep
+ * the pieces for a year. So if this ever changes, their address has to change too.
+ */
 const FRAMES = 32;
 /** Has room for two whole frames, even if their sound can't be packed at all. */
 const WINDOW = 1 << 16;

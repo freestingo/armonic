@@ -16,6 +16,7 @@ import {
   place,
   pointAt,
   pointIn,
+  Seen,
   songPast,
   strip,
   time,
@@ -73,20 +74,25 @@ test("While a key is held, it's lit. If its note rings on because of the pedal, 
   await page.waitForTimeout(8000);
 
   const [seen, heard] = [await read(), await sound.heard()];
-  // The first note sounds one second into the song. All other times count from there.
-  const first = seen.arrival("E4").at;
-  const began = heard.onset(first - 300, first + 300) + heard.latency - 1000;
-  const inSong = (at: number) => (at - began) / 1000;
-  const lights = (name: string) =>
-    seen.lights(name).map(({ light, from, to }) => [light, inSong(from), inSong(to)]);
+  // Each key is compared with the sound of its own note. On a busy computer, all sound stands still
+  // for a moment now and then. The picture has to follow that.
+  const inSong = (name: string, start: number) => {
+    const { at } = seen.arrival(name);
+    const began = heard.onset(at - 300, at + 300) + heard.latency - start * 1000;
+    return (at: number) => (at - began) / 1000;
+  };
+  const lights = (name: string, start: number) => {
+    const time = inSong(name, start);
+    return seen.lights(name).map(({ light, from, to }) => [light, time(from), time(to)]);
+  };
   const about = (seconds: number) => expect.closeTo(seconds, 1);
-  expect(lights("E4")).toEqual([["held", about(1), about(2)]]);
-  expect(lights("C4")).toEqual([
+  expect(lights("E4", 1)).toEqual([["held", about(1), about(2)]]);
+  expect(lights("C4", 3)).toEqual([
     ["held", about(3), about(3.8)],
     ["ringing", about(3.8), about(5.4)],
   ]);
-  expect(lights("G4")).toEqual([["held", about(6.2), about(7)]]);
-  expect(seen.pedal().map(inSong)).toEqual([about(2.6), about(5.4)]);
+  expect(lights("G4", 6.2)).toEqual([["held", about(6.2), about(7)]]);
+  expect(seen.pedal().map(inSong("C4", 3))).toEqual([about(2.6), about(5.4)]);
 
   // What these states look like. The lower part of a white key has no black ones next to it.
   await expect(button(page, "Play")).toBeVisible();
@@ -281,21 +287,30 @@ test("One click takes me back five seconds, also while the song plays", async ({
   const seconds = 12;
   const names = "C4 D4 E4 F4 G4 A4 B4 C5 D5 E5";
   const starts = Array.from({ length: 10 }, (_, i) => 1 + i);
-  await openSong(page, armonic, "One note a second", { notes: tune(names, starts), seconds });
+  const notes = tune(names, starts);
+  await openSong(page, armonic, "One note a second", { notes, seconds });
   await jumpTo(page, 7.4 / seconds);
   await look(page);
   const read = await watch(page);
   await button(page, "Play").click();
   await songPast(page, 8.4, seconds);
   await button(page, "Back five seconds").click();
-  const clicked = Date.now();
-  await page.waitForTimeout(1100);
+  await page.waitForTimeout(1500);
   await expect(button(page, "Pause")).toBeVisible();
   const [seen, heard] = [await read(), await sound.heard()];
   expect(seen.jumps(seconds)).toEqual([expect.closeTo(-5, 0)]);
-  // It went from 0:08.4 to 0:03.4, so an F4 follows.
-  const next = heard.onset(clicked + 60, clicked + 1100);
-  expect(Math.abs(heard.centsFrom(65, next + 50, next + 230)), "F4").toBeLessThan(40);
+  // If it went from 0:08.4 to 0:03.4, an F4 follows. On a busy computer, the click may come later,
+  // and then it's the next note. The pictures say when it's due.
+  const jump = seen.pictures.findIndex(
+    ({ place }, i) => place < (seen.pictures[i - 1]?.place ?? 0),
+  );
+  const after = new Seen(seen.pictures.slice(jump));
+  const reached = (after.pictures[0]?.place ?? 0) * seconds;
+  const following = notes.find(({ start }) => start > reached + 0.1);
+  const [due = 0] = after.passed((following?.start ?? 0) / seconds);
+  const next = heard.onset(due - heard.latency - 200, due - heard.latency + 200);
+  const cents = heard.centsFrom(following?.key ?? 0, next + 50, next + 230);
+  expect(Math.abs(cents), `the note after ${reached.toFixed(1)} s`).toBeLessThan(40);
 
   await button(page, "Pause").click();
   await jumpTo(page, 8.5 / seconds);
