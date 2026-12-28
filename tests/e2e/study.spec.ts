@@ -432,6 +432,24 @@ test("I can click any key and hear it, also while a song plays", async ({
   expect(Math.abs(heard.centsFrom(52, second + 50, second + 230)), "E3").toBeLessThan(40);
 });
 
+test("When I go back to the songs, the list is up to date at once", async ({ page, armonic }) => {
+  // When this page was opened, the list was still empty.
+  await openSong(page, armonic, "There all along", { notes: tune("C4", [1]), seconds: 2 });
+  await look(page);
+  await page.evaluate(() => {
+    const check = () => {
+      if (document.body.textContent.includes("No songs yet")) {
+        Object.assign(window, { wasOutdated: true });
+      }
+    };
+    new MutationObserver(check).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole("link", { name: "Songs" }).click();
+  await expect(song(page, "There all along")).toContainText("Done");
+  await look(page);
+  expect(await page.evaluate(() => "wasOutdated" in window)).toBe(false);
+});
+
 test.describe("when a song's notes aren't there", () => {
   test.use({ expectedProblems: [/status of 503/] });
 
