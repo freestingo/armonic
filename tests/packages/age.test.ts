@@ -66,9 +66,12 @@ async function createProject() {
   await cp(SETTINGS, path(SETTINGS));
   await writeFile(path("package.json"), JSON.stringify({ name: "probe", private: true }));
   await writeFile(path(".npmrc"), `registry=${registry.url}\n`);
+  // pnpm remembers when a version was published. Otherwise, it could believe a made-up server from
+  // a few days ago that happened to have the same port.
+  const own = ["--store-dir", path("store"), "--cache-dir", path("cache")];
   return {
     path,
-    pnpm: (...args: string[]) => runPnpm(folder, [...args, "--store-dir", path("store")]),
+    pnpm: (...args: string[]) => runPnpm(folder, [...args, ...own]),
     [Symbol.asyncDispose]: () => rm(folder, { recursive: true, force: true, maxRetries: 5 }),
   };
 }
