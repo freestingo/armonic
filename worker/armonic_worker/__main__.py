@@ -18,7 +18,6 @@ from .server import NotWanted, Server
 # How many seconds to wait before asking for the next song. An update that has waited for the end
 # of a song gets its chance then.
 IDLE = 5
-RESULTS = {"separate": ["backing.flac", "piano.flac"], "transcribe": ["piano.mid"]}
 # The updater makes this file. Whoever has locked it can be sure that the other one waits: the
 # worker during a song, and the updater while it replaces the worker.
 LOCK = Path("/state/song")
@@ -78,8 +77,8 @@ def _do(server: Server, step: dict) -> None:
         folder = Path(temporary)
         with Reports(server, step) as reports:
             recording = server.download(song, step["recording"], folder)
-            steps.run(steps.command(stage, recording, folder), reports)
-            for name in RESULTS[stage]:
+            steps.run(steps.command(step, recording, folder), reports)
+            for name in step["results"]:
                 server.upload(song, folder / name)
     # Not before the last report has arrived, because that would count for the next step.
     server.finish(song, stage)

@@ -1,13 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, PauseIcon, PlayIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { audioClock, safetyNet } from "~/audio/clock";
+import { audioClock } from "~/audio/clock";
+import { Mixer } from "~/audio/mixer";
+import { type Recorded, Recording, type Trouble } from "~/audio/recording";
+import { speakers } from "~/audio/speakers";
 import { Downloads } from "~/components/downloads";
 import { PianoKeyboard } from "~/components/piano-keyboard";
 import { PianoStatus } from "~/components/piano-status";
 import { Roll } from "~/components/roll";
 import { Strip } from "~/components/strip";
 import { Button } from "~/components/ui/button";
+import { Volumes } from "~/components/volumes";
 import { lightsAt, showLights } from "~/music/key-lights";
 import type { Music } from "~/music/midi";
 import { Playback } from "~/music/playback";
@@ -18,14 +22,16 @@ import { clock } from "~/songs/clock";
 import type { Song } from "~/songs/song";
 
 const SKIP = 5;
+type Finished = { song: Song; music: Music; recorded: Recorded };
 
-/** Shows a finished song as notes that fall onto a piano, and plays them. */
-export function Study({ song, music }: { song: Song; music: Music }) {
+/** Shows a finished song as notes that fall onto a piano, and plays them with its recording. */
+export function Study({ song, music, recorded }: Finished) {
+  const [{ mixer, recording, playback }] = useState(() => prepare({ song, music, recorded }));
   const piano = usePiano();
   const ready = piano.state.status === "ready" ? piano.state.piano : undefined;
-  const sounds = useMemo(() => ready && forStudying(ready), [ready]);
-  const [playback] = useState(() => new Playback(music, song.seconds, audioClock()));
-  const playing = useSyncExternalStore(playback.subscribe, () => playback.playing);
+  const sounds = useMemo(() => ready && forStudying(ready, mixer), [ready, mixer]);
+  const state = useSyncExternalStore(playback.subscribe, () => playback.state);
+  const playing = state !== "paused";
   const second = useAtPlace(playback, Math.floor);
   const keyboard = useRef<HTMLFieldSetElement>(null);
   usePlace(playback, (place) => {
@@ -33,10 +39,16 @@ export function Study({ song, music }: { song: Song; music: Music }) {
       showLights(keyboard.current, lightsAt(music, place));
     }
   });
-  useEffect(() => () => playback.pause(), [playback]);
+  useEffect(() => {
+    recording.open();
+    return () => {
+      playback.pause();
+      recording.close();
+    };
+  }, [playback, recording]);
 
   function playOrPause() {
-    if (playback.playing) {
+    if (playback.state !== "paused") {
       playback.pause();
     } else if (sounds) {
       playback.play(sounds.midi);
@@ -64,7 +76,7 @@ export function Study({ song, music }: { song: Song; music: Music }) {
         </h1>
         <Downloads song={song} />
       </header>
-      <div className="flex items-center gap-2.5 px-6 pb-3">
+      <div className="flex flex-wrap items-center gap-2.5 px-6 pb-3">
         <Button
           variant="outline"
           size="icon-lg"
@@ -106,31 +118,62 @@ export function Study({ song, music }: { song: Song; music: Music }) {
           {clock(second)}
           <span className="font-normal text-muted-foreground"> / {clock(song.seconds)}</span>
         </p>
-        <div className="ml-4 flex items-center gap-3 text-sm">
+        <div className="ml-4 flex flex-1 items-center gap-3 text-sm">
           <PianoStatus {...piano} />
         </div>
+        <Volumes mixer={mixer} kind={song.kind} />
       </div>
       <Strip playback={playback} />
-      <Roll playback={playback} />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <Roll playback={playback} />
+        {state === "waiting" && <Waiting recording={recording} />}
+      </div>
       <PianoKeyboard piano={sounds?.keys} ref={keyboard} />
     </main>
   );
 }
 
-/**
- * The piano that plays the song's notes, and the one for the keys that someone clicks. A song has
- * many notes at once, so each of them is softer, and nothing distorts.
- */
-function forStudying(piano: Piano) {
+/** Everything that plays a song, apart from the piano, which all songs share. */
+function prepare({ song, music, recorded }: Finished) {
   const context = audioClock();
-  const net = safetyNet(context);
-  net.connect(context.destination);
-  const into = (volume: number) => {
-    const output = new GainNode(context, { gain: volume });
-    output.connect(net);
-    return piano.into(output);
-  };
-  return { midi: into(0.5), keys: into(0.7) };
+  const mixer = new Mixer(context, speakers());
+  const track = (part: "backing" | "piano", output = mixer.input(part)) => ({
+    ...{ address: `/api/songs/${song.id}/${part}`, output },
+  });
+  const tracks =
+    song.kind === "mix"
+      ? [track("backing"), track("piano")]
+      : [track("piano", mixer.input("original"))];
+  const recording = new Recording(context, recorded, tracks);
+  const playback = new Playback(music, song.seconds, context, recording);
+  return { mixer, recording, playback };
+}
+
+/** The piano that plays the song's notes, and the one for the keys that someone clicks. */
+function forStudying(piano: Piano, mixer: Mixer) {
+  const clicked = new GainNode(audioClock(), { gain: 0.7 });
+  clicked.connect(speakers());
+  return { midi: piano.into(mixer.input("midi")), keys: piano.into(clicked) };
+}
+
+const REASONS: Record<Trouble, string> = {
+  connection: "The connection to Armonic is broken. The music waits, and goes on when it's back.",
+  folder:
+    "The folder with the audio files can't be reached. The music waits, and goes on when it's back.",
+  file: "The recording of this song can't be loaded.",
+};
+
+/** Says why the music doesn't go on. Mostly, the next piece is there before anyone could read it. */
+function Waiting({ recording }: { recording: Recording }) {
+  const trouble = useSyncExternalStore(recording.subscribe, recording.trouble);
+  return (
+    <p
+      role="status"
+      className="absolute inset-x-6 top-4 mx-auto w-fit animate-in rounded-lg border border-primary bg-popover px-4 py-3 text-popover-foreground shadow-lg fill-mode-backwards delay-500 fade-in"
+    >
+      {trouble ? REASONS[trouble] : "Loading the recording…"}
+    </p>
+  );
 }
 
 /** Lets keys on the computer's keyboard do something, wherever the last click was. */

@@ -123,10 +123,14 @@ const band = playBand();
 scale(band, loudness(piano) / loudness(band));
 const mix = piano.map((value, i) => value + band[i]);
 const peak = mix.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
-for (const track of [piano, mix]) {
+for (const track of [piano, band, mix]) {
   scale(track, 0.9 / peak);
 }
-save("known-mix.flac", mix, "Ten Seconds (mix)", ["-c:a", "flac", "-sample_fmt", "s16"]);
+const lossless = ["-c:a", "flac", "-sample_fmt", "s16"];
+save("known-mix.flac", mix, "Ten Seconds (mix)", lossless);
+// What a perfect separation would make of it. The laptop's stand-in hands these in.
+save("known-backing.flac", band, "Ten Seconds (backing track)", lossless);
+save("known-piano.flac", piano, "Ten Seconds (piano)", lossless);
 save("known-solo.mp3", piano, "Ten Seconds (solo piano)", ["-c:a", "libmp3lame", "-b:a", "160k"]);
 writeFileSync(`${OUTPUT}/known.mid`, midi());
 console.log(`${notes.length} notes`);

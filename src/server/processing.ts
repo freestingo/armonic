@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, ne } from "drizzle-orm";
-import type { Step } from "~/songs/song";
+import { RESULTS, type Step } from "~/songs/song";
 import type { AudioFolder } from "./audio-folder";
 import type { Database } from "./database";
 import { songs } from "./schema";
@@ -8,12 +8,19 @@ import { songs } from "./schema";
  * The language that the laptop and the app speak with each other. It gets a new number when one
  * of them couldn't understand an older version of the other any more.
  */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 /** After this many milliseconds without a word from the laptop, it's asleep, off or offline. */
 const SILENCE = 30_000;
 
 /** The step, the file that it needs, and how long the song is, so that the laptop can plan. */
-type Work = { song: string; stage: Step; recording: string; seconds: number };
+type Work = {
+  song: string;
+  stage: Step;
+  recording: string;
+  seconds: number;
+  /** The files that it should hand in. */
+  results: string[];
+};
 type Progress = { share: number; secondsLeft: number | undefined };
 export type Laptop = {
   status: "never seen" | "away" | "here" | "too old" | "too new";
@@ -61,7 +68,7 @@ export class Processing {
       if (await this.#folder.isReachable(folder)) {
         const isIsolated = kind === "mix" && stage === "transcribe";
         const recording = isIsolated ? "piano.flac" : `original.${format}`;
-        return { song: id, stage, recording, seconds };
+        return { song: id, stage, recording, seconds, results: RESULTS[kind][stage] };
       }
       outOfReach.add(folder);
     }

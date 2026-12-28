@@ -10,9 +10,11 @@ describe("the worker on the laptop", () => {
     expect(read("server.py")).toContain(`\nPROTOCOL = ${PROTOCOL}\n`);
   });
 
-  it("hands in the files that the app expects", () => {
-    const [, results = ""] = read("__main__.py").match(/^RESULTS = (.*)$/m) ?? [];
-    expect(JSON.parse(results)).toEqual(RESULTS);
+  it("knows every file that the app asks for", () => {
+    const makers = read("recording.py") + read("transcription.py");
+    for (const name of Object.values(RESULTS).flatMap((steps) => Object.values(steps).flat())) {
+      expect(makers).toContain(`"${name}"`);
+    }
   });
 });
 

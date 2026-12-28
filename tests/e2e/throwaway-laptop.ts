@@ -86,9 +86,10 @@ def load():
     pass
 
 
-def transcribe(piano, midi, network, progress):
+def transcribe(piano, folder, results, network, progress):
     take_a_while("writes down the notes", progress)
-    midi.write_bytes(b"MThd")
+    for name in results:
+        (folder / name).write_bytes(b"Prepared")
 PYTHON`;
 
 /** The command of a version of the worker that doesn't start. */

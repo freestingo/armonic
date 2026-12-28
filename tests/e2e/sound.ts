@@ -60,7 +60,7 @@ export class Heard {
 
   /** When a sound begins between these times. What still rings from before doesn't count. */
   onset(from: number, to: number) {
-    const part = this.#part(from, to);
+    const part = this.mono(from, to);
     const loudest = (sound: Float32Array) =>
       sound.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
     const before = loudest(part.subarray(0, this.rate * 0.05));
@@ -70,14 +70,14 @@ export class Heard {
 
   /** Loudness in decibels. 0 is as loud as possible, and below -70 is silence. */
   level(from: number, to: number) {
-    const part = this.#part(from, to);
+    const part = this.mono(from, to);
     const power = part.reduce((sum, value) => sum + value * value, 0) / Math.max(1, part.length);
     return 10 * Math.log10(power + 1e-12);
   }
 
   /** How far the sound is from the pitch of a key, in cents. 100 cents are one key. */
   centsFrom(midi: number, from: number, to: number) {
-    const part = this.#part(from, to);
+    const part = this.mono(from, to);
     const period = this.rate / (440 * 2 ** ((midi - 69) / 12));
     let best = { lag: period, score: Number.NEGATIVE_INFINITY };
     for (let lag = period / 1.5; lag <= period * 1.5; lag += period / 600) {
@@ -100,7 +100,7 @@ export class Heard {
 
   /** The share of sharp, high sound. It doesn't depend on the volume. */
   brightness(from: number, to: number) {
-    const part = this.#part(from, to);
+    const part = this.mono(from, to);
     const change = part.reduce((sum, v, i) => sum + (i ? (v - (part[i - 1] ?? 0)) ** 2 : 0), 0);
     const power = part.reduce((sum, value) => sum + value * value, 0);
     return Math.sqrt(change / (power + 1e-12));
@@ -108,7 +108,7 @@ export class Heard {
 
   /** The biggest jump between two neighbouring samples. A click shows up as a big one. */
   biggestJump(from: number, to: number) {
-    const part = this.#part(from, to);
+    const part = this.mono(from, to);
     return part.reduce((max, v, i) => (i ? Math.max(max, Math.abs(v - (part[i - 1] ?? 0))) : 0), 0);
   }
 
@@ -137,7 +137,43 @@ export class Heard {
     return file;
   }
 
-  #part(from: number, to: number) {
+  /** The same without these recordings, which someone began to hear at this time. */
+  without(sounds: Float32Array[], began: number): Heard {
+    const first = Math.round(((began - this.startedAt) / 1000) * this.rate);
+    const left = this.mono(this.startedAt, Number.POSITIVE_INFINITY).map((value, i) =>
+      sounds.reduce((rest, sound) => rest - (sound[i - first] ?? 0), value),
+    );
+    return this.#withSound(left);
+  }
+
+  /** Only the low tones, such as those of a piano. The clicks of a metronome disappear. */
+  low(): Heard {
+    return this.#filtered(20, (before, now, after) => (before + 2 * now + after) / 4);
+  }
+
+  /** Only the highest tones, such as the clicks of a metronome. A piano disappears. */
+  high(): Heard {
+    return this.#filtered(3, (before, now, after) => (2 * now - before - after) / 4);
+  }
+
+  /** Makes a new sound out of each sample and its neighbours, several times. */
+  #filtered(times: number, mix: (before: number, now: number, after: number) => number): Heard {
+    let sound = this.mono(this.startedAt, Number.POSITIVE_INFINITY);
+    for (let i = 0; i < times; i++) {
+      const around = sound;
+      sound = around.map((now, k) => mix(around[k - 1] ?? now, now, around[k + 1] ?? now));
+    }
+    return this.#withSound(sound);
+  }
+
+  #withSound(sound: Float32Array): Heard {
+    const { rate, startedAt, presses, delays, latency } = this;
+    const heard = new Heard({ rate, startedAt, left: "", right: "", presses, delays, latency });
+    return Object.assign(heard, { left: sound, right: sound });
+  }
+
+  /** What was heard between these times, with both sides mixed together. */
+  mono(from: number, to: number) {
     const index = (time: number) =>
       Math.min(
         this.left.length,

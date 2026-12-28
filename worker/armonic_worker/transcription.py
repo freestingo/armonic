@@ -12,9 +12,18 @@ from transkun.Data import writeMidi
 from . import recording
 
 
-def transcribe(piano: Path, midi: Path, network: torch.nn.Module, progress: Callable) -> None:
-    """Saves the notes of a recording, with their touch and the pedal, as a MIDI file."""
-    sound = torch.from_numpy(recording.read(piano).resampled(network.fs))
+def transcribe(
+    piano: Path, folder: Path, results: list[str], network: torch.nn.Module, progress: Callable
+) -> None:
+    """
+    Saves the notes of a recording, with their touch and the pedal, as a MIDI file. Solo piano can
+    have any format, so its recording gets saved too, in the one that Armonic can cut into pieces.
+    """
+    song = recording.read(piano)
+    if "piano.flac" in results:
+        recording.save(song, folder / "piano.flac")
+    sound = torch.from_numpy(song.resampled(network.fs))
+    del song  # A long one takes a lot of memory, which the network needs now.
     # Transkun goes through the recording in steps, but doesn't say how far it is.
     step = (
         math.ceil(network.segmentHopSizeInSecond * network.fs / network.hopSize) * network.hopSize
@@ -35,7 +44,7 @@ def transcribe(piano: Path, midi: Path, network: torch.nn.Module, progress: Call
     progress(0)
     with torch.inference_mode():
         notes = network.transcribe(sound)
-    writeMidi(notes).write(str(midi))
+    writeMidi(notes).write(str(folder / "piano.mid"))
 
 
 def load() -> torch.nn.Module:

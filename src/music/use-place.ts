@@ -11,7 +11,7 @@ export function usePlace(playback: Playback, show: (place: number) => void) {
     let next = 0;
     const picture = () => {
       showNow();
-      next = playback.playing ? requestAnimationFrame(picture) : 0;
+      next = playback.state === "playing" ? requestAnimationFrame(picture) : 0;
     };
     const start = () => {
       cancelAnimationFrame(next);

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Armonic } from "./armonic";
+import { silentFlac } from "./flac";
 import { standInLaptop } from "./laptop";
 import { type Music, type Note, writeMidi } from "./midi";
 import { addSong, openSongs, silence, song } from "./songs-page";
@@ -11,20 +12,61 @@ export const time = (page: Page) => page.getByRole("timer");
 /** Every falling note says which key it belongs to. */
 export const falling = (page: Page, name: string) => page.locator(`[data-note="${name}"]`);
 
-type Song = { notes: Note[]; pedal?: Music["pedal"]; seconds: number };
+const volumes = (page: Page) => page.getByRole("group", { name: "Volume" });
+export const sliders = (page: Page) => volumes(page).getByRole("slider");
+export const slider = (page: Page, name: string) => volumes(page).getByRole("slider", { name });
+/** The name of a sound, which turns it off or on. */
+export const soundName = (page: Page, name: string) =>
+  volumes(page).getByRole("button", { name, exact: true });
 
-/** Adds a song to the list, and lets the laptop's stand-in hand in its notes. */
+/** Drags the volume of a sound to a place on its slider, from 0, its left end, to 1. */
+export async function setVolume(page: Page, name: string, share: number) {
+  const box = await slider(page, name).boundingBox();
+  if (!box) {
+    throw new Error(`There's no volume for ${name} on the screen`);
+  }
+  // Its handle stays within the line, also at both ends.
+  const handle = 14;
+  const middleAt = (share: number) => box.x + handle / 2 + share * (box.width - handle);
+  const y = box.y + box.height / 2;
+  await page.mouse.move(middleAt((await volumeOf(page, name)) / 100), y);
+  await page.mouse.down();
+  await page.mouse.move(middleAt(share), y, { steps: 4 });
+  await page.mouse.up();
+}
+/** Where a slider stands, from 0 to 100. */
+export const volumeOf = async (page: Page, name: string) =>
+  Number(await slider(page, name).inputValue());
+
+type Song = {
+  notes: Note[];
+  pedal?: Music["pedal"];
+  seconds: number;
+  /** What there is to hear: two parts for a mix, or one for solo piano. Without it, it's silent. */
+  recording?: { backing: Buffer; piano: Buffer } | { original: Buffer };
+};
+
+/** Adds a song to the list, and lets the laptop's stand-in hand in its results. */
 export async function addFinishedSong(
   page: Page,
   armonic: Armonic,
   title: string,
-  { notes, pedal = [], seconds }: Song,
+  { notes, pedal = [], seconds, recording = { original: silentFlac(seconds) } }: Song,
 ) {
   const laptop = standInLaptop(armonic.url);
+  const midi = { "piano.mid": writeMidi({ notes, pedal }) };
   await openSongs(page);
-  await addSong(page, silence(`${title}.wav`, seconds), "Solo piano");
+  const isMix = "backing" in recording;
+  await addSong(page, silence(`${title}.wav`, seconds), isMix ? "A mix" : "Solo piano");
   await laptop.takeStep();
-  await laptop.finishStep({ "piano.mid": writeMidi({ notes, pedal }) });
+  if (isMix) {
+    const { backing, piano } = recording;
+    await laptop.finishStep({ "backing.flac": backing, "piano.flac": piano });
+    await laptop.takeStep();
+    await laptop.finishStep(midi);
+  } else {
+    await laptop.finishStep({ "piano.flac": recording.original, ...midi });
+  }
   await expect(song(page, title)).toContainText("Done");
 }
 

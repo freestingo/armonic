@@ -32,12 +32,3 @@ export function heardTime(clock: AudioContext): number {
   const passed = (performance.now() - performanceTime) / 1000;
   return Math.min(clock.currentTime, contextTime + passed);
 }
-
-/**
- * Keeps many loud notes at once from distorting. Everything else only gets slightly louder. The
- * result has to be connected to something.
- */
-export function safetyNet(clock: AudioContext): AudioNode {
-  const loudest = { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.15 };
-  return new DynamicsCompressorNode(clock, loudest);
-}

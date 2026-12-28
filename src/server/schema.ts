@@ -48,4 +48,6 @@ export const CHANGES = [
     CHECK (stage IN ('separate', 'transcribe', 'done'));
   ALTER TABLE songs ADD COLUMN problem TEXT;
   UPDATE songs SET stage = 'transcribe' WHERE kind = 'solo';`,
+  // They went through the laptop when it didn't save their recording as FLAC yet.
+  `UPDATE songs SET stage = 'transcribe' WHERE kind = 'solo' AND stage = 'done';`,
 ];
