@@ -43,7 +43,8 @@ describe("All code must be automatically statically formatted, linted and checke
     expect([linter.enabled, formatter.enabled, files.ignoreUnknown]).not.toContain(false);
   });
 
-  it("checks the types of every file with TypeScript in it", () => {
+  // It starts the compiler, which takes a while on a busy computer.
+  it("checks the types of every file with TypeScript in it", { timeout: 30_000 }, () => {
     const tsc = ["node_modules/typescript/bin/tsc", "--listFilesOnly"];
     const seen = execFileSync(process.execPath, tsc, { encoding: "utf8", maxBuffer: 1 << 26 })
       .split(/\r?\n/)
