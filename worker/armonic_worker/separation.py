@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import soxr
@@ -72,7 +73,7 @@ def load(models: Path) -> Separator:
     loaded = RoformerLoader().load_model(str(folder / model.WEIGHTS), config, "cpu")
     if not loaded.success:
         raise RuntimeError(loaded.error_message)
-    network = loaded.model
+    network: Any = loaded.model  # The library doesn't say what it is.
     # It could isolate other instruments too. Without them, it's faster and needs less memory.
     piano = config["training"]["instruments"].index("piano")
     network.mask_estimators = torch.nn.ModuleList([network.mask_estimators[piano]])
@@ -95,7 +96,7 @@ def load(models: Path) -> Separator:
 
 
 class _InPortions(torch.nn.Module):
-    def __init__(self, transformer: torch.nn.Module):
+    def __init__(self, transformer: torch.nn.Module) -> None:
         super().__init__()
         self.transformer = transformer
 

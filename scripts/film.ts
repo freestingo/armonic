@@ -7,7 +7,8 @@
 // for the PR that links to it.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { commentWithLink, videoPage } from "./video-page.mjs";
+import type { Scene } from "../tests/e2e/film.ts";
+import { commentWithLink, videoPage } from "./video-page.ts";
 
 const TESTS = "tests/e2e";
 const TOUR = "Tour of the main features";
@@ -23,16 +24,19 @@ const FADE = 0.3;
 const FIT =
   "scale=1280:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1280:720:-1:-1:0x27272a";
 
-const run = (command, args, options = {}) =>
-  execFileSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28, ...options });
+const run = (
+  command: string,
+  args: string[],
+  options: { env?: NodeJS.ProcessEnv; stdio?: "inherit" } = {},
+) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28, ...options });
 
-function titlesIn(source) {
+function titlesIn(source: string) {
   const calls = source.matchAll(/\btest\(\s*(["'`])((?:\\.|(?!\1)[\s\S])*?)\1/g);
-  return [...calls].map((call) => call[2].replace(/\\(.)/g, "$1"));
+  return [...calls].map(([, , title = ""]) => title.replace(/\\(.)/g, "$1"));
 }
 
 function newTests() {
-  const isTest = (file) => file.endsWith(".spec.ts");
+  const isTest = (file: string) => file.endsWith(".spec.ts");
   const onMain = run("git", ["ls-tree", "-r", "--name-only", "origin/main", TESTS])
     .split("\n")
     .filter(isTest)
@@ -46,7 +50,7 @@ function newTests() {
 }
 
 /** Films the tests with these titles, and merges the scenes into one video. */
-function film(titles, output) {
+function film(titles: string[], output: string) {
   rmSync("videos/scenes", { recursive: true, force: true });
   const exactly = titles.map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
   const args = ["test", "--no-deps", "--workers=1", "--reporter=list", "--grep", `(${exactly})$`];
@@ -60,7 +64,7 @@ function film(titles, output) {
     .sort()
     .map((file) => {
       const path = `videos/scenes/${file.replace(".json", "")}`;
-      const about = JSON.parse(readFileSync(`${path}.json`, "utf8"));
+      const about: Scene = JSON.parse(readFileSync(`${path}.json`, "utf8"));
       const recorded = about.endsAfter / 1000;
       return { path, recorded, ...about, ...fastForward(recorded, about.faster) };
     });
@@ -99,8 +103,8 @@ function film(titles, output) {
  * How to show the waits of a scene faster: the filters for its picture and its sound, and how many
  * seconds remain. There's nothing to hear during a wait, so the sound simply loses that time.
  */
-function fastForward(recorded, { speed, waits }) {
-  const at = (milliseconds) => (milliseconds / 1000).toFixed(3);
+function fastForward(recorded: number, { speed, waits }: Scene["faster"]) {
+  const at = (milliseconds: number) => (milliseconds / 1000).toFixed(3);
   let [video, sound, seconds] = ["", "", recorded];
   // From the last to the first, so that the others stay where they are.
   for (const wait of waits.toReversed()) {
@@ -118,15 +122,15 @@ rmSync("videos", { recursive: true, force: true });
 mkdirSync(PAGE, { recursive: true });
 const news = newTests();
 if (news.some(({ file }) => WITH_WORKER.includes(file))) {
-  run(process.execPath, ["scripts/build-image.mjs", "worker"], { stdio: "inherit" });
+  run(process.execPath, ["scripts/build-image.ts", "worker"], { stdio: "inherit" });
 }
 const titles = news.map(({ title }) => title);
 const scenes = titles.length > 0 ? film(titles, `${PAGE}/new-tests.mp4`) : [];
-const [tour] = film([TOUR], `${PAGE}/tour.mp4`);
-if (tour.seconds > TOUR_LIMIT) {
-  throw new Error(`The tour lasts ${Math.round(tour.seconds)} seconds, but may last ${TOUR_LIMIT}`);
+const [{ seconds: length } = { seconds: 0 }] = film([TOUR], `${PAGE}/tour.mp4`);
+if (length > TOUR_LIMIT) {
+  throw new Error(`The tour lasts ${Math.round(length)} seconds, but may last ${TOUR_LIMIT}`);
 }
-const moment = `${tour.seconds * 0.7}`;
+const moment = `${length * 0.7}`;
 run("ffmpeg", [
   ...["-v", "error", "-y", "-ss", moment, "-i", `${PAGE}/tour.mp4`, "-frames:v", "1"],
   `${PAGE}/poster.jpg`,

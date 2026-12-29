@@ -46,7 +46,7 @@ class FakeArmonic:
 
             do_GET = do_POST = do_PUT = handle_any
 
-            def log_message(self, *_):
+            def log_message(self, format, *args):
                 pass
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)

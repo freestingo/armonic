@@ -8,7 +8,18 @@ const FOLDER = "videos/scenes";
 const TITLE_CARD = 3500;
 /** How many times faster a long wait passes. */
 const SPEED = 10;
-let waits: { from: number; to: number }[] = [];
+
+/** What scripts/film.ts has to know about a scene. All times are in milliseconds. */
+export type Scene = {
+  title: string;
+  /** After the first picture. The same goes for all other times. */
+  soundStartsAfter: number;
+  endsAfter: number;
+  /** The waits that have to pass faster, and how many times faster. */
+  faster: { speed: number; waits: { from: number; to: number }[] };
+};
+
+let waits: Scene["faster"]["waits"] = [];
 /** When the film ended, or 0 if it's still going on. */
 let endedAt = 0;
 
@@ -98,7 +109,7 @@ export async function filmTest(
   await cut(page);
   const heard = await everything();
   await writeFile(`${scene}.wav`, heard.toWav());
-  const about = {
+  const about: Scene = {
     title: testInfo.title,
     // Browsers prepare their sound ahead. In the film, it comes when someone would have heard it.
     soundStartsAfter: heard.startedAt + heard.latency - firstFrame,

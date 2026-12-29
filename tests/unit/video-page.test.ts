@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commentWithLink, videoPage } from "../../scripts/video-page.mjs";
+import { commentWithLink, videoPage } from "../../scripts/video-page.ts";
 
 const pr = { number: "7", commit: "abc1234def" };
 const scenes = [

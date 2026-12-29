@@ -24,8 +24,11 @@ def index():
         name = f"{NAME.replace('-', '_')}-{version}-py3-none-any.whl"
         published = day.strftime("%Y-%m-%dT%H:%M:%SZ")
         return {
-            **{"filename": name, "url": f"/{name}", "hashes": {"sha256": "0" * 64}},
-            **{"upload-time": published, "core-metadata": True},
+            "filename": name,
+            "url": f"/{name}",
+            "hashes": {"sha256": "0" * 64},
+            "upload-time": published,
+            "core-metadata": True,
         }
 
     class Handler(BaseHTTPRequestHandler):
@@ -45,7 +48,7 @@ def index():
             self.end_headers()
             self.wfile.write(content.encode())
 
-        def log_message(self, *_):
+        def log_message(self, format, *args):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -57,7 +60,7 @@ def index():
 @pytest.fixture
 def uv(tmp_path, index):
     """Runs uv in an empty project that has Armonic's own rule about the age of packages."""
-    [rule] = re.findall(r"^exclude-newer = .*$", SETTINGS, re.M)
+    [rule] = re.findall(r"^exclude-newer = .*$", SETTINGS, re.MULTILINE)
 
     def run(package: str, *command: str, rule: str = rule):
         (tmp_path / "pyproject.toml").write_text(
@@ -93,5 +96,5 @@ def test_every_package_has_an_exact_version():
 
 
 def test_every_exception_from_the_rule_has_a_reason():
-    exceptions = re.findall(r"^exclude-newer-package = .*$", SETTINGS, re.M)
+    exceptions = re.findall(r"^exclude-newer-package = .*$", SETTINGS, re.MULTILINE)
     assert all(re.search(r"# \S.+$", exception) for exception in exceptions)

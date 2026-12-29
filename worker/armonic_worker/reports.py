@@ -3,6 +3,7 @@
 import subprocess
 import threading
 import time
+from typing import Self
 
 import requests
 
@@ -22,7 +23,7 @@ class Reports:
     stops the process that works on it.
     """
 
-    def __init__(self, server: Server, step: dict):
+    def __init__(self, server: Server, step: dict) -> None:
         self._server, self._song = server, step["song"]
         self._began = time.monotonic()
         self._share = 0.0
@@ -35,7 +36,7 @@ class Reports:
         self._thread = threading.Thread(target=self._report, daemon=True)
         self.unwanted = False
 
-    def __enter__(self) -> "Reports":
+    def __enter__(self) -> Self:
         self._thread.start()
         return self
 

@@ -22,17 +22,19 @@ The app is then at <http://localhost:3000>.
 ## Test it
 
 ```bash
-pnpm check       # types, style, unit tests and package rules
+pnpm check       # types, style, shell scripts, workflows, Dockerfiles, unit tests and package rules
 pnpm image       # builds the Docker image
 pnpm test:e2e    # tests that image in two browsers
 ```
+
+`pnpm fix:style` and `pnpm fix:shell` repair what `pnpm check` says about the style. If you commit something, that happens to most files by itself.
 
 The first time, `pnpm exec playwright install chromium webkit` gets these two browsers. WebKit can't play any sound on Windows, so its test only runs on Linux and macOS, and on GitHub for every PR.
 
 The worker that isolates the piano and writes down its notes is a Python program in `worker/`. It has its own commands, which only need Docker:
 
 ```bash
-pnpm check:worker    # style and unit tests
+pnpm check:worker    # types, style and unit tests
 pnpm image:worker    # builds its Docker image
 pnpm test:models     # sends ten seconds of music through both images, with the real models
 pnpm test:laptop     # installs the worker on a throwaway laptop and updates it there

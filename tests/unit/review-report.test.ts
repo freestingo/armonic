@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReport } from "../../.github/review/report.mjs";
+import { buildReport } from "../../.github/review/report.ts";
 
 const context = { sha: "abc1234def", runUrl: "https://example.test/run" };
 const clean = {

@@ -11,7 +11,28 @@ const OUTCOME = {
 };
 const PROOF = { tests: "Yes, by tests", owner: "Look for yourself", missing: "**No**" };
 
-export function buildReport(raw, { sha, runUrl }) {
+/** What the reviewer hands in. It's told to by schema.json. */
+type Review = {
+  summary: string;
+  could_go_wrong: string;
+  earlier: { problem: string; outcome: keyof typeof OUTCOME; why?: string }[];
+  changes_to_checks: string[];
+  criteria: { criterion: string; proof: keyof typeof PROOF; why?: string }[];
+  findings: Finding[];
+};
+type Finding = {
+  severity: "serious" | "minor";
+  title: string;
+  explanation: string;
+  file?: string;
+  line?: number;
+};
+type Report = { state: "success" | "failure" | "error"; description: string; body: string };
+
+export function buildReport(
+  raw: string | undefined,
+  { sha, runUrl }: { sha: string; runUrl: string },
+): Report {
   const footer = `\n\n<sub>Reviewed commit ${sha.slice(0, 7)}. [Log](${runUrl})</sub>`;
   const review = parse(raw);
   if (!review) {
@@ -53,14 +74,15 @@ export function buildReport(raw, { sha, runUrl }) {
   };
 }
 
-function parse(raw) {
-  let review;
+function parse(raw: string | undefined): Review | undefined {
+  // Until everything in it is checked, it only claims to be one.
+  let review: Review;
   try {
-    review = JSON.parse(raw);
+    review = JSON.parse(raw ?? "");
   } catch {
     return undefined;
   }
-  const text = (value) => typeof value === "string" && value.trim() !== "";
+  const text = (value: unknown) => typeof value === "string" && value.trim() !== "";
   const valid =
     text(review?.summary) &&
     text(review.could_go_wrong) &&
@@ -75,23 +97,24 @@ function parse(raw) {
   return valid ? review : undefined;
 }
 
-const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
+const count = (number: number, one: string, many: string) =>
+  `${number} ${number === 1 ? one : many}`;
 
-function describe({ title, explanation, file, line }) {
+function describe({ title, explanation, file, line }: Finding) {
   const place = file ? ` (\`${file}${line ? `:${line}` : ""}\`)` : "";
   return `**${title}.** ${explanation}${place}`.replace(/([.!?])\.\*\*/, "$1**");
 }
 
-function followUp({ problem, outcome, why }) {
+function followUp({ problem, outcome, why }: Review["earlier"][number]) {
   return `**${problem}.** ${OUTCOME[outcome]}. ${why ?? ""}`.replace(/([.!?])\.\*\*/, "$1**");
 }
 
-function list(heading, items) {
+function list(heading: string, items: string[]) {
   return items.length > 0 && `${heading}\n\n${items.map((item) => `- ${item}`).join("\n")}`;
 }
 
-function table(criteria) {
-  const cell = (text) => text.replaceAll("|", "\\|").replace(/\s+/g, " ");
+function table(criteria: Review["criteria"]) {
+  const cell = (text: string) => text.replaceAll("|", "\\|").replace(/\s+/g, " ");
   const rows = criteria.map(
     ({ criterion, proof, why }) => `| ${cell(criterion)} | ${PROOF[proof]} | ${cell(why ?? "")} |`,
   );
@@ -102,9 +125,11 @@ function table(criteria) {
 }
 
 // An invisible character after each @ stops GitHub from notifying whoever has that name.
-const withoutMentions = (text) => text.replace(/@(?=\w)/g, "@\u200b");
+const withoutMentions = (text: string) => text.replace(/@(?=\w)/g, "@\u200b");
 
-async function github(path, method = "GET", body = undefined) {
+type Comment = { id: number; html_url: string; body: string; user: { login: string } };
+
+async function github(path: string, method = "GET", body?: object) {
   const response = await fetch(`https://api.github.com/repos/${process.env.REPO}${path}`, {
     method,
     headers: {
@@ -120,13 +145,13 @@ async function github(path, method = "GET", body = undefined) {
 }
 
 async function post() {
-  const { REVIEW, SHA: sha, PR: pr, RUN_URL: runUrl } = process.env;
+  const { REVIEW, SHA: sha = "", PR: pr, RUN_URL: runUrl = "" } = process.env;
   const { state, description, body } = buildReport(REVIEW, { sha, runUrl });
-  const comments = await github(`/issues/${pr}/comments?per_page=100`);
+  const comments: Comment[] = await github(`/issues/${pr}/comments?per_page=100`);
   const previous = comments.find(
     (comment) => comment.user.login === "github-actions[bot]" && comment.body.startsWith(MARKER),
   );
-  const comment = previous
+  const comment: Comment = previous
     ? await github(`/issues/comments/${previous.id}`, "PATCH", { body })
     : await github(`/issues/${pr}/comments`, "POST", { body });
   await github(`/statuses/${sha}`, "POST", {

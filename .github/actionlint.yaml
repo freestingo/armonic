@@ -1,0 +1,6 @@
+# Settings for `pnpm check:github`.
+paths:
+  .github/workflows/checks.yml:
+    ignore:
+      # GitHub has supported this since May 2026, but actionlint 1.7.12 doesn't know it yet.
+      - unexpected key "queue" for "concurrency" section

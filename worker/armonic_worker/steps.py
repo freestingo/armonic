@@ -43,7 +43,7 @@ def run(command: list[str], reports: Reports) -> None:
     problem = None
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
         reports.watch(process)
-        for line in process.stdout:
+        for line in process.stdout or []:
             message = json.loads(line)
             problem = message.get("problem")
             if "share" in message:

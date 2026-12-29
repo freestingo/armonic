@@ -1,0 +1,14 @@
+#!/bin/sh
+# Formats what's about to be committed, and stops the commit if something in it is wrong. `pnpm
+# install` tells git to use this. GitHub checks everything once more, so nothing depends on it.
+set -eu
+
+check() { pnpm exec biome check --staged --no-errors-on-unmatched --error-on-warnings "$@"; }
+
+# Whoever commits only a part of a file doesn't want the rest of it in there too.
+if [ -n "$({ git diff --cached --name-only && git diff --name-only; } | sort | uniq -d)" ]; then
+  check
+else
+  check --write
+  git update-index --again
+fi

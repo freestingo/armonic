@@ -11,6 +11,7 @@ FROM packages AS checks
 RUN uv sync --locked --no-cache
 COPY . .
 RUN uv run --no-sync ruff check && uv run --no-sync ruff format --check
+RUN uv run --no-sync ty check --error-on-warning
 RUN uv run --no-sync pytest
 
 FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76

@@ -1,7 +1,7 @@
 // Makes Armonic's piano recordings from the Splendid Grand Piano, which AKAI
 // released into the public domain: https://github.com/sfzinstruments/SplendidGrandPiano
 //
-//   node scripts/prepare-piano.mjs <folder with a copy of that repo>
+//   node scripts/prepare-piano.ts <folder with a copy of that repo>
 //
 // It keeps a recording for every third key at four loudness levels, cuts the silence
 // before each note, and corrects recordings that are out of tune. It
@@ -15,24 +15,25 @@ const LEVELS = ["pp", "mp", "mf", "ff"];
 const OUTPUT = "public/piano/v1";
 const LIST = "src/piano/recorded-keys.json";
 
-const source = process.argv[2];
+const [source = ""] = process.argv.slice(2);
 if (!source) {
-  console.error("Usage: node scripts/prepare-piano.mjs <folder>");
+  console.error("Usage: node scripts/prepare-piano.ts <folder>");
   process.exit(2);
 }
 
 rmSync(OUTPUT, { recursive: true, force: true });
 mkdirSync(OUTPUT, { recursive: true });
-const recordings = {};
-const corrections = [];
+const recordings: Record<string, number[]> = {};
+const corrections: string[] = [];
 let seconds = 0;
 for (const level of LEVELS) {
   const available = readMap(level);
   const wanted = Array.from({ length: 30 }, (_, i) => 21 + i * 3);
   const chosen = new Set(wanted.map((key) => nearest([...available.keys()], key)));
-  recordings[level] = [...chosen].sort((a, b) => a - b);
-  for (const key of recordings[level]) {
-    seconds += convert(level, key, available.get(key));
+  const keys = [...chosen].sort((a, b) => a - b);
+  recordings[level] = keys;
+  for (const key of keys) {
+    seconds += convert(level, key, available.get(key) ?? "");
   }
 }
 writeFileSync(LIST, `${JSON.stringify(recordings, null, 2)}\n`);
@@ -42,13 +43,14 @@ console.log(
   corrections.length ? `Corrected the tuning of:\n${corrections.join("\n")}` : "All in tune",
 );
 
-function readMap(level) {
+/** The file for each key that was recorded at this level. */
+function readMap(level: string): Map<number, string> {
   const lines = readFileSync(join(source, "Data", `${level.toUpperCase()}.txt`), "utf8").split(
     "\n",
   );
   const regions = lines
     .map((line) => ({
-      file: line.match(/sample=(.+?)\.(?:\$EXT|flac)/i)?.[1],
+      file: line.match(/sample=(.+?)\.(?:\$EXT|flac)/i)?.[1] ?? "",
       key: Number(line.match(/pitch_keycenter=(\d+)/)?.[1] ?? line.match(/\bkey=(\d+)/)?.[1]),
     }))
     .filter(({ file, key }) => file && key);
@@ -57,7 +59,7 @@ function readMap(level) {
   );
 }
 
-function decode(file) {
+function decode(file: string): Float32Array {
   const raw = execFileSync(
     "ffmpeg",
     ["-v", "error", "-i", file, "-ac", "1", "-ar", `${RATE}`, "-f", "f32le", "-"],
@@ -66,12 +68,12 @@ function decode(file) {
   return new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
 }
 
-function findOnset(mono) {
+function findOnset(mono: Float32Array): number {
   const peak = mono.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
   return mono.findIndex((value) => Math.abs(value) > peak * 0.02);
 }
 
-function convert(level, key, file) {
+function convert(level: string, key: number, file: string): number {
   const input = join(source, "Samples", file);
   const output = join(OUTPUT, `${level}-${key}.ogg`);
   const mono = decode(input);
@@ -103,21 +105,21 @@ function convert(level, key, file) {
 }
 
 /** How far a recording is from the key it should be, in cents. */
-function tuning(mono, onset, key) {
+function tuning(mono: Float32Array, onset: number, key: number): number {
   return key < 90 ? tuningByRepetition(mono, onset, key) : tuningByTone(mono, onset, key);
 }
 
 /** The highest notes fade within moments, so look for their tone right after the hammer strikes. */
-function tuningByTone(mono, onset, key) {
+function tuningByTone(mono: Float32Array, onset: number, key: number): number {
   const part = mono.subarray(onset + RATE * 0.01, onset + RATE * 0.13);
   let best = { cents: 0, power: -1 };
   for (let cents = -150; cents <= 150; cents += 2) {
     const step = (2 * Math.PI * 440 * 2 ** ((key - 69) / 12 + cents / 1200)) / RATE;
     let [re, im] = [0, 0];
-    for (let i = 0; i < part.length; i++) {
+    for (const [i, value] of part.entries()) {
       const smooth = Math.sin((Math.PI * i) / part.length) ** 2;
-      re += part[i] * smooth * Math.cos(step * i);
-      im += part[i] * smooth * Math.sin(step * i);
+      re += value * smooth * Math.cos(step * i);
+      im += value * smooth * Math.sin(step * i);
     }
     best = re * re + im * im > best.power ? { cents, power: re * re + im * im } : best;
   }
@@ -125,7 +127,8 @@ function tuningByTone(mono, onset, key) {
 }
 
 /** Lower notes: find the delay after which the sound repeats itself. */
-function tuningByRepetition(mono, onset, key) {
+function tuningByRepetition(mono: Float32Array, onset: number, key: number): number {
+  const at = (sample: number) => mono[sample] ?? 0;
   const expected = RATE / (440 * 2 ** ((key - 69) / 12));
   const from = onset + Math.round(RATE * 0.15);
   const size = Math.min(
@@ -137,15 +140,15 @@ function tuningByRepetition(mono, onset, key) {
   for (let lag = expected * 0.94; lag <= expected * 1.06; lag += Math.max(expected / 800, 0.02)) {
     let score = 0;
     for (let i = 0; i < size; i++) {
-      const at = from + i + lag;
-      const left = Math.floor(at);
-      score += mono[from + i] * (mono[left] + (at - left) * (mono[left + 1] - mono[left]));
+      const place = from + i + lag;
+      const left = Math.floor(place);
+      score += at(from + i) * (at(left) + (place - left) * (at(left + 1) - at(left)));
     }
     best = score > best.score ? { lag, score } : best;
   }
   return 1200 * Math.log2(expected / best.lag);
 }
 
-function nearest(keys, wanted) {
+function nearest(keys: number[], wanted: number): number {
   return keys.reduce((a, b) => (Math.abs(b - wanted) < Math.abs(a - wanted) ? b : a));
 }

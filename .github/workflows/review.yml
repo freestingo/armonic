@@ -126,4 +126,4 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           REVIEW: ${{ needs.read.outputs.review }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node .github/review/report.mjs
+        run: node .github/review/report.ts

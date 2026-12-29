@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { fromServer } from "~/from-server";
@@ -72,7 +72,7 @@ function FolderForm({ root, current }: { root: string; current: string | undefin
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
 
-  async function save(event: FormEvent) {
+  async function save(event: SubmitEvent) {
     event.preventDefault();
     setBusy(true);
     setProblem(undefined);

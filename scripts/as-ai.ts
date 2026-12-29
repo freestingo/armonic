@@ -1,8 +1,8 @@
 // Runs a command under the AI's own GitHub identity instead of the owner's.
 //
-//   node scripts/as-ai.mjs git commit -m "..."
-//   node scripts/as-ai.mjs git push -u origin my-branch
-//   node scripts/as-ai.mjs gh pr create --title "..." --body-file body.md
+//   node scripts/as-ai.ts git commit -m "..."
+//   node scripts/as-ai.ts git push -u origin my-branch
+//   node scripts/as-ai.ts gh pr create --title "..." --body-file body.md
 //
 // It signs in as the GitHub App with the private key kept outside the repo and
 // gets a token that expires after an hour. The token is only passed to the
@@ -19,7 +19,7 @@ const REPO = "armonic";
 const KEY_PATH = process.env.ARMONIC_APP_KEY ?? join(homedir(), ".armonic", "github-app.pem");
 
 function appToken() {
-  const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
   const unsigned = `${part({ alg: "RS256", typ: "JWT" })}.${part({ iat: now - 60, exp: now + 540, iss: APP_ID })}`;
   const signature = createSign("RSA-SHA256")
@@ -28,7 +28,7 @@ function appToken() {
   return `${unsigned}.${signature}`;
 }
 
-async function github(path, token, init = {}) {
+async function github(path: string, token: string, init: RequestInit = {}) {
   const response = await fetch(`https://api.github.com${path}`, {
     ...init,
     headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}` },
@@ -43,7 +43,7 @@ async function github(path, token, init = {}) {
 
 const [command, ...args] = process.argv.slice(2);
 if (!command) {
-  console.error("Usage: node scripts/as-ai.mjs <command> [arguments]");
+  console.error("Usage: node scripts/as-ai.ts <command> [arguments]");
   process.exit(2);
 }
 
