@@ -27,7 +27,7 @@ pnpm image       # builds the Docker image
 pnpm test:e2e    # tests that image in two browsers
 ```
 
-`pnpm fix:style` and `pnpm fix:shell` repair what `pnpm check` says about the style. If you commit something, that happens to most files by itself.
+`pnpm fix:style` and `pnpm fix:shell` repair what `pnpm check` says about the style. If you commit something, that happens to most files by itself, because `pnpm install` tells git to use the hook in `.githooks/`.
 
 The first time, `pnpm exec playwright install chromium webkit` gets these two browsers. WebKit can't play any sound on Windows, so its test only runs on Linux and macOS, and on GitHub for every PR.
 

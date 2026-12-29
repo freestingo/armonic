@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -43,7 +43,17 @@ describe("All code must be automatically statically formatted, linted and checke
     expect([linter.enabled, formatter.enabled, files.ignoreUnknown]).not.toContain(false);
   });
 
-  // It starts the compiler, which takes a while on a busy computer.
+  // These two start the real tools, which takes a while on a busy computer.
+  it("has Biome read every other file that it's meant for", { timeout: 30_000 }, () => {
+    const biome = ["node_modules/@biomejs/biome/bin/biome", "check", "--verbose"];
+    const { stdout } = spawnSync(process.execPath, biome, { encoding: "utf8" });
+    const seen = [...stdout.matchAll(/^ {2}- (.+)$/gm)].map(([, one]) =>
+      one?.replaceAll("\\", "/"),
+    );
+    const missing = filesLike(TYPESCRIPT, OTHERS_FOR_BIOME).filter((one) => !seen.includes(one));
+    expect(missing).toEqual(["pnpm-lock.yaml", "src/routeTree.gen.ts"]);
+  });
+
   it("checks the types of every file with TypeScript in it", { timeout: 30_000 }, () => {
     const tsc = ["node_modules/typescript/bin/tsc", "--listFilesOnly"];
     const seen = execFileSync(process.execPath, tsc, { encoding: "utf8", maxBuffer: 1 << 26 })
