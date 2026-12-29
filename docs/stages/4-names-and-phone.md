@@ -1,6 +1,6 @@
 # Stage 4: rename songs, and use Armonic on a phone
 
-Status: **approved by the owner on 28 December 2026**
+Status: **approved by the owner on 28 December 2026, and finished**
 
 At the end of this stage, the owner can give songs better names, and study them on a phone too. They put it on the music stand, everything fits on the screen, and they can use it with their fingers. With this stage, version 1 is complete.
 
@@ -77,7 +77,7 @@ On a laptop, the layout and the keyboard stay as they are. If it has a touchscre
 
 ## What the owner needs to do
 
-Before they merge the second and the third PR, they try them on their phone. The AI starts the new version on the laptop, and they open a link through Tailscale. It has songs of its own, so nothing happens to theirs.
+Before they merge the second and the third PR, they try them on their phone. The AI starts the new version on the laptop, and they open a link through Tailscale. It has songs of its own, so nothing happens to theirs. They did that on 28 and 29 December 2026, and everything works.
 
 Nothing needs to be installed.
 

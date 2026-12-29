@@ -178,4 +178,3 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 | Open point | Settled in |
 |---|---|
 | Whether an electric piano ends up in the piano stem | Stage 2 |
-| Memory use on a phone, and what happens when something interrupts its sound | Stage 4 |

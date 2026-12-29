@@ -18,6 +18,7 @@ type Options = {
  *   back by itself if the page hasn't put it to sleep.
  * - When someone locks the phone or opens another app, nobody sees the page any more. That also takes
  *   the sound away, but not from a page that has asked for "playback".
+ * - Safari lets such a page go on for a moment. An app from the home screen stands still at once.
  * - The screen goes dark after a while, unless the page asks for the opposite.
  * - A page that nobody sees may be closed at any time, and doesn't hear about it.
  */
@@ -31,9 +32,9 @@ export async function imitateIPhone(page: Page, options: Options = {}) {
       await page.evaluate(drawPhone, what);
     }
   };
-  const leave = async (text: string) => {
+  const leave = async (text: string, hide: () => Promise<void>) => {
     await page.evaluate(() => window.iPhone.leavePage());
-    await tabs.hide();
+    await hide();
     await show({ text, isDark: true });
   };
   const comeBack = async () => {
@@ -50,9 +51,11 @@ export async function imitateIPhone(page: Page, options: Options = {}) {
       await show();
       await page.evaluate(() => window.iPhone.giveSoundBack());
     },
-    lock: () => leave("The phone is locked"),
+    /** The page is open in Safari. */
+    lock: () => leave("The phone is locked", tabs.hide),
     unlock: comeBack,
-    openAnotherApp: () => leave("Another app"),
+    /** Armonic was opened from the home screen. */
+    openAnotherApp: () => leave("Another app", tabs.hideAndStandStill),
     comeBack,
     /** Whether the page keeps the screen from going dark. */
     keepsScreenOn: () => page.evaluate(() => window.iPhone.keepsScreenOn()),
