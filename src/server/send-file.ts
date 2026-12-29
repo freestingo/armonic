@@ -11,7 +11,10 @@ type About = {
 /** A song's files never change, but only this browser may keep them. */
 export const FOREVER = "private, max-age=31536000, immutable";
 
-/** Sends a file, or only the part that a player asks for when someone jumps to another place. */
+/**
+ * Sends a file, or only the part that a player asks for when someone jumps to another place. The
+ * framework can only send whole folders, or files without this.
+ */
 export async function sendFile(path: string, request: Request, { type, saveAs }: About) {
   const { size } = await stat(path);
   const headers = new Headers({

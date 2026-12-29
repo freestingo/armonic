@@ -1,5 +1,6 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PencilIcon } from "lucide-react";
-import { type SubmitEvent, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -10,31 +11,27 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { changed } from "~/from-server";
 import { renameSong } from "~/server/library.functions";
+import { libraryQuery } from "~/songs/queries";
 import { LONGEST_TITLE, type Song, tidyTitle } from "~/songs/song";
 
 /** A button that asks for another name for a song. */
-export function RenameSong({ song, onRenamed }: { song: Song; onRenamed: () => Promise<void> }) {
+export function RenameSong({ song }: { song: Song }) {
+  const id = useId();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(song.title);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-
-  async function save(event: SubmitEvent) {
-    event.preventDefault();
-    setBusy(true);
-    const answer = await renameSong({ data: { id: song.id, title } }).catch(() => ({
-      problem: "Armonic can't be reached at the moment.",
-    }));
-    setProblem(answer?.problem);
-    if (!answer) {
+  const queryClient = useQueryClient();
+  const renaming = useMutation({
+    mutationFn: () => changed(renameSong({ data: { id: song.id, title } })),
+    onSuccess: async () => {
       // If the list doesn't arrive now, it follows by itself soon.
-      await onRenamed().catch(() => {});
+      await queryClient.invalidateQueries({ queryKey: libraryQuery.queryKey });
       setOpen(false);
-    }
-    setBusy(false);
-  }
+    },
+  });
 
   return (
     <Dialog
@@ -43,7 +40,7 @@ export function RenameSong({ song, onRenamed }: { song: Song; onRenamed: () => P
         setOpen(next);
         if (next) {
           setTitle(song.title);
-          setProblem(undefined);
+          renaming.reset();
         }
       }}
     >
@@ -53,28 +50,34 @@ export function RenameSong({ song, onRenamed }: { song: Song; onRenamed: () => P
         <PencilIcon />
       </DialogTrigger>
       <DialogContent showCloseButton={false}>
-        <form onSubmit={(event) => void save(event)} className="grid gap-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            renaming.mutate();
+          }}
+          className="grid gap-4"
+        >
           <DialogHeader>
             <DialogTitle>Rename this song</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-2">
+          <Field data-invalid={renaming.isError}>
+            <FieldLabel htmlFor={id} className="sr-only">
+              Name
+            </FieldLabel>
             <Input
-              aria-label="Name"
+              id={id}
               value={title}
               onChange={({ currentTarget }) => setTitle(currentTarget.value)}
               onFocus={({ currentTarget }) => currentTarget.select()}
               maxLength={LONGEST_TITLE}
               autoComplete="off"
+              aria-invalid={renaming.isError}
             />
-            {problem && (
-              <p role="alert" className="text-sm text-destructive">
-                {problem}
-              </p>
-            )}
-          </div>
+            <FieldError>{renaming.error?.message}</FieldError>
+          </Field>
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-            <Button type="submit" disabled={busy || !tidyTitle(title)}>
+            <Button type="submit" disabled={renaming.isPending || !tidyTitle(title)}>
               Save
             </Button>
           </DialogFooter>

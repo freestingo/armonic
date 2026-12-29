@@ -49,3 +49,5 @@ An AI writes the code, and a person approves every change. Each feature starts a
 ## Licence
 
 [MIT](LICENSE)
+
+`src/components/ui/`, `src/shadcn.css` and `.claude/skills/shadcn/` come from [shadcn/ui](https://github.com/shadcn-ui/ui), which has the [same licence](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md).

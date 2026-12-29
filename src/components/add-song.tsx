@@ -8,11 +8,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
+import { Input } from "~/components/ui/input";
+import { ItemContent, ItemDescription, ItemMedia, ItemTitle } from "~/components/ui/item";
 import type { CheckedFile, Problem } from "~/songs/audio-file";
 import type { Kind } from "~/songs/song";
 import { uploads } from "~/songs/uploads";
 
 type Chosen = { file: File; checked: CheckedFile | Problem };
+
+const CHOICES = [
+  {
+    kind: "mix",
+    name: "A mix",
+    about: "The piano plays together with other instruments or voices",
+    Icon: LayersIcon,
+  },
+  { kind: "solo", name: "Solo piano", about: "Nothing but a piano", Icon: PianoIcon },
+] as const;
 
 /** A button for choosing a file. Then it asks what's on the recording, and uploads it. */
 export function AddSong({ disabled }: { disabled: boolean }) {
@@ -38,7 +50,7 @@ export function AddSong({ disabled }: { disabled: boolean }) {
         <PlusIcon data-icon="inline-start" />
         Add a song
       </Button>
-      <input
+      <Input
         ref={input}
         type="file"
         accept=".mp3,.m4a,.flac,.wav,.ogg"
@@ -67,32 +79,22 @@ export function AddSong({ disabled }: { disabled: boolean }) {
                 <DialogDescription>What's on this recording?</DialogDescription>
               </DialogHeader>
               <div className="grid gap-2">
-                <Button
-                  variant="outline"
-                  className="h-auto justify-start gap-3 px-3 py-3 text-left whitespace-normal"
-                  onClick={() => add("mix")}
-                >
-                  <LayersIcon className="size-5" />
-                  <span>
-                    <span className="block">A mix</span>
-                    <span className="block font-normal text-muted-foreground">
-                      The piano plays together with other instruments or voices
-                    </span>
-                  </span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-auto justify-start gap-3 px-3 py-3 text-left whitespace-normal"
-                  onClick={() => add("solo")}
-                >
-                  <PianoIcon className="size-5" />
-                  <span>
-                    <span className="block">Solo piano</span>
-                    <span className="block font-normal text-muted-foreground">
-                      Nothing but a piano
-                    </span>
-                  </span>
-                </Button>
+                {CHOICES.map(({ kind, name, about, Icon }) => (
+                  <Button
+                    key={kind}
+                    variant="outline"
+                    className="h-auto justify-start gap-3 p-3 whitespace-normal"
+                    onClick={() => add(kind)}
+                  >
+                    <ItemMedia variant="icon">
+                      <Icon />
+                    </ItemMedia>
+                    <ItemContent>
+                      <ItemTitle>{name}</ItemTitle>
+                      <ItemDescription>{about}</ItemDescription>
+                    </ItemContent>
+                  </Button>
+                ))}
               </div>
             </>
           )}

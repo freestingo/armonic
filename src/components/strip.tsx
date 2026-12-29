@@ -1,9 +1,9 @@
 import { type PointerEvent, useMemo, useRef } from "react";
 import type { Music } from "~/music/midi";
 import type { Playback } from "~/music/playback";
+import { usePassage } from "~/music/use-passage";
 import { useAtPlace, usePlace } from "~/music/use-place";
 import { clock } from "~/songs/clock";
-import { usePassage } from "./passage-buttons";
 
 /** A small picture of all notes in the song. A click or drag on it jumps to that place. */
 export function Strip({ playback }: { playback: Playback }) {

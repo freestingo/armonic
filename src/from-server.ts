@@ -1,3 +1,5 @@
+import type { Problem } from "~/songs/audio-file";
+
 /** Nobody answers in Armonic's place, or only Tailscale does. Mostly, Armonic is just restarting. */
 export class OutOfReach extends Error {}
 
@@ -18,5 +20,13 @@ export async function fromServer<T>(load: () => Promise<T>): Promise<T> {
     }
     // It was back just in time. If there's a real problem, it shows up again.
     return load();
+  }
+}
+
+/** Waits for a change on the server. If it didn't work, this fails with the reason, for people. */
+export async function changed(answer: Promise<Problem | object | undefined>): Promise<void> {
+  const said = await answer.catch(() => ({ problem: "Armonic can't be reached at the moment." }));
+  if (said && "problem" in said) {
+    throw new Error(said.problem);
   }
 }

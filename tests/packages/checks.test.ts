@@ -11,7 +11,9 @@ const FILES = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
   encoding: "utf8",
 })
   .split("\n")
-  .filter(Boolean);
+  .filter(Boolean)
+  // Skills for agents come from others, and stay exactly as they are.
+  .filter((file) => !file.startsWith(".claude/skills/"));
 const filesLike = (...kinds: RegExp[]) =>
   FILES.filter((file) => kinds.some((kind) => kind.test(file)));
 
@@ -28,7 +30,7 @@ const NOT_CODE = [
   /\.md$/,
   /\.(flac|m4a|mid|mp3|mp4|ogg|png|wav)$/,
   /\.lock$/,
-  /(^|\/)(LICENSE|CODEOWNERS|\.dockerignore|\.editorconfig|\.gitattributes|\.gitignore|\.node-version)$/,
+  /(^|\/)(LICENSE|CODEOWNERS|\.dockerignore|\.editorconfig|\.gitattributes|\.gitignore|\.node-version|\.npmrc)$/,
 ];
 
 describe("All code must be automatically statically formatted, linted and checked", () => {
@@ -39,7 +41,8 @@ describe("All code must be automatically statically formatted, linted and checke
 
   it("lets Biome skip nothing but texts and what another tool has written", () => {
     const { files, linter, formatter } = JSON.parse(read("biome.json"));
-    expect(files.includes).toEqual(["**", "!src/routeTree.gen.ts", "!**/*.md"]);
+    const skipped = ["!src/routeTree.gen.ts", "!.claude/skills", "!**/*.md"];
+    expect(files.includes).toEqual(["**", ...skipped]);
     expect([linter.enabled, formatter.enabled, files.ignoreUnknown]).not.toContain(false);
   });
 

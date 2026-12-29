@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
 import { DRIVE, expect, MOVABLE_CLOCK, test } from "./armonic";
 import { caption, look } from "./film";
+import { musicBox, writeFlac } from "./flac";
 import { standInLaptop } from "./laptop";
+import { tune } from "./midi";
 import { openPiano } from "./piano-page";
 import { addSong, openSongs, prelude, save, silence, song } from "./songs-page";
+import { button, drag } from "./study-page";
 
 /** What the real worker would hand in. The stand-in always returns the same short files. */
 const separated = {
@@ -283,14 +287,14 @@ test("I can listen to the original, the backing track and the isolated piano rig
   await expect(song(page, "Three tones")).toContainText("Done");
 
   await song(page, "Three tones").getByRole("button", { name: "Listen" }).click();
-  const player = song(page, "Three tones").locator("audio");
-  await player.evaluate((audio: HTMLAudioElement) => audio.play());
+  await button(page, "Play").click();
   for (const [name, key] of [
     ["Original", 57],
     ["Backing track", 69],
     ["Piano", 81],
   ] as const) {
-    await page.getByRole("button", { name, exact: true }).click();
+    await button(page, name).click();
+    await expect(button(page, name)).toHaveAttribute("aria-pressed", "true");
     await page.waitForTimeout(1200);
     const now = Date.now();
     const heard = await sound.heard();
@@ -298,7 +302,78 @@ test("I can listen to the original, the backing track and the isolated piano rig
     expect(Math.abs(heard.centsFrom(key, now - 500, now - 100)), name).toBeLessThan(40);
   }
   // Changing the recording goes on at the same moment of the song.
-  expect(await player.evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(2);
+  expect(Number(await placeInRecording(page).inputValue())).toBeGreaterThan(2);
+});
+
+const placeInRecording = (page: Page) =>
+  page.getByRole("slider", { name: "Place in the recording" });
+
+test("In the list, I can pause a recording, jump to another place in it and go on from there", async ({
+  page,
+  sound,
+}) => {
+  // Ten seconds of low notes, and then ten seconds of high ones.
+  const starts = Array.from({ length: 38 }, (_, i) => 0.5 + i / 2);
+  const names = starts.map((start) => (start < 10 ? "C4" : "G5")).join(" ");
+  const buffer = writeFlac([musicBox(tune(names, starts), 20, 44_100)], 44_100);
+  await openSongs(page);
+  await addSong(page, { name: "Low and high.flac", mimeType: "audio/flac", buffer });
+  const row = song(page, "Low and high");
+  await row.getByRole("button", { name: "Listen" }).click();
+  await expect(row).toContainText("0:00 / 0:20");
+  /** The pitch of what could be heard in the last 400 ms. */
+  const isPlaying = async (key: number) => {
+    await page.waitForTimeout(1200);
+    const [now, heard] = [Date.now(), await sound.heard()];
+    expect(heard.level(now - 500, now - 100)).toBeGreaterThan(-40);
+    expect(Math.abs(heard.centsFrom(key, now - 500, now - 100))).toBeLessThan(40);
+  };
+  await button(page, "Play").click();
+  await expect(row).toContainText("0:01 / 0:20");
+  await isPlaying(60);
+
+  await button(page, "Pause").click();
+  await expect(button(page, "Play")).toBeVisible();
+  const paused = Date.now();
+  const place = await placeInRecording(page).inputValue();
+  await page.waitForTimeout(1200);
+  expect((await sound.heard()).level(paused + 300, paused + 1100)).toBeLessThan(-65);
+  expect(await placeInRecording(page).inputValue()).toBe(place);
+
+  await drag(page, placeInRecording(page), 0.7);
+  await expect(row).toContainText("0:14 / 0:20");
+  await look(page);
+  await button(page, "Play").click();
+  await isPlaying(79);
+  // At its end, it stops by itself, and begins again after another click.
+  await drag(page, placeInRecording(page), 0.97);
+  await expect(button(page, "Play")).toBeVisible();
+  await button(page, "Play").click();
+  await expect(row).toContainText("0:01 / 0:20");
+});
+
+test.describe("when a recording can't be loaded", () => {
+  test.use({ expectedProblems: [/status of 503/] });
+
+  test("If a recording can't be played, the list says so, and I can try again", async ({
+    page,
+    armonic,
+  }) => {
+    await openSongs(page);
+    await addSong(page, prelude("mp3"));
+    const row = song(page, "Prelude (MP3)");
+    await row.getByRole("button", { name: "Listen" }).click();
+    await caption(page, "The network drive loses its connection");
+    await armonic.run(`mv ${DRIVE} /mnt/gone && install --directory --owner node ${DRIVE}`);
+    await button(page, "Play").click();
+    await expect(row.getByRole("alert")).toContainText("can't be played at the moment");
+    await look(page);
+    await armonic.run(`rm -r ${DRIVE} && mv /mnt/gone ${DRIVE}`);
+    await caption(page, "It's back");
+    await button(page, "Play").click();
+    await expect(row).toContainText("0:01 / 0:07");
+    await expect(row.getByRole("alert")).toHaveCount(0);
+  });
 });
 
 test("I can listen without touching the mouse", async ({ page, sound }) => {
@@ -310,13 +385,9 @@ test("I can listen without touching the mouse", async ({ page, sound }) => {
   await sound.fallAsleep();
   await caption(page, "From here on, only with the keyboard");
   await page.getByRole("button", { name: "Listen" }).press("Enter");
-  const player = song(page, "One tone").locator("audio");
-  // For its first few hundredths of a second, the browser's player doesn't know what to play, and
-  // ignores every key. Nobody gets there that fast. After that, it's idle.
-  await expect(player).toHaveJSProperty("networkState", 1);
-  await player.press("Space");
-  const played = () => player.evaluate((audio: HTMLAudioElement) => audio.currentTime);
-  await expect.poll(played).toBeGreaterThan(1);
+  await button(page, "Play").press("Space");
+  await expect(song(page, "One tone")).toContainText("0:01 / 0:06");
+  await page.waitForTimeout(500);
   const now = Date.now();
   const heard = await sound.heard();
   expect(heard.level(now - 500, now - 100)).toBeGreaterThan(-40);

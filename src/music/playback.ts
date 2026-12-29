@@ -1,6 +1,7 @@
 import { heardTime } from "~/audio/clock";
 import type { Passage, Recording } from "~/audio/recording";
 import type { Piano, Note as Sound } from "~/piano/piano";
+import { Subscribable } from "~/subscribable";
 import type { Bookmark } from "./bookmark";
 import type { Music, Note } from "./midi";
 import { beginAt, endAt, type Marks } from "./passage";
@@ -36,14 +37,14 @@ const momentIn = ({ from, place, speed }: Run, wanted: number) => from + (wanted
 
 /**
  * Plays the notes of a song together with its recording, and knows which place in the song can be
- * heard right now. Everything on the screen follows that. All places are in seconds.
+ * heard right now. Everything on the screen follows that. All places are in seconds. It tells its
+ * listeners when something about the song changes, but not while it simply plays.
  */
-export class Playback {
+export class Playback extends Subscribable {
   readonly music: Music;
   readonly seconds: number;
   readonly #context: AudioContext;
   readonly #recording: PlaysAlong;
-  readonly #listeners = new Set<() => void>();
   #state: State = "paused";
   /** Where the song is while it doesn't play. */
   #place = 0;
@@ -66,6 +67,7 @@ export class Playback {
     recording: PlaysAlong,
     bookmark?: Bookmark,
   ) {
+    super();
     this.music = music;
     this.seconds = seconds;
     this.#context = context;
@@ -131,19 +133,19 @@ export class Playback {
       this.#timer = setInterval(() => this.#look(), PAUSE);
       this.#context.addEventListener("statechange", this.#tryToGoOn);
       this.#wait(this.#place < this.seconds ? this.#place : (this.#passage?.start ?? 0));
-      this.#tell();
+      this.announce();
     }
   }
 
   pause() {
     this.#stop(this.place);
-    this.#tell();
+    this.announce();
   }
 
   /** Back to the beginning, which is that of the passage if one repeats. */
   stop() {
     this.#stop(this.#passage?.start ?? 0);
-    this.#tell();
+    this.announce();
   }
 
   jumpTo(place: number) {
@@ -153,7 +155,7 @@ export class Playback {
     } else {
       this.#wait(inside);
     }
-    this.#tell();
+    this.announce();
   }
 
   /** Makes the song faster or slower, also while it plays. */
@@ -179,20 +181,6 @@ export class Playback {
   repeat(isOn: boolean) {
     this.#repeats = isOn;
     this.#change(this.#passage);
-  }
-
-  /** Tells the listener when something about the song changes, but not while it simply plays. */
-  readonly subscribe = (listener: () => void) => {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  };
-
-  #tell() {
-    for (const listener of this.#listeners) {
-      listener();
-    }
   }
 
   #placeAt(moment: number): number {
@@ -234,7 +222,7 @@ export class Playback {
 
   readonly #tryToGoOn = () => {
     if (this.#goOnIfReady()) {
-      this.#tell();
+      this.announce();
     }
   };
 
@@ -292,7 +280,7 @@ export class Playback {
       this.#begin({ from, place: next ?? place, speed: this.#speed }, next === undefined);
       this.#handOver();
     }
-    this.#tell();
+    this.announce();
   }
 
   /** Plans what comes after the latest run. It either goes on from the same place, or jumps. */
@@ -337,7 +325,7 @@ export class Playback {
       this.#handOver();
     } else {
       this.#wait(this.place);
-      this.#tell();
+      this.announce();
     }
   }
 

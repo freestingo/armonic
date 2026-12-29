@@ -1,3 +1,4 @@
+import { Subscribable } from "~/subscribable";
 import type { Kind } from "./song";
 
 export type Upload = {
@@ -16,20 +17,14 @@ const BROKEN = "The connection broke, so the song wasn't added.";
 const PATIENCE = 60_000;
 
 /** The songs that are on their way to Armonic. They go on while someone looks at another page. */
-export class Uploads {
+export class Uploads extends Subscribable {
   #all: readonly Upload[] = [];
   #lastId = 0;
   readonly #orders = new Map<number, Order & { stop: () => void }>();
-  readonly #listeners = new Set<() => void>();
   /** Updates the list of songs. Until that's done, the upload stays visible. */
   onArrival: () => Promise<void> = async () => {};
 
   readonly all = () => this.#all;
-
-  readonly subscribe = (listener: () => void) => {
-    this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
-  };
 
   start(order: Order) {
     this.#lastId += 1;
@@ -74,9 +69,7 @@ export class Uploads {
 
   #set(uploads: readonly Upload[]) {
     this.#all = uploads;
-    for (const listener of this.#listeners) {
-      listener();
-    }
+    this.announce();
   }
 }
 

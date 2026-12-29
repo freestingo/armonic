@@ -1,12 +1,13 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { Badge } from "~/components/ui/badge";
 import { FallingNotes, percent } from "~/music/falling-notes";
 import { isPedalDown } from "~/music/key-lights";
 import type { Playback } from "~/music/playback";
+import { usePassage } from "~/music/use-passage";
 import { useAtPlace, usePlace } from "~/music/use-place";
 import { isC, KEYS } from "~/piano/keys";
 import type { Fingers } from "~/piano/part";
 import type { Grip } from "~/piano/use-part";
-import { usePassage } from "./passage-buttons";
 import { place } from "./piano-keyboard";
 
 type Point = { x: number; y: number };
@@ -149,12 +150,14 @@ export function Roll({ playback, onTap, grip }: Props) {
           style={place(left)}
         />
       ))}
-      <p
+      <Badge
+        render={<p />}
+        variant={isDown ? "default" : "secondary"}
         data-down={isDown || undefined}
-        className="absolute bottom-3 left-4 rounded-full bg-muted px-3 py-1 text-sm font-semibold text-muted-foreground data-down:bg-primary data-down:text-primary-foreground phone:bottom-2 phone:left-2"
+        className="absolute bottom-3 left-4 h-7 px-3 text-sm phone:bottom-2 phone:left-2"
       >
         Pedal
-      </p>
+      </Badge>
       <div ref={notes} className="absolute inset-0" />
       {[start, end].map((at) => at !== undefined && <Mark key={at} at={at} playback={playback} />)}
       {pointer && pointed && (

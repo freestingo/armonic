@@ -1,3 +1,4 @@
+import { Subscribable } from "~/subscribable";
 import type { TapeMessage, TapeOptions } from "./processors";
 
 /** What there is to know about a recording before its pieces arrive. */
@@ -46,9 +47,10 @@ export function sparingSupply({ rate }: Recorded): Supply {
 
 /**
  * The sound of a song, which arrives in pieces. A whole song would take too long to load, and too
- * much memory. All tracks run on the same tape, so they can't drift apart.
+ * much memory. All tracks run on the same tape, so they can't drift apart. It tells its listeners
+ * when a piece has arrived, or didn't.
  */
-export class Recording {
+export class Recording extends Subscribable {
   readonly #context: AudioContext;
   readonly #about: Recorded;
   readonly #tracks: Track[];
@@ -56,7 +58,6 @@ export class Recording {
   readonly #supply: Supply;
   readonly #opener: BaseAudioContext;
   readonly #loaded = new Set<number>();
-  readonly #listeners = new Set<() => void>();
   #tape: AudioWorkletNode | undefined;
   #place = 0;
   #passage: Passage | undefined;
@@ -74,6 +75,7 @@ export class Recording {
     starts: number[] = [],
     supply = PLENTY,
   ) {
+    super();
     this.#context = context;
     this.#about = about;
     this.#tracks = tracks;
@@ -154,14 +156,6 @@ export class Recording {
   /** Why nothing arrives at the moment, or nothing if it does. */
   readonly trouble = () => this.#trouble;
 
-  /** Tells the listener when a piece has arrived, or didn't. */
-  readonly subscribe = (listener: () => void) => {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  };
-
   #pieceAt(place: number) {
     return Math.max(0, Math.floor((place * this.#about.rate) / this.#about.perPiece));
   }
@@ -191,9 +185,7 @@ export class Recording {
         trouble = error instanceof Failure ? error.trouble : "connection";
       }
       this.#trouble = trouble;
-      for (const listener of this.#listeners) {
-        listener();
-      }
+      this.announce();
       if (trouble) {
         await new Promise((over) => setTimeout(over, PAUSE));
       }

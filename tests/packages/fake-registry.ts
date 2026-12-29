@@ -1,13 +1,23 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { gzipSync } from "node:zlib";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 
-/** Serves one made-up package whose versions were "published" a given number of days ago. */
+const COMMAND = "say-version.js";
+
+/**
+ * Serves one made-up package whose versions were "published" a given number of days ago. It has a
+ * command that says which version it is.
+ */
 export async function startFakeRegistry(name: string, daysAgo: Record<string, number>) {
-  const tarballs = new Map(
-    Object.keys(daysAgo).map((version) => [version, packTarball({ name, version })]),
-  );
+  const packing = Object.keys(daysAgo).map(async (version) => {
+    return [version, await pack({ name, version, bin: COMMAND })] as const;
+  });
+  const tarballs = new Map(await Promise.all(packing));
   const server = createServer((request, response) => {
     const { port } = server.address() as AddressInfo;
     const tarball = [...tarballs].find(([version]) => request.url === `/${name}/-/${version}.tgz`);
@@ -46,6 +56,7 @@ function describePackage(
         {
           name,
           version,
+          bin: { [name]: COMMAND },
           dist: {
             tarball: `http://127.0.0.1:${port}/${name}/-/${version}.tgz`,
             integrity: `sha512-${createHash("sha512").update(tarball).digest("base64")}`,
@@ -56,21 +67,16 @@ function describePackage(
   };
 }
 
-function packTarball(manifest: { name: string; version: string }) {
-  const content = Buffer.from(JSON.stringify(manifest));
-  const header = Buffer.alloc(512);
-  header.write("package/package.json", 0);
-  header.write("0000644\0", 100);
-  header.write("0000000\0", 108);
-  header.write("0000000\0", 116);
-  header.write(`${content.length.toString(8).padStart(11, "0")}\0`, 124);
-  header.write("00000000000\0", 136);
-  header.write("        ", 148);
-  header.write("0", 156);
-  header.write("ustar\0", 257);
-  header.write("00", 263);
-  const checksum = header.reduce((sum, byte) => sum + byte, 0);
-  header.write(`${checksum.toString(8).padStart(6, "0")}\0 `, 148);
-  const padding = Buffer.alloc((512 - (content.length % 512)) % 512);
-  return gzipSync(Buffer.concat([header, content, padding, Buffer.alloc(1024)]));
+/** Packs it like `npm publish` does. */
+async function pack(manifest: { name: string; version: string; bin: string }): Promise<Buffer> {
+  const folder = await mkdtemp(join(tmpdir(), "armonic-package-"));
+  const path = (file: string) => join(folder, "package", file);
+  await mkdir(path(""));
+  await writeFile(path("package.json"), JSON.stringify(manifest));
+  const program = `#!/usr/bin/env node\nconsole.log("This is ${manifest.version}");\n`;
+  await writeFile(path(COMMAND), program, { mode: 0o755 });
+  const options = { cwd: folder, encoding: "buffer" } as const;
+  const { stdout } = await promisify(execFile)("tar", ["-czf", "-", "package"], options);
+  await rm(folder, { recursive: true });
+  return stdout;
 }

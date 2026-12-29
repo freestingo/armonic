@@ -19,7 +19,7 @@ export const BOTH_WAYS = { width: SIDEWAYS.width, height: UPRIGHT.height };
 
 export const notes = (page: Page) => page.getByTestId("notes");
 /** Everything in the study view that has to be there, apart from the keys. */
-export const BUTTONS = [
+const BUTTONS = [
   ...["Download", "Stop", "Back five seconds", "Play", "Speed", "Passage begins here"],
   ...["Passage ends here", "Repeat the passage", "Volumes"],
 ];

@@ -27,6 +27,7 @@ import { expectNoGap, withTone } from "./steady-tone";
 import {
   button,
   falling,
+  handleOf,
   keyboard,
   openSong,
   place,
@@ -100,17 +101,10 @@ test("The volumes and the speed open with a tap. They lie over the falling notes
     expect(box.y + box.height).toBeLessThan(under.y + under.height + 5);
     await look(page);
   };
-  const drag = async (target: Locator, to: number) => {
-    const { x, y, width, height } = await boxOf(target);
-    const [min = 0, max = 1, value = 0] = await target.evaluate((input: HTMLInputElement) =>
-      [input.min, input.max, input.value].map(Number),
-    );
-    const at = (value: number) => {
-      const share = (value - min) / (max - min);
-      return { x: x + 13 + share * (width - 26), y: y + height / 2 };
-    };
-    await screen.press(0, at(value));
-    await screen.slide({ 0: at(to) });
+  const drag = async (target: Locator, share: number) => {
+    const { now, at } = await handleOf(target);
+    await screen.press(0, now);
+    await screen.slide({ 0: at(share) });
     await screen.lift(0);
   };
   /** A tap next to the sliders closes them, and nothing else happens. */
@@ -123,7 +117,7 @@ test("The volumes and the speed open with a tap. They lie over the falling notes
 
   await open("Volumes");
   const opened = Date.now();
-  await drag(slider(page, "Original"), 20);
+  await drag(slider(page, "Original"), 0.2);
   const after = Date.now();
   await page.waitForTimeout(700);
   await soundName(page, "Original").tap();
@@ -139,7 +133,7 @@ test("The volumes and the speed open with a tap. They lie over the falling notes
 
   await open("Speed");
   const reopened = Date.now();
-  await drag(speed(page), 200);
+  await drag(speed(page), 1);
   await expect(button(page, "Speed 200%")).toBeVisible();
   const [faster, begin] = [Date.now(), await place(page, seconds)];
   await page.waitForTimeout(2000);
@@ -493,7 +487,10 @@ async function expectLargeEnough(page: Page, inside: Locator) {
     await expect(inside).toBeInViewport({ ratio: 1 });
   }
   const found = await inside.evaluate((area) => {
-    const all = area.querySelectorAll("button, a, input, audio, [role=slider], [role=menuitem]");
+    // A finger can touch a slider anywhere, not only at its handle with the invisible input.
+    const all = area.querySelectorAll(
+      "button, a, input:not([type=range]), audio, [role=slider], [data-slot=slider], [role=menuitem]",
+    );
     return [...all].flatMap((one) => {
       const { x, y, width, height } = one.getBoundingClientRect();
       const name = one.ariaLabel || one.textContent?.trim() || one.tagName;

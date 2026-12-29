@@ -1,19 +1,71 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!src/routeTree.gen.ts", "!**/*.md"] },
+  "files": { "includes": ["**", "!src/routeTree.gen.ts", "!.claude/skills", "!**/*.md"] },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "rules": {
       "preset": "recommended",
-      "correctness": { "noUndeclaredDependencies": "error" },
+      "correctness": {
+        "noRestrictedElements": {
+          "level": "error",
+          "options": {
+            "elements": {
+              "button": "Use Button or Toggle from ~/components/ui.",
+              "details": "Use Collapsible or Accordion of shadcn.",
+              "dialog": "Use Dialog, AlertDialog or Popover from ~/components/ui.",
+              "fieldset": "Use FieldSet, ButtonGroup or ToggleGroup from ~/components/ui.",
+              "hr": "Use Separator from ~/components/ui.",
+              "input": "Use Input or Slider from ~/components/ui, or another component of shadcn.",
+              "kbd": "Use Kbd from ~/components/ui.",
+              "label": "Use FieldLabel or Label from ~/components/ui.",
+              "meter": "Use Progress from ~/components/ui.",
+              "progress": "Use Progress from ~/components/ui.",
+              "select": "Use Select of shadcn.",
+              "table": "Use Table of shadcn.",
+              "textarea": "Use Textarea from ~/components/ui."
+            }
+          }
+        },
+        "noUndeclaredDependencies": "error"
+      },
       "nursery": {
         "noFloatingPromises": "error",
         "noMisusedPromises": "error",
         "useExhaustiveSwitchCases": "error"
       },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["@base-ui/react", "@base-ui/react/**"],
+                "message": "Use the component of shadcn from ~/components/ui. If it isn't there yet, `npx shadcn@latest add` gets it."
+              }
+            ]
+          }
+        }
+      },
       "suspicious": { "noDeprecatedImports": "error", "noImportCycles": "error" }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/components/ui/**"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off",
+            "useKeyWithClickEvents": "off",
+            "useSemanticElements": "off"
+          },
+          "correctness": { "noRestrictedElements": "off" },
+          "style": { "noRestrictedImports": "off" },
+          "suspicious": { "noArrayIndexKey": "off", "noDoubleEquals": "off" }
+        }
+      }
+    }
+  ]
 }

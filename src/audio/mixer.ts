@@ -1,5 +1,7 @@
+import { Subscribable } from "~/subscribable";
+
 /** Everything in a song that has a volume of its own. */
-export const SOUNDS = ["backing", "piano", "original", "midi"] as const;
+const SOUNDS = ["backing", "piano", "original", "midi"] as const;
 export type Sound = (typeof SOUNDS)[number];
 export type Volume = {
   /** Where its slider stands, from 0 to 100. */
@@ -37,17 +39,17 @@ const KEYS = 0.7;
 const FAREWELL = 1000;
 
 /** Sets how loud each sound of a song is. This browser remembers it for the next song. */
-export class Mixer {
+export class Mixer extends Subscribable {
   /** Where the sound of the clicked keys goes in. */
   readonly keys: AudioNode;
   readonly #context: BaseAudioContext;
   readonly #output: AudioNode;
   readonly #channels: Map<Sound, Channel>;
-  readonly #listeners = new Set<() => void>();
   #volumes = remembered();
   #closing: ReturnType<typeof setTimeout> | undefined;
 
   constructor(context: BaseAudioContext, output: AudioNode) {
+    super();
     this.#context = context;
     this.#output = output;
     this.keys = new GainNode(context, { gain: KEYS });
@@ -96,21 +98,12 @@ export class Mixer {
 
   readonly volumes = () => this.#volumes;
 
-  readonly subscribe = (listener: () => void) => {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  };
-
   change(sound: Sound, change: Partial<Volume>) {
     const volume = { ...this.#volumes[sound], ...change };
     this.#volumes = { ...this.#volumes, [sound]: volume };
     this.#fadeTo(this.#channel(sound), gainOf(volume));
     remember(this.#volumes);
-    for (const listener of this.#listeners) {
-      listener();
-    }
+    this.announce();
   }
 
   #fadeTo(channel: Channel, to: number) {

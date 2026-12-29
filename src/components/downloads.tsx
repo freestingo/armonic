@@ -1,5 +1,5 @@
 import { DownloadIcon } from "lucide-react";
-import { Button } from "~/components/ui/button";
+import { CompactButton } from "~/components/compact-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,17 +21,7 @@ export function Downloads({ song }: { song: Song }) {
   const save = new URLSearchParams({ save: song.title });
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="outline"
-            className="phone:w-11 phone:gap-0 phone:px-0 phone:has-data-[icon=inline-start]:pl-0"
-          />
-        }
-      >
-        <DownloadIcon data-icon="inline-start" />
-        <span className="phone:sr-only">Download</span>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger render={<CompactButton icon={DownloadIcon} text="Download" />} />
       <DropdownMenuContent align="end" className="phone:w-44">
         <DropdownMenuGroup>
           {Object.entries(FILES[song.kind]).map(([what, label]) => (

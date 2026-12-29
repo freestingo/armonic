@@ -2,24 +2,60 @@
    build output, and the server and browser would end up with different styles. */
 @import "tailwindcss" source("./");
 @import "tw-animate-css";
+@import "./shadcn.css";
 
+/* The colours have the names that shadcn's components expect:
+   https://ui.shadcn.com/docs/theming#theme-tokens. If a component needs one that isn't here, it has
+   no colour at all. The first value is for light devices, and the second one for dark ones. */
 :root {
   color-scheme: light dark;
+  --radius: 0.5rem;
+  --background: light-dark(oklch(0.985 0.003 230), oklch(0.17 0.01 235));
+  --foreground: light-dark(oklch(0.24 0.02 235), oklch(0.94 0.005 230));
+  --card: light-dark(oklch(1 0 0), oklch(0.22 0.012 235));
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: light-dark(oklch(0.62 0.12 220), oklch(0.75 0.12 215));
+  --primary-foreground: oklch(0.16 0.02 235);
+  --secondary: light-dark(oklch(0.94 0.006 230), oklch(0.27 0.012 235));
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: light-dark(oklch(0.48 0.02 235), oklch(0.72 0.015 235));
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --destructive: light-dark(oklch(0.52 0.2 27), oklch(0.73 0.16 22));
+  --border: light-dark(oklch(0.89 0.008 230), oklch(0.31 0.012 235));
+  --input: light-dark(oklch(0.82 0.01 230), oklch(0.4 0.012 235));
+  --ring: var(--primary);
 }
 
-@theme {
-  --color-background: light-dark(oklch(0.985 0.003 230), oklch(0.17 0.01 235));
-  --color-foreground: light-dark(oklch(0.24 0.02 235), oklch(0.94 0.005 230));
-  --color-popover: light-dark(oklch(1 0 0), oklch(0.22 0.012 235));
-  --color-popover-foreground: var(--color-foreground);
-  --color-primary: light-dark(oklch(0.62 0.12 220), oklch(0.75 0.12 215));
-  --color-primary-foreground: oklch(0.16 0.02 235);
-  --color-muted: light-dark(oklch(0.94 0.006 230), oklch(0.27 0.012 235));
-  --color-muted-foreground: light-dark(oklch(0.48 0.02 235), oklch(0.72 0.015 235));
-  --color-destructive: light-dark(oklch(0.52 0.2 27), oklch(0.73 0.16 22));
-  --color-border: light-dark(oklch(0.89 0.008 230), oklch(0.31 0.012 235));
-  --color-input: light-dark(oklch(0.82 0.01 230), oklch(0.4 0.012 235));
-  --color-ring: var(--color-primary);
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /* A small screen, such as that of a phone, upright or sideways. `usePhone` has the same rule. The
@@ -32,13 +68,14 @@
 
 @layer base {
   * {
-    border-color: var(--color-border);
+    @apply border-border outline-ring/50;
   }
   html {
     /* Tapping twice shouldn't enlarge the page. */
     touch-action: manipulation;
   }
-  button:not(:disabled) {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
   }
 }
@@ -88,23 +125,20 @@
 
 .white-key[data-light="ringing"] {
   background: linear-gradient(
-    color-mix(in srgb, var(--color-primary) 42%, oklch(0.95 0.004 230)),
-    color-mix(in srgb, var(--color-primary) 30%, white)
+    color-mix(in srgb, var(--primary) 42%, oklch(0.95 0.004 230)),
+    color-mix(in srgb, var(--primary) 30%, white)
   );
 }
 
 .black-key[data-light="ringing"] {
   background: linear-gradient(
-    color-mix(in srgb, var(--color-primary) 45%, oklch(0.25 0.008 235)),
-    color-mix(in srgb, var(--color-primary) 40%, oklch(0.22 0.008 235))
+    color-mix(in srgb, var(--primary) 45%, oklch(0.25 0.008 235)),
+    color-mix(in srgb, var(--primary) 40%, oklch(0.22 0.008 235))
   );
 }
 
 .keyboard > :is([data-light="held"], [aria-pressed="true"]) {
-  background: linear-gradient(
-    color-mix(in oklch, var(--color-primary), black 18%),
-    var(--color-primary)
-  );
+  background: linear-gradient(color-mix(in oklch, var(--primary), black 18%), var(--primary));
 }
 
 .key-name {
@@ -129,8 +163,8 @@
   bottom: 0.375rem;
   translate: -50% 0;
   border-radius: 999px;
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
+  background: var(--primary);
+  color: var(--primary-foreground);
   padding: 0.0625rem 0.625rem;
   font-weight: 600;
 }
@@ -155,76 +189,19 @@
   border: solid transparent;
   border-width: 1px 1px 0;
   border-radius: 5px;
-  background: color-mix(in oklab, var(--color-primary) var(--strength), var(--color-background))
-    padding-box;
+  background: color-mix(in oklab, var(--primary) var(--strength), var(--background)) padding-box;
   pointer-events: auto;
 }
 
 /* How long a note rings on after its key was let go. */
 .falling-tail {
-  background:
-    linear-gradient(var(--color-primary), var(--color-primary)) center / 6px 100% no-repeat;
+  background: linear-gradient(var(--primary), var(--primary)) center / 6px 100% no-repeat;
   opacity: 0.25;
 }
 
 .falling-pedal {
   inset-inline: 0;
-  border: solid color-mix(in oklab, var(--color-foreground) 14%, transparent);
+  border: solid color-mix(in oklab, var(--foreground) 14%, transparent);
   border-width: 1px 0;
-  background: color-mix(in oklab, var(--color-foreground) 5%, transparent);
-}
-
-progress {
-  accent-color: var(--color-primary);
-}
-
-/* A thin line that's filled up to the middle of its round handle. */
-.slider {
-  --handle: 0.875rem;
-  --line: linear-gradient(
-    to right,
-    var(--color-primary) calc(var(--handle) / 2 + (100% - var(--handle)) * var(--level)),
-    var(--color-input) 0
-  );
-  display: block;
-  width: 100%;
-  height: 1.25rem;
-  appearance: none;
-  background: var(--line) center / 100% 4px no-repeat;
-  cursor: pointer;
-
-  @variant phone {
-    --handle: 1.625rem;
-    height: 2.75rem;
-  }
-}
-
-/* The same frame as around the buttons, while someone uses the keyboard. */
-.slider:focus-visible {
-  border-radius: 6px;
-  outline: 3px solid color-mix(in oklab, var(--color-ring) 50%, transparent);
-}
-
-.slider::-webkit-slider-thumb {
-  box-sizing: border-box;
-  width: var(--handle);
-  height: var(--handle);
-  appearance: none;
-  border: 2px solid var(--color-primary);
-  border-radius: 999px;
-  background: var(--color-background);
-}
-
-.slider::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--handle);
-  height: var(--handle);
-  border: 2px solid var(--color-primary);
-  border-radius: 999px;
-  background: var(--color-background);
-}
-
-[data-off] > .slider {
-  filter: grayscale(1);
-  opacity: 0.5;
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
 }

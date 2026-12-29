@@ -1,13 +1,23 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { MusicIcon } from "lucide-react";
 import { loadSpeakers } from "~/audio/speakers";
 import { Study } from "~/components/study";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "~/components/ui/empty";
 import { fromServer } from "~/from-server";
 import { type Music, readMidi } from "~/music/midi";
-import { getRecording, getSong } from "~/server/library.functions";
+import { getRecording } from "~/server/library.functions";
+import { songQuery } from "~/songs/queries";
 
 export const Route = createFileRoute("/songs/$id")({
-  loader: async ({ params }) => {
-    const song = await fromServer(() => getSong({ data: params.id }));
+  loader: async ({ params, context: { queryClient } }) => {
+    const query = { ...songQuery(params.id), staleTime: 0 };
+    const song = await fromServer(() => queryClient.fetchQuery(query));
     if (!song) {
       throw notFound();
     }
@@ -40,18 +50,25 @@ function StudyPage() {
     return <Study key={song.id} song={song} music={music} recorded={recorded} />;
   }
   return (
-    <main className="mx-auto grid max-w-5xl gap-2 px-6 py-12">
-      <h1 className="text-2xl font-semibold">{song.title}</h1>
-      <p>
-        {song.stage === "done"
-          ? "This song can't be loaded at the moment. The folder with the audio files may be out of reach."
-          : "Its notes aren't written down yet."}
-      </p>
-      <p>
-        <Link to="/" className="underline underline-offset-4">
-          Go to the songs
-        </Link>
-      </p>
+    <main className="flex min-h-dvh">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <MusicIcon />
+          </EmptyMedia>
+          <EmptyTitle>
+            <h1>{song.title}</h1>
+          </EmptyTitle>
+          <EmptyDescription>
+            {song.stage === "done"
+              ? "This song can't be loaded at the moment. The folder with the audio files may be out of reach."
+              : "Its notes aren't written down yet."}
+          </EmptyDescription>
+          <EmptyDescription>
+            <Link to="/">Go to the songs</Link>
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     </main>
   );
 }

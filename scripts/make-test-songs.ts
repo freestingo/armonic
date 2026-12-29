@@ -6,6 +6,7 @@
 // It needs ffmpeg, and only has to run again to change the songs.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { midiFile, note, pedal } from "./midi.ts";
 
 const OUTPUT = "tests/songs";
 const RATE = 48000;
@@ -66,28 +67,15 @@ make(
 // The same notes as a MIDI file, with the pedal held down during each half of a bar. This is
 // what the laptop's stand-in hands in as its result.
 const TICKS = 480;
-const bytes = (value: number, count: number) => [
-  ...Buffer.from(value.toString(16).padStart(count * 2, "0"), "hex"),
-];
-const events = notes.flatMap((key, i) => [
-  { at: i * 120, data: [0x90, key, 70 + (i % 8) * 5] },
-  { at: i * 120 + 110, data: [0x80, key, 0] },
-  ...(i % 8 === 0 ? [{ at: i * 120, data: [0xb0, 64, 127] }] : []),
-  ...(i % 8 === 7 ? [{ at: i * 120 + 115, data: [0xb0, 64, 0] }] : []),
-]);
-events.sort((a, b) => a.at - b.at);
-let time = 0;
-// A quarter note lasts four steps, so one step is 120 ticks.
-const track = [0, 0xff, 0x51, 3, ...bytes(Math.round(STEP * 4 * 1e6), 3)];
-for (const { at, data } of events) {
-  track.push(at - time, ...data);
-  time = at;
-}
-track.push(0, 0xff, 0x2f, 0);
+// A beat lasts four steps, so one step is 120 ticks.
+const step = TICKS / 4;
 writeFileSync(
   `${OUTPUT}/prelude.mid`,
-  Buffer.from([
-    ...[...Buffer.from("MThd"), ...bytes(6, 4), ...bytes(0, 2), ...bytes(1, 2), ...bytes(TICKS, 2)],
-    ...[...Buffer.from("MTrk"), ...bytes(track.length, 4), ...track],
+  midiFile(TICKS, [
+    { tick: 0, event: { type: "setTempo", microsecondsPerBeat: Math.round(STEP * 4 * 1e6) } },
+    ...notes.flatMap((key, i) => [
+      ...note(key, 70 + (i % 8) * 5, i * step, i * step + 110),
+      ...(i % 8 === 0 ? pedal(i * step, (i + 7) * step + 115) : []),
+    ]),
   ]),
 );

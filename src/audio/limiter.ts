@@ -8,6 +8,7 @@ const HIGHEST = 0.99;
 /**
  * Keeps several sounds together from distorting. It turns the volume down just before they get too
  * loud, and up again afterwards. Everything else stays exactly as it is, down to the last number.
+ * The browser's own compressor lets loud moments through, and also changes softer sounds.
  */
 export class Limiter {
   readonly #ahead: number;

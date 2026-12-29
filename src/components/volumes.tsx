@@ -1,8 +1,11 @@
 import { Volume2Icon, VolumeOffIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { Mixer, Sound } from "~/audio/mixer";
+import { Hint } from "~/components/hint";
+import { NamedSlider } from "~/components/named-slider";
+import { FieldSet } from "~/components/ui/field";
+import { Toggle } from "~/components/ui/toggle";
 import type { Kind } from "~/songs/song";
-import { Slider } from "./slider";
 
 const RANGE = { min: 0, max: 100, step: 1 };
 /** What there is to hear in a song. In a mix, the first two together are the original. */
@@ -22,27 +25,37 @@ const SOUNDS: Record<Kind, [Sound, string][]> = {
 export function Volumes({ mixer, kind }: { mixer: Mixer; kind: Kind }) {
   const volumes = useSyncExternalStore(mixer.subscribe, mixer.volumes);
   return (
-    <fieldset aria-label="Volume" className="flex min-w-0 gap-5 phone:flex-col phone:gap-0">
+    <FieldSet aria-label="Volume" className="min-w-0 flex-row phone:flex-col phone:gap-1">
       {SOUNDS[kind].map(([sound, name]) => {
         const { level, isOn } = volumes[sound];
-        const Icon = isOn ? Volume2Icon : VolumeOffIcon;
         return (
-          <Slider
+          <NamedSlider
             key={sound}
-            label={`${name} volume`}
+            name={(id) => (
+              <Hint text={isOn ? "Turn off" : "Turn on"}>
+                <Toggle
+                  id={id}
+                  size="sm"
+                  pressed={isOn}
+                  onPressedChange={(isOn) => mixer.change(sound, { isOn })}
+                  className="justify-start phone:w-36"
+                >
+                  {isOn ? (
+                    <Volume2Icon data-icon="inline-start" />
+                  ) : (
+                    <VolumeOffIcon data-icon="inline-start" />
+                  )}
+                  <span className="truncate">{name}</span>
+                </Toggle>
+              </Hint>
+            )}
             value={level}
             range={RANGE}
             onValue={(level) => mixer.change(sound, { level, isOn: true })}
             isOff={!isOn}
-            aria-pressed={isOn}
-            title={isOn ? "Turn off" : "Turn on"}
-            onClick={() => mixer.change(sound, { isOn: !isOn })}
-          >
-            <Icon className="size-3.5 shrink-0" />
-            <span className="truncate group-data-off/slider:line-through">{name}</span>
-          </Slider>
+          />
         );
       })}
-    </fieldset>
+    </FieldSet>
   );
 }

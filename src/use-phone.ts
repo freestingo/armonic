@@ -11,8 +11,4 @@ function subscribe(listener: () => void) {
 
 /** Whether this is a small screen, such as that of a phone, upright or sideways. */
 export const usePhone = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(SMALL).matches,
-    () => false,
-  );
+  useSyncExternalStore(subscribe, () => window.matchMedia(SMALL).matches);

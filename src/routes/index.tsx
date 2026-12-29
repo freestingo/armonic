@@ -1,8 +1,8 @@
-import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { SettingsIcon } from "lucide-react";
 import { useEffect } from "react";
-import { Notice } from "~/components/notice";
+import { FailedUpdateNotice } from "~/components/notices";
 import { PianoKeyboard } from "~/components/piano-keyboard";
 import { PianoStatus } from "~/components/piano-status";
 import { Songs } from "~/components/songs";
@@ -10,9 +10,9 @@ import { buttonVariants } from "~/components/ui/button";
 import { fromServer } from "~/from-server";
 import { forget } from "~/music/bookmark";
 import { usePiano } from "~/piano/use-piano";
-import { getLibrary } from "~/server/library.functions";
-import { type FailedUpdate, failedUpdate } from "~/server/updates";
+import { failedUpdate } from "~/server/updates";
 import { appVersion } from "~/server/version";
+import { libraryQuery } from "~/songs/queries";
 import { usePhone } from "~/use-phone";
 
 const getStatus = createServerFn({ method: "GET" }).handler(async () => ({
@@ -21,16 +21,18 @@ const getStatus = createServerFn({ method: "GET" }).handler(async () => ({
 }));
 
 export const Route = createFileRoute("/")({
-  loader: () =>
+  loader: ({ context: { queryClient } }) =>
     fromServer(async () => {
-      const [status, library] = await Promise.all([getStatus(), getLibrary()]);
-      return { ...status, library };
+      // Whoever opens the list wants to see it as it is now.
+      const library = queryClient.fetchQuery({ ...libraryQuery, staleTime: 0 });
+      const [status] = await Promise.all([getStatus(), library]);
+      return status;
     }),
   component: Home,
 });
 
 function Home() {
-  const { version, failedUpdate, library } = Route.useLoaderData();
+  const { version, failedUpdate } = Route.useLoaderData();
   const phone = usePhone();
   // Whoever sees the list has left the song, even if the page was closed in the meantime.
   useEffect(forget, []);
@@ -60,7 +62,7 @@ function Home() {
           <FailedUpdateNotice {...failedUpdate} />
         </div>
       )}
-      <Songs {...library} />
+      <Songs />
       {/* On a phone, its keys would be narrower than a finger, and its sounds need much memory. */}
       {!phone && <PianoToPlay />}
     </main>
@@ -82,26 +84,5 @@ function PianoToPlay() {
       </div>
       <PianoKeyboard piano={piano.state.status === "ready" ? piano.state.piano : undefined} />
     </div>
-  );
-}
-
-function FailedUpdateNotice({ version, at }: FailedUpdate) {
-  return (
-    <Notice label="Failed update">
-      The update to version {version} didn't work, so the previous version is back with its
-      database.
-      {/* The server may be in another time zone. */}
-      <ClientOnly>
-        {" That was on "}
-        {new Date(at).toLocaleString("en-GB", {
-          day: "numeric",
-          month: "long",
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
-        .
-      </ClientOnly>{" "}
-      The next version will be installed as usual.
-    </Notice>
   );
 }

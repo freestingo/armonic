@@ -1,10 +1,18 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { ArrowLeftIcon } from "lucide-react";
-import { type SubmitEvent, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useId, useState } from "react";
+import { BackToSongs } from "~/components/back-to-songs";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { fromServer } from "~/from-server";
+import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "~/components/ui/input-group";
+import { changed, fromServer } from "~/from-server";
 import { chooseFolder, getSettings } from "~/server/library.functions";
+import { usePhone } from "~/use-phone";
 
 export const Route = createFileRoute("/settings")({
   loader: () => fromServer(getSettings),
@@ -15,14 +23,11 @@ function Settings() {
   const { folder, freeSpace, lastCopy } = Route.useLoaderData();
   return (
     <main className="mx-auto grid max-w-2xl gap-8 px-6 py-4 phone:px-4 phone:pt-1">
-      <header className="grid gap-4">
-        <Link
-          to="/"
-          className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground phone:h-11 phone:pr-3"
-        >
-          <ArrowLeftIcon className="size-4" />
-          Songs
-        </Link>
+      <header className="grid justify-items-start gap-4">
+        {/* The arrow is in one line with the text below it. */}
+        <div className="-ml-2">
+          <BackToSongs />
+        </div>
         <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
       </header>
       <section className="grid gap-3">
@@ -66,57 +71,51 @@ function FolderInUse({ folder, freeSpace }: { folder: Folder; freeSpace: number 
 }
 
 function FolderForm({ root, current }: { root: string; current: string | undefined }) {
+  const id = useId();
   const router = useRouter();
+  const phone = usePhone();
   const start = root.endsWith("/") ? root : `${root}/`;
   const [path, setPath] = useState(current?.startsWith(start) ? current.slice(start.length) : "");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-
-  async function save(event: SubmitEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setProblem(undefined);
-    const answer = await chooseFolder({ data: path }).catch(() => ({
-      problem: "Armonic can't be reached at the moment.",
-    }));
-    if ("problem" in answer) {
-      setProblem(answer.problem);
-    } else {
-      await router.invalidate({ sync: true });
-    }
-    setBusy(false);
-  }
+  const choice = useMutation({
+    mutationFn: () => changed(chooseFolder({ data: path })),
+    onSuccess: () => router.invalidate({ sync: true }),
+  });
 
   return (
-    <form onSubmit={(event) => void save(event)} className="grid gap-2">
-      <label htmlFor="folder" className="text-sm font-medium">
-        Folder
-      </label>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-sm wrap-anywhere text-muted-foreground">{start}</span>
-        <Input
-          id="folder"
-          value={path}
-          onChange={({ currentTarget }) => setPath(currentTarget.value)}
-          placeholder="armonic/stems"
-          autoComplete="off"
-          spellCheck={false}
-          aria-describedby="folder-help"
-          className="min-w-48 flex-1 font-mono"
-        />
-        <Button type="submit" disabled={busy}>
-          Use this folder
-        </Button>
-      </div>
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
-      <p id="folder-help" className="text-sm text-muted-foreground">
-        If the folder doesn't exist yet, Armonic creates it. New songs go there, and the songs you
-        already have stay where they are.
-      </p>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        choice.mutate();
+      }}
+      className="grid justify-items-start gap-3"
+    >
+      <Field data-invalid={choice.isError}>
+        <FieldLabel htmlFor={id}>Folder</FieldLabel>
+        <InputGroup>
+          <InputGroupAddon align={phone ? "block-start" : "inline-start"}>
+            <InputGroupText className="font-mono wrap-anywhere">{start}</InputGroupText>
+          </InputGroupAddon>
+          <InputGroupInput
+            id={id}
+            value={path}
+            onChange={({ currentTarget }) => setPath(currentTarget.value)}
+            placeholder="armonic/stems"
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby={`${id}-help`}
+            aria-invalid={choice.isError}
+            className="font-mono"
+          />
+        </InputGroup>
+        <FieldError>{choice.error?.message}</FieldError>
+        <FieldDescription id={`${id}-help`}>
+          If the folder doesn't exist yet, Armonic creates it. New songs go there, and the songs you
+          already have stay where they are.
+        </FieldDescription>
+      </Field>
+      <Button type="submit" disabled={choice.isPending}>
+        Use this folder
+      </Button>
     </form>
   );
 }

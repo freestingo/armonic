@@ -1,7 +1,9 @@
 import { GaugeIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { Hint } from "~/components/hint";
+import { NamedSlider } from "~/components/named-slider";
+import { Button } from "~/components/ui/button";
 import type { Playback } from "~/music/playback";
-import { Slider } from "./slider";
 
 const RANGE = { min: 25, max: 200, step: 5 };
 
@@ -12,7 +14,7 @@ const usePercent = (playback: Playback) =>
 export function SpeedNow({ playback }: { playback: Playback }) {
   return (
     <>
-      <GaugeIcon />
+      <GaugeIcon data-icon="inline-start" />
       <span className="tabular-nums">{usePercent(playback)}%</span>
     </>
   );
@@ -22,16 +24,24 @@ export function SpeedNow({ playback }: { playback: Playback }) {
 export function Speed({ playback }: { playback: Playback }) {
   const percent = usePercent(playback);
   return (
-    <Slider
-      label="Speed"
+    <NamedSlider
+      name={(id) => (
+        <Hint text="Back to 100%">
+          <Button
+            id={id}
+            variant="ghost"
+            size="sm"
+            onClick={() => playback.changeSpeed(1)}
+            className="justify-start tabular-nums phone:w-36"
+          >
+            <GaugeIcon data-icon="inline-start" />
+            Speed {percent}%
+          </Button>
+        </Hint>
+      )}
       value={percent}
       range={RANGE}
       onValue={(value) => playback.changeSpeed(value / 100)}
-      title="Back to 100%"
-      onClick={() => playback.changeSpeed(1)}
-    >
-      <GaugeIcon className="size-3.5 shrink-0" />
-      <span className="tabular-nums">Speed {percent}%</span>
-    </Slider>
+    />
   );
 }

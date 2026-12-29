@@ -39,7 +39,7 @@ flowchart LR
 
 | Part | Runs on | Built with |
 |---|---|---|
-| Web app and server | VPS, in Docker with a Tailscale sidecar | TanStack Start (client-rendered), Nitro, React, TypeScript, Tailwind, shadcn/ui |
+| Web app and server | VPS, in Docker with a Tailscale sidecar | TanStack Start (client-rendered) and Query, Nitro, React, TypeScript, Tailwind, shadcn/ui |
 | Database | The VPS's own disk, because SQLite is unreliable on network drives | SQLite through Drizzle |
 | Audio folder | A folder that the owner chooses in the app, such as one on a network drive. The installation says which part of the server Armonic may use | Originals as uploaded, stems as FLAC |
 | Worker | The owner's laptop, in Docker. It uses the laptop's own Tailscale | Python, `audio-separator`, Transkun |
@@ -130,7 +130,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 - Claude's GitHub action only responds to people with write access, which is its default. The reviewer also needs the owner's permission in an Actions policy, because GitHub blocks its kind of trigger on public repos. `.github/policies/ai-reviewer.json` is a copy of that policy.
 - No copyrighted music in the repo, the tests or the videos.
 - No RoFormer weights in the repo or a Docker image.
-- Dependencies have exact versions and must be at least a week old, because TanStack's npm packages were hijacked in May 2026 to steal credentials. This is a default, not a law. When waiting would cost real development or user experience, an exception is made on purpose. It names the exact version and the reason, and the PR mentions it. pnpm enforces this for the app, and uv for the worker.
+- Dependencies have exact versions and must be at least a week old, because TanStack's npm packages were hijacked in May 2026 to steal credentials. This is a default, not a law. When waiting would cost real development or user experience, an exception is made on purpose. It names the exact version and the reason, and the PR mentions it. pnpm enforces this for the app, uv for the worker, and npm for tools that run with `npx`.
 - The AI works from the current TanStack Start documentation, because version 1.0 only dates from October 2026. The piano roll, audio and job queue contain no framework code, so the framework could be replaced.
 
 ## Rules for the code
@@ -138,6 +138,8 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 The owner set these on 29 December 2026.
 
 - **All code is formatted, linted and checked automatically.** That's the TypeScript with its styles and settings, the Python of the worker, the shell scripts, the workflows and the Dockerfiles. `pnpm check` and `pnpm check:worker` do it, and GitHub does it for every PR. A warning counts as a mistake. A test notices if a new kind of file has no such check. Only the documents are left out, because they're texts.
+- **Nothing is built twice.** If the browser, Node or a library that fits already does something, Armonic uses that, and it has no layers that only pass something on. Where it does build something itself, the code or this plan says why.
+- **Everything on the screen comes from shadcn, except for the piano.** The keys, the falling notes and the strip above them belong to the piano, which doesn't depend on a framework, so they draw themselves. `pnpm check` rejects buttons, sliders, text fields and the like that are made by hand. shadcn's skill for agents is part of the repo, so that every AI that changes the screen follows the official guidance.
 
 ## Stages
 
@@ -159,6 +161,8 @@ The owner set these on 29 December 2026.
 | One shared library, no login | A library per person | Only trusted people have access, and Tailscale controls that |
 | TanStack Start and SQLite | A .NET backend, or Next.js | One language from database to screen, and little need for server-rendered pages |
 | Deliberate exceptions to the one-week rule for packages | No exceptions | The rule should protect the project, not hold it back. Nitro was the first exception |
+| shadcn's components for everything but the piano | Our own, or the browser's | They look the same everywhere, work with a keyboard and a screen reader, and agents know them |
+| A list of changes to the database, counted by SQLite itself | Drizzle's tool for that | It only takes a few lines, and databases that already exist stay as they are |
 | Falling notes | A sideways piano roll | Keys are large enough to click and look like a real keyboard |
 | A phone only shows the keys that a song uses | The whole keyboard | All 88 keys would be 14 pixels wide on it, and a finger needs 44 |
 | On a phone, the song pauses when nobody sees it | Playing on in the background | The owner wants it that way. A laptop goes on behind another tab |
