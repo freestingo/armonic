@@ -30,7 +30,7 @@ export async function listenTo(page: Page) {
      * count as a touch, so a test that needs a sleeping page has to put it to sleep.
      */
     fallAsleep: () => page.evaluate(() => window.soundTap.fallAsleep()),
-    /** What was played so far. */
+    /** What was played so far, up to the moment of asking. */
     heard: async () => {
       const tap: Tap = await page.evaluate(() => window.soundTap.read());
       return new Heard(tap);
@@ -269,7 +269,7 @@ export class Heard {
 
 declare global {
   interface Window {
-    soundTap: { read(): Tap; fallAsleep(): Promise<void> };
+    soundTap: { read(): Promise<Tap>; fallAsleep(): Promise<void> };
   }
 }
 
@@ -290,6 +290,9 @@ function tapEveryOutput() {
   let latest: BaseAudioContext | undefined;
   const taps = new WeakMap<BaseAudioContext, AudioNode>();
   const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => AudioNode;
+  const later = setTimeout;
+  /** While the page has let its sound sleep, or the phone has taken it away. In clock times. */
+  const naps: { from: number; to: number }[] = [];
   let rate = 48000;
 
   function tapOf(context: BaseAudioContext) {
@@ -301,6 +304,16 @@ function tapEveryOutput() {
     taps.set(context, tap);
     rate = context.sampleRate;
     latest = context;
+    let wasAwake = context.state === "running";
+    context.addEventListener("statechange", () => {
+      const isAwake = context.state === "running";
+      if (wasAwake && !isAwake) {
+        naps.push({ from: Date.now(), to: Number.POSITIVE_INFINITY });
+      } else if (isAwake) {
+        Object.assign(naps.at(-1) ?? {}, { to: Date.now() });
+      }
+      wasAwake = isAwake;
+    });
     const url = URL.createObjectURL(new Blob([recorder], { type: "text/javascript" }));
     void context.audioWorklet.addModule(url).then(
       () => {
@@ -359,7 +372,14 @@ function tapEveryOutput() {
     async fallAsleep() {
       await (latest as AudioContext | undefined)?.suspend();
     },
-    read() {
+    async read() {
+      // The latest sound is still on its way here. So this waits for some that's certainly newer than
+      // the question. If the page's sound sleeps, there won't be any.
+      const asked = Date.now();
+      const isBehind = () => (blocks.at(-1)?.at ?? 0) < asked + 50 && Date.now() < asked + 500;
+      while ((latest as AudioContext | undefined)?.state === "running" && isBehind()) {
+        await new Promise((over) => later(over, 5));
+      }
       // `time` counts samples exactly, but stands still while the page has no sound. `at` is
       // the real clock. The browser makes a few blocks at once, so only the first of them
       // tells the time. A busy computer makes it a little late, never early, so the one that
@@ -367,13 +387,32 @@ function tapEveryOutput() {
       const lateness = blocks.map(({ at, time }, i) =>
         i === 0 || at > (blocks[i - 1]?.at ?? 0) ? at - time * 1000 : Number.POSITIVE_INFINITY,
       );
-      const group = Math.ceil(rate / 128 / 4);
-      const best = Array.from({ length: Math.ceil(blocks.length / group) }, (_, g) =>
-        Math.min(...lateness.slice(g * group, (g + 1) * group)),
-      );
+      // While it slept, `time` stood still. So what comes after that has nothing to do with what was
+      // before.
+      const hasSlept = (i: number) => {
+        const [before, after] = [blocks[i - 1]?.at ?? 0, blocks[i]?.at ?? 0];
+        return after - before > 100 && naps.some(({ from, to }) => from < after && to > before);
+      };
+      const size = Math.ceil(rate / 128 / 4);
+      const groups: { best: number; blocks: number; stretch: number }[] = [];
+      const groupOf = blocks.map((_, i) => {
+        const [group, slept] = [groups.at(-1), i > 0 && hasSlept(i)];
+        if (!group || slept || group.blocks === size) {
+          const stretch = (group?.stretch ?? 0) + (slept ? 1 : 0);
+          groups.push({ best: Number.POSITIVE_INFINITY, blocks: 0, stretch });
+        }
+        const own = groups.at(-1);
+        if (own) {
+          own.best = Math.min(own.best, lateness[i] ?? own.best);
+          own.blocks++;
+        }
+        return groups.length - 1;
+      });
       const clock = blocks.map(({ time }, i) => {
-        const g = Math.floor(i / group);
-        const around = [best[g - 1], best[g], best[g + 1]].filter((v) => v !== undefined);
+        const g = groupOf[i] ?? 0;
+        const around = [groups[g - 1], groups[g], groups[g + 1]].flatMap((group) =>
+          group && group.stretch === groups[g]?.stretch ? [group.best] : [],
+        );
         return time * 1000 + Math.min(...around);
       });
       const startedAt = clock[0] ?? Date.now();
@@ -386,8 +425,12 @@ function tapEveryOutput() {
         // silence, the recording makes up for that at once. While something plays, that would add
         // a gap, so it waits until there was really no sound for a while.
         const ignored = isQuiet(blocks[i]?.left) && isQuiet(blocks[i]?.right) ? 0.005 : 0.06;
-        if (real > position + rate * ignored) {
-          pauses.push({ at: position, length: real - position });
+        const slept = groups[groupOf[i] ?? 0]?.stretch !== groups[groupOf[i - 1] ?? 0]?.stretch;
+        if (real > position + (slept ? 0 : rate * ignored)) {
+          // If the page itself wanted silence, the computer isn't to blame for it.
+          if (!slept) {
+            pauses.push({ at: position, length: real - position });
+          }
           position = real;
         }
         position += 128;

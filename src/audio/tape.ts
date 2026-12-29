@@ -122,8 +122,9 @@ export class Tape {
     return this.#runs.length > 0;
   }
 
-  stop() {
-    this.#runs = this.#runs.filter(({ from }) => from - this.#fade < this.#time);
+  /** Fades out, unless it has to be over at once. */
+  stop(atOnce = false) {
+    this.#runs = atOnce ? [] : this.#runs.filter(({ from }) => from - this.#fade < this.#time);
     for (const run of this.#runs) {
       run.stopped = Math.min(run.stopped, this.#time + this.#fade);
     }

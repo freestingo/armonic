@@ -15,6 +15,10 @@ export const Route = createRootRoute({
     links: [
       { rel: "stylesheet", href: styles },
       { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
+      // For the home screen of a phone. The manifest says that Armonic opens there without the
+      // browser's bars. iPhones take their icon from here.
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icon-180.png" },
     ],
   }),
   shellComponent: Document,

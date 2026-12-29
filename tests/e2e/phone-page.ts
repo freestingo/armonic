@@ -9,6 +9,11 @@ export const SMALLER_SIDEWAYS = { width: 712, height: 327 };
 export const LARGEST_SIDEWAYS = { width: 956, height: 440 };
 export const UPRIGHT = { width: 390, height: 664 };
 export const SMALLER_UPRIGHT = { width: 375, height: 629 };
+/** The same iPhone 13 Pro without Safari's bars, when Armonic is opened from the home screen. */
+export const FROM_HOME_SIDEWAYS = { width: 750, height: 369 };
+export const FROM_HOME_UPRIGHT = { width: 390, height: 763 };
+/** Some versions of iOS then leave space for a status bar that isn't there (WebKit bug 336512). */
+export const FROM_HOME_CUT_OFF = { width: 750, height: 322 };
 /** For the film: a phone that gets turned has space in it both ways. */
 export const BOTH_WAYS = { width: SIDEWAYS.width, height: UPRIGHT.height };
 
@@ -29,6 +34,21 @@ export async function boxOf(target: Locator) {
 export async function middleOf(target: Locator): Promise<Point> {
   const { x, y, width, height } = await boxOf(target);
   return { x: x + width / 2, y: y + height / 2 };
+}
+
+/** What a phone gets to know about Armonic when someone puts it on the home screen. */
+export async function manifestOf(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const { url, errors, data } = await session.send("Page.getAppManifest");
+  await session.detach();
+  expect(errors, "what the browser doesn't like about it").toEqual([]);
+  expect(url).not.toBe("");
+  return JSON.parse(data ?? "{}") as {
+    name: string;
+    display: string;
+    start_url: string;
+    icons: { src: string; sizes: string; type: string; purpose?: string }[];
+  };
 }
 
 /** Everything is on the screen, completely, and there's nothing to scroll. */

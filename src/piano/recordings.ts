@@ -13,9 +13,17 @@ const LEVELS: { level: Level; upTo: number; trim: number }[] = [
   { level: "ff", upTo: 127, trim: 1 },
 ];
 
-/** Every recording, as `<level>-<key>`. */
+/**
+ * Every recording, as `<level>-<key>`.
+ *
+ * Most of them have no tones above 12,000 Hz that anyone could hear. Only a hard touch makes the
+ * strings ring that high, and the highest keys do. All others sound the same at half the rate.
+ */
 export const RECORDINGS = LEVELS.flatMap(({ level }) =>
-  recorded[level].map((key) => `${level}-${key}`),
+  recorded[level].map((key) => ({
+    name: `${level}-${key}`,
+    needsFullRate: key >= 105 || (level === "ff" && key >= 48),
+  })),
 );
 
 /** The recording to play for a key and a touch, how fast to play it, and how loudly. */

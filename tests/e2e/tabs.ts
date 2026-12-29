@@ -6,21 +6,26 @@ import type { Page } from "@playwright/test";
  */
 export async function letTabsHide(page: Page) {
   await page.addInitScript(hideOnRequest);
-  const setHidden = (hidden: boolean) =>
-    page.evaluate((hidden) => window.setHidden(hidden), hidden);
-  return { hide: () => setHidden(true), show: () => setHidden(false) };
+  const setHidden = (hidden: boolean, standsStill = false) =>
+    page.evaluate((now) => window.setHidden(...now), [hidden, standsStill] as const);
+  return {
+    hide: () => setHidden(true),
+    /** Not even its timers go on. What's due happens as soon as someone sees the page again. */
+    hideAndStandStill: () => setHidden(true, true),
+    show: () => setHidden(false),
+  };
 }
 
 declare global {
   interface Window {
-    setHidden(hidden: boolean): void;
+    setHidden(hidden: boolean, standsStill: boolean): void;
   }
 }
 
 /** Runs in the page, before the app's own code. */
 function hideOnRequest() {
-  let hidden = false;
-  const SECOND = 1000;
+  let [hidden, standsStill] = [false, false];
+  const [SECOND, SOON] = [1000, 10];
   const [picture, noPicture] = [requestAnimationFrame, cancelAnimationFrame];
   const [once, notOnce] = [setTimeout, clearTimeout];
   let lastId = 0;
@@ -51,8 +56,8 @@ function hideOnRequest() {
   const start = (id: number, action: () => void, wait: number, repeats: boolean) => {
     const untilSecond = () => SECOND - (performance.now() % SECOND);
     const run = () => {
-      if (hidden && performance.now() % SECOND > 30) {
-        timers.set(id, once(run, untilSecond()) as unknown as number);
+      if (standsStill || (hidden && performance.now() % SECOND > 30)) {
+        timers.set(id, once(run, standsStill ? SOON : untilSecond()) as unknown as number);
         return;
       }
       timers.delete(id);
@@ -85,8 +90,8 @@ function hideOnRequest() {
     Object.defineProperty(document, name, { get });
   define("hidden", () => hidden);
   define("visibilityState", () => (hidden ? "hidden" : "visible"));
-  window.setHidden = (next) => {
-    hidden = next;
+  window.setHidden = (...next) => {
+    [hidden, standsStill] = next;
     document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     if (!hidden) {
       for (const [id, { draw, asked }] of pictures) {

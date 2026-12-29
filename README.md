@@ -2,7 +2,7 @@
 
 Armonic turns the piano part of any recording into MIDI and shows it as notes falling onto a keyboard, so you can study every note. You host it yourself and reach it through [Tailscale](https://tailscale.com).
 
-It's at an early stage: you can add songs, get their piano as MIDI, and watch the notes fall onto a keyboard while you hear the original, the MIDI piano or both. You can also slow a song down, repeat a passage of it, or give it another name. On a phone, everything fits on the small screen, and works with your fingers. Next comes what's special about sound on phones. [The plan](docs/plan.md) explains what's coming and why.
+You can add songs, get their piano as MIDI, and watch the notes fall onto a keyboard while you hear the original, the MIDI piano or both. You can also slow a song down, repeat a passage of it, or give it another name. On a phone, everything fits on the small screen and works with your fingers, and you can put Armonic on your home screen like an app. That's version 1. [The plan](docs/plan.md) explains what may come later, and why everything is as it is.
 
 ## Install it
 

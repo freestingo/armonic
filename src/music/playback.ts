@@ -1,6 +1,7 @@
 import { heardTime } from "~/audio/clock";
 import type { Passage, Recording } from "~/audio/recording";
 import type { Piano, Note as Sound } from "~/piano/piano";
+import type { Bookmark } from "./bookmark";
 import type { Music, Note } from "./midi";
 import { beginAt, endAt, type Marks } from "./passage";
 
@@ -17,7 +18,7 @@ const PAUSE = 250;
  */
 const [ENOUGH, TOO_LITTLE] = [2, 1.5];
 
-/** While it waits, the song wants to go on, but the recording isn't there yet. */
+/** While it waits, the song wants to go on, but the recording isn't there yet, or the sound sleeps. */
 type State = "paused" | "waiting" | "playing";
 type PlaysAlong = Pick<Recording, "follow" | "readyUntil" | "play" | "stop" | "subscribe">;
 /** From a moment on the audio clock on, the song plays from this place, until the next run begins. */
@@ -57,16 +58,26 @@ export class Playback {
   #next = 0;
   #struck: Struck[] = [];
 
-  constructor(music: Music, seconds: number, context: AudioContext, recording: PlaysAlong) {
+  /** The song begins at its beginning, or where the bookmark is. */
+  constructor(
+    music: Music,
+    seconds: number,
+    context: AudioContext,
+    recording: PlaysAlong,
+    bookmark?: Bookmark,
+  ) {
     this.music = music;
     this.seconds = seconds;
     this.#context = context;
     this.#recording = recording;
-    recording.subscribe(() => {
-      if (this.#goOnIfReady()) {
-        this.#tell();
-      }
-    });
+    recording.subscribe(this.#tryToGoOn);
+    if (bookmark) {
+      this.#place = Math.min(seconds, bookmark.place);
+      this.#speed = bookmark.speed;
+      this.#marks = bookmark.marks;
+      this.#repeats = bookmark.repeats && bookmark.marks.end !== undefined;
+      recording.follow(this.#place, this.#needed);
+    }
   }
 
   get state(): State {
@@ -91,6 +102,12 @@ export class Playback {
     return this.#repeats;
   }
 
+  /** Everything that it takes to go on from here another time. */
+  get bookmark(): Bookmark {
+    const { place, speed, marks, repeats } = this;
+    return { place, speed, marks, repeats };
+  }
+
   /** The passage that repeats. */
   get #passage(): Passage | undefined {
     const { start, end } = this.#marks;
@@ -112,6 +129,7 @@ export class Playback {
     if (this.#state === "paused") {
       this.#piano = piano;
       this.#timer = setInterval(() => this.#look(), PAUSE);
+      this.#context.addEventListener("statechange", this.#tryToGoOn);
       this.#wait(this.#place < this.seconds ? this.#place : (this.#passage?.start ?? 0));
       this.#tell();
     }
@@ -202,19 +220,27 @@ export class Playback {
 
   #stop(place: number) {
     clearInterval(this.#timer);
+    this.#context.removeEventListener("statechange", this.#tryToGoOn);
     this.#halt(place);
     this.#state = "paused";
   }
 
-  /** Goes on from this place as soon as the recording is ready, which it mostly is right away. */
+  /** Goes on from this place as soon as everything is ready, which it mostly is right away. */
   #wait(place: number) {
     this.#halt(place);
     this.#state = "waiting";
     this.#goOnIfReady();
   }
 
+  readonly #tryToGoOn = () => {
+    if (this.#goOnIfReady()) {
+      this.#tell();
+    }
+  };
+
   #goOnIfReady(): boolean {
-    if (this.#state !== "waiting" || !this.#isReady(this.#place, ENOUGH)) {
+    const isAwake = this.#context.state === "running";
+    if (this.#state !== "waiting" || !isAwake || !this.#isReady(this.#place, ENOUGH)) {
       return false;
     }
     this.#state = "playing";

@@ -37,6 +37,8 @@ You need:
 
 7. Install [the worker on a laptop](install-laptop.md). Until then, the songs wait.
 
+8. If you like, put Armonic on the home screen of your phone. It then opens like an app, without the browser's bars, and leaves more room for the notes. On an iPhone, open Armonic in Safari, tap **Share** and then **Add to Home Screen**. In Chrome on Android, **Add to Home screen** is in the menu.
+
 ## The folder for the audio files
 
 You choose this folder in the app, under **Settings**. The installation only says which part of the server Armonic may use. That part is called `AUDIO_ROOT`, and Armonic sees nothing else on the server.

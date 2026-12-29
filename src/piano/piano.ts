@@ -1,4 +1,5 @@
 import { fetchPatiently } from "./fetch-patiently";
+import { halfRateOpener } from "./half-rate";
 import { chooseRecording, RECORDINGS, releaseSeconds } from "./recordings";
 
 const FOLDER = "/piano/v1";
@@ -24,6 +25,8 @@ type Strike = {
 const SILENCING = 0.06;
 /** Browsers tell the page the time a little late. A fade that's due now begins after that. */
 const LEAD = 0.015;
+/** How many recordings a phone loads at the same time. The song needs some of the connection too. */
+const FEW = 6;
 
 type LoadOptions = {
   context: BaseAudioContext;
@@ -31,6 +34,8 @@ type LoadOptions = {
   /** Called with the share of the recordings that are ready, from 0 to 1. */
   onProgress?: (share: number) => void;
   signal?: AbortSignal;
+  /** For phones, which close pages that need a lot of memory. It takes 180 MB instead of 310. */
+  savesMemory?: boolean;
 };
 
 /** A piano that plays recorded notes. It knows nothing about the page it's used on. */
@@ -50,15 +55,21 @@ export class Piano {
   }
 
   /** Fetches every recording. Fails if a single one is missing, so no key stays silent. */
-  static async load({ context, output, onProgress, signal }: LoadOptions): Promise<Piano> {
+  static async load(options: LoadOptions): Promise<Piano> {
+    const { context, output, onProgress, signal, savesMemory = false } = options;
     const recordings = new Map<string, AudioBuffer>();
-    await Promise.all(
-      RECORDINGS.map(async (name) => {
+    const atFullRate = (file: ArrayBuffer) => context.decodeAudioData(file);
+    const atHalfRate = savesMemory ? halfRateOpener() : atFullRate;
+    const left = [...RECORDINGS];
+    const loadNext = async () => {
+      for (let next = left.shift(); next; next = left.shift()) {
+        const { name, needsFullRate } = next;
         const file = await fetchPatiently(`${FOLDER}/${name}.ogg`, { signal });
-        recordings.set(name, await context.decodeAudioData(file));
+        recordings.set(name, await (needsFullRate ? atFullRate : atHalfRate)(file));
         onProgress?.(recordings.size / RECORDINGS.length);
-      }),
-    );
+      }
+    };
+    await Promise.all(Array.from({ length: savesMemory ? FEW : left.length }, loadNext));
     return new Piano(context, output, recordings);
   }
 
@@ -100,6 +111,11 @@ export class Piano {
         }
       },
       silence: (when = 0) => {
+        if (this.#context.state !== "running") {
+          // The clock stands still, for example during a call. Without this, the end of the note
+          // would be heard when it goes on.
+          envelope.disconnect();
+        }
         const from = Math.max(when, now() + LEAD);
         if (from <= start) {
           source.stop();

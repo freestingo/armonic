@@ -1,6 +1,6 @@
 # Stage 4: rename songs, and use Armonic on a phone
 
-Status: **approved by the owner on 28 December 2026**
+Status: **approved by the owner on 28 December 2026, and finished**
 
 At the end of this stage, the owner can give songs better names, and study them on a phone too. They put it on the music stand, everything fits on the screen, and they can use it with their fingers. With this stage, version 1 is complete.
 
@@ -39,7 +39,7 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 |---|---|
 | H1 | I hear a song on an iPhone, even if it's in silent mode. |
 | H2* | While a song plays, the screen stays on. |
-| H3 | If a call comes in or I lock the phone, the song pauses. Afterwards, one tap goes on from the same place. |
+| H3 | If a call comes in, or if I lock the phone or open another app, the song pauses. Afterwards, one tap goes on from the same place. |
 | H4* | If the phone has closed Armonic in the meantime, the song opens at the same place again, with the same speed and passage. |
 | H5 | On a phone, all the sound of a song together never needs more than 250 MB of memory, however long the song is. |
 
@@ -61,13 +61,23 @@ M5 comes from [stage 1](1-foundation.md#not-in-this-stage), which left it for th
 
 In M9, large enough means at least 44 pixels wide and high. That's [Apple's standard size](https://developer.apple.com/design/human-interface-guidelines/accessibility). The keys of the piano don't count, because M3 and M4 are about them. Safari itself keeps a page away from the notch, unless the page asks for the whole screen.
 
-H1 to H3 depend on the phone itself. Tests can only imitate that, so a real phone has the last word.
+In A1, nothing lies under the notch either. Armonic doesn't ask for the whole screen, so the phone keeps it away from there. Apps that do ask run into [mistakes of iOS 26 and 27](https://bugs.webkit.org/show_bug.cgi?id=336512).
 
-On a laptop, the layout and the keyboard stay as they are.
+H1 to H3 depend on the phone itself. Tests can only imitate that, so a real phone has the last word. The imitation does what the source code of WebKit says, and what the owner's iPhone has shown.
+
+H2 also works on a laptop.
+
+In H3, "or open another app" was added on 28 December 2026, after the owner had tried the phone layout. On a laptop, the music goes on behind another tab, as T7 of [stage 3](3-study-view.md) says. If I tap "Play" during a call, I see why there's nothing to hear, and the song goes on by itself after the call.
+
+In H4, it doesn't matter whether Safari loads the page again or I open Armonic from the home screen. When I go back to the list of songs, I've left the song. The next time, it begins at its beginning, at 100%.
+
+In H5, everything counts that the browser keeps as opened sound: all recordings of the piano, and the part of the song that's ready. The test asks the browser itself.
+
+On a laptop, the layout and the keyboard stay as they are. If it has a touchscreen, fingers do the same there as on a phone: a tap on the falling notes pauses the song, and two fingers change the width of the keys.
 
 ## What the owner needs to do
 
-Before they merge the second and the third PR, they try them on their phone. The AI starts the new version on the laptop, and they open a link through Tailscale. It has songs of its own, so nothing happens to theirs.
+Before they merge the second and the third PR, they try them on their phone. The AI starts the new version on the laptop, and they open a link through Tailscale. It has songs of its own, so nothing happens to theirs. They did that on 28 and 29 December 2026, and everything works.
 
 Nothing needs to be installed.
 

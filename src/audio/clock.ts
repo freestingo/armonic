@@ -1,7 +1,21 @@
+import { isHandheld } from "~/handheld";
+
+declare global {
+  interface Navigator {
+    /** What a page wants to do with its sound. Only Safari asks for that. */
+    readonly audioSession?: { type: string };
+  }
+}
+
 /** Phones only accept a click as a touch, but that comes too late for a key of the piano. */
 const TOUCHES = ["pointerdown", "click", "keydown"];
+/** Before the sound falls asleep, the last notes may still fade out for so many milliseconds. */
+const FAREWELL = 600;
 
 let context: AudioContext | undefined;
+/** Everything that has to stop when nobody hears it any more. */
+const playing = new Set<() => void>();
+let bedtime: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Everything that Armonic plays runs off this one clock, so that nothing can drift apart.
@@ -9,10 +23,15 @@ let context: AudioContext | undefined;
  */
 export function audioClock(): AudioContext {
   if (!context) {
+    if (navigator.audioSession) {
+      // Otherwise, nobody would hear anything on an iPhone in silent mode.
+      navigator.audioSession.type = "playback";
+    }
     const clock = new AudioContext({ latencyHint: "interactive" });
     for (const touch of TOUCHES) {
       window.addEventListener(touch, () => wake(clock), { capture: true });
     }
+    watch(clock);
     context = clock;
   }
   return context;
@@ -23,9 +42,51 @@ export function audioClock(): AudioContext {
  * be played, and start its output again, with every finger that touches the screen.
  */
 function wake(clock: AudioContext) {
+  clearTimeout(bedtime);
   if (clock.state !== "running") {
     void clock.resume().catch(() => {});
   }
+}
+
+/** Notices when nobody hears Armonic any more. */
+function watch(clock: AudioContext) {
+  // Phones take the sound away when they need it themselves, for a call for example.
+  let wasAwake = false;
+  clock.addEventListener("statechange", () => {
+    const isAwake = clock.state === "running";
+    if (wasAwake && !isAwake) {
+      fallSilent(clock);
+    }
+    wasAwake = isAwake;
+  });
+  // The phone was locked, or someone has opened another app. On a laptop, music goes on behind
+  // another tab.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && isHandheld()) {
+      fallSilent(clock);
+    }
+  });
+}
+
+/**
+ * Pauses everything, and lets the sound sleep until the next touch. If it stayed awake, Safari would
+ * get into trouble: it stops the page, but not its sound. After that, there's sometimes nothing to
+ * hear any more, although the clock claims to run (WebKit bugs 263627 and 276687).
+ */
+function fallSilent(clock: AudioContext) {
+  for (const stop of playing) {
+    stop();
+  }
+  clearTimeout(bedtime);
+  bedtime = setTimeout(() => void clock.suspend().catch(() => {}), FAREWELL);
+}
+
+/** Calls `stop` as soon as nobody hears Armonic any more, for example because of a call. */
+export function whenSilenced(stop: () => void): () => void {
+  playing.add(stop);
+  return () => {
+    playing.delete(stop);
+  };
 }
 
 /** The latest answer of `heardTime` for each clock. */

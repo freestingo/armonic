@@ -122,7 +122,7 @@ test("The volumes and the speed open with a tap. They lie over the falling notes
   };
 
   await open("Volumes");
-  const before = Date.now();
+  const opened = Date.now();
   await drag(slider(page, "Original"), 20);
   const after = Date.now();
   await page.waitForTimeout(700);
@@ -131,10 +131,14 @@ test("The volumes and the speed open with a tap. They lie over the falling notes
   await page.waitForTimeout(700);
   await soundName(page, "Original").tap();
   await look(page);
+  await page.waitForTimeout(300);
+  const chosen = Date.now();
   await close("Volumes");
   const [closed, from] = [Date.now(), await place(page, seconds)];
+  await page.waitForTimeout(500);
 
   await open("Speed");
+  const reopened = Date.now();
   await drag(speed(page), 200);
   await expect(button(page, "Speed 200%")).toBeVisible();
   const [faster, begin] = [Date.now(), await place(page, seconds)];
@@ -142,12 +146,17 @@ test("The volumes and the speed open with a tap. They lie over the falling notes
   const pace = ((await place(page, seconds)) - begin) / ((Date.now() - faster) / 1000);
   expect(pace).toBeGreaterThan(1.7);
   expect(begin).toBeGreaterThan(from);
+  const settled = Date.now();
   await close("Speed");
+  await page.waitForTimeout(500);
+  const over = Date.now();
   await cut(page);
 
   const heard = (await sound.heard()).unbroken(played);
   // Opening and closing them doesn't disturb the music.
-  expectNoGap(heard, played, before - 100);
+  expectNoGap(heard, played, opened - 100);
+  expectNoGap(heard, chosen, reopened - 100);
+  expectNoGap(heard, settled, over);
   const level = (at: number) => heard.high().level(at + 200, at + 600);
   expect(level(after) - level(played), "softer").toBeLessThan(-6);
   expect(level(silent) - level(played), "off").toBeLessThan(-40);

@@ -51,7 +51,13 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   await page.setViewportSize({ width: 750, height: 342 });
   await expect(button(page, "Volumes")).toBeInViewport({ ratio: 1 });
   await page.waitForTimeout(3500);
-  const studied = Date.now();
+  const [studied, music] = [Date.now(), await sound.heard()];
+  expect(music.level(studied - 5000, studied)).toBeGreaterThan(-40);
+  // When the page loads again, the song is still at the same place, with its speed and its passage
+  await page.goto(page.url());
+  await expect(button(page, "Repeat the passage")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "Speed")).toContainText("50%");
+  await page.waitForTimeout(1500);
   await page.setViewportSize(laptop);
   await page.getByRole("link", { name: "Songs" }).click();
   // Until the list is here, the song's page stays, which has a piano too.
@@ -69,7 +75,6 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   }
 
   const heard = await sound.heard();
-  expect(heard.level(studied - 5000, studied)).toBeGreaterThan(-40);
   for (const pressed of heard.presses.slice(-notes.length)) {
     expect(heard.level(pressed + 40, pressed + 160)).toBeGreaterThan(-50);
   }
