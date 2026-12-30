@@ -35,8 +35,10 @@ def encode(sound: np.ndarray, rate: int, path: Path, codec: str, form: str = "",
     layout = {1: "mono", 2: "stereo", 6: "5.1"}[sound.shape[1]]
     with av.open(str(path), "w") as file:
         stream = file.add_stream(codec, rate=rate, layout=layout, **options)
+        assert isinstance(stream, av.AudioStream)
         context = stream.codec_context
-        context.format = form or context.format
+        if form:
+            context.format = av.AudioFormat(form)
         frame = av.AudioFrame.from_ndarray(sound.astype(np.float32).T.copy(), "fltp", layout)
         frame.sample_rate, frame.pts = rate, 0
         for ready in av.AudioResampler(context.format, layout, rate).resample(frame):

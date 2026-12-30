@@ -1,6 +1,6 @@
 // Makes the icons for the home screens of phones from public/icon.svg:
 //
-//   node scripts/make-icons.mjs
+//   node scripts/make-icons.ts
 //
 // It uses the browser of the end-to-end tests, and only has to run again after a change to that file.
 import { readFileSync } from "node:fs";
@@ -23,7 +23,7 @@ for (const [name, size, picture] of [
   ["icon-192", 192, rounded],
   ["icon-512", 512, rounded],
   ["icon-512-with-space", 512, withSpace],
-]) {
+] as const) {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
   await page.setContent(`<style>body { margin: 0 } svg { display: block }</style>${picture}`);
   await page.screenshot({ path: `public/${name}.png`, omitBackground: true });

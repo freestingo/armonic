@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import { stretchCore } from "./stretch-core";
+import { stretchCore } from "./stretch-core.ts";
 
 export default defineConfig({
   plugins: [stretchCore()],

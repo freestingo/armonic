@@ -35,6 +35,12 @@ jobs:
         run: pnpm check:types
       - name: Style
         run: pnpm check:style
+      - name: Shell scripts
+        run: pnpm check:shell
+      - name: Workflows
+        run: pnpm check:github
+      - name: Dockerfiles
+        run: pnpm check:docker
       - name: Unit tests
         run: pnpm test:unit
       - name: Package rules
@@ -121,7 +127,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Style and tests of the worker
+      - name: Types, style and tests of the worker
         run: pnpm check:worker
       - name: Build both Docker images
         run: pnpm image && pnpm image:worker

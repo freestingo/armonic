@@ -13,13 +13,13 @@ The owner approves changes by watching videos and reading summaries, not by read
 5. Commit, push and open the PR under the AI's own identity, as a draft:
 
    ```bash
-   node scripts/as-ai.mjs git commit -m "..."
-   node scripts/as-ai.mjs git push -u origin <branch>
-   node scripts/as-ai.mjs gh pr create --draft --title "..." --body-file <file>
+   node scripts/as-ai.ts git commit -m "..."
+   node scripts/as-ai.ts git push -u origin <branch>
+   node scripts/as-ai.ts gh pr create --draft --title "..." --body-file <file>
    ```
 
 6. In the PR description, say in plain language what changed, how the owner can see that it works, and what could go wrong. If the PR changes how changes are checked, say so first. That covers `.github/`, `.claude/`, `scripts/`, this file, and any test that was loosened or removed.
-7. When everything passes, mark the PR as ready with `node scripts/as-ai.mjs gh pr ready <number>`. A second AI then reviews it. From then on, every push starts another review, so go back to a draft (`gh pr ready --undo`) for a longer round of changes.
+7. When everything passes, mark the PR as ready with `node scripts/as-ai.ts gh pr ready <number>`. A second AI then reviews it. From then on, every push starts another review, so go back to a draft (`gh pr ready --undo`) for a longer round of changes.
 8. Fix what the reviewer finds. If you're sure it's wrong, explain why in a comment on the PR. The owner can overrule the reviewer when they merge. Never word a PR to steer the reviewer.
 
 ## Never
@@ -33,10 +33,12 @@ The owner approves changes by watching videos and reading summaries, not by read
 
 ## Good to know
 
+- **Tools check all code, so that nobody has to.** `pnpm check` formats nothing, but fails if something isn't formatted, has a warning or a wrong type. `pnpm fix:style`, `pnpm fix:shell` and `pnpm fix:worker` repair what they can, and a commit formats the TypeScript, styles and settings in it. A new kind of file needs a formatter and a linter too. `tests/packages/checks.test.ts` notices if it has none.
+- **Scripts are TypeScript too,** and Node runs them as they are: `node scripts/film.ts`. When one of them imports another file, it needs the whole file name, with its ending.
 - **The end-to-end tests run against the Docker image**, because that is what ships. While you work, `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e` tests a running `pnpm dev` instead. Run them against the image before you push.
 - **Prove that a new test can fail.** Break the app on purpose and run it. That has exposed weak tests more than once.
 - **The worker for the laptop is in `worker/`**, in Python. Everything for it runs in Docker, so you don't need Python or uv yourself. `pnpm fix:worker` formats its code, and updates `uv.lock` after a change to `pyproject.toml`.
-- **The real models have a pass mark** in `tests/e2e/accuracy.ts`. It's the owner's decision, like a test. `scripts/make-known-song.mjs` makes the music for it.
+- **The real models have a pass mark** in `tests/e2e/accuracy.ts`. It's the owner's decision, like a test. `scripts/make-known-song.ts` makes the music for it.
 - **The update tests install Armonic on a throwaway server** with its own Docker, using the real files from `deploy/`. They take over a minute. Run only them with `pnpm exec playwright test --project=updates --no-deps`. `pnpm test:laptop` does the same for the worker, with the real files from `deploy/laptop/`. Its versions have prepared results instead of the models.
 - **The worker may be installed on the computer you work on.** While it's busy, the tests that measure sound or speed mean nothing. Pause it with `docker compose stop` in its folder, and start it again afterwards.
 - **A merge goes live within minutes**, but changes to `deploy/` don't install themselves. Say so in the PR. After the merge, they have to be copied to the server as described in `docs/install.md`, or to the laptop as described in `docs/install-laptop.md`.
@@ -56,6 +58,6 @@ The owner approves changes by watching videos and reading summaries, not by read
 - **Pages are built in the browser** (`ssr: false` in `src/routes/__root.tsx`), and loaders only run there. Code that must stay on the server goes into a server function or a server route.
 - **The app runs on Nitro 3**, which puts the whole server into `.output`. It only became stable in December 2026, so check its current documentation.
 - **Packages have exact versions that are at least a week old, by default.** pnpm enforces the week for the app, and uv for the worker. Don't follow it blindly: when waiting would cost real development or user experience, make an exception on purpose. Check that the release is genuine, list the exact version with its reason in `pnpm-workspace.yaml` or `worker/pyproject.toml`, and mention it in the PR.
-- **GitHub actions are pinned to a commit.** A test checks this. Check changed workflows with [actionlint](https://github.com/rhysd/actionlint), because some of them only run after the merge. Its version 1.7.12 wrongly rejects `queue`, which GitHub has supported since May 2026.
+- **GitHub actions are pinned to a commit.** A test checks this. `pnpm check:github` checks the workflows with [actionlint](https://github.com/rhysd/actionlint), because some of them only run after the merge.
 - **The reviewer always runs from `main`.** Changes to `.github/review/` or `.github/workflows/review.yml` only take effect after they're merged.
 - **The piano roll, the audio and the job queue stay free of framework imports**, so that the framework can be replaced.

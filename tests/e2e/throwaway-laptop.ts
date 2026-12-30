@@ -107,6 +107,7 @@ export async function startLaptop(armonic: string) {
   const machine = await startMachine({
     ...{ role: "laptop", image: twin, repository: "armonic-worker" },
     ...{ updater: "updater-worker-armonic", tools: [cosign, dockerCli] },
+    // biome-ignore lint/nursery/noMisusedPromises: `finally` waits for it
   }).finally(() => docker(["image", "rm", twin]));
   const laptop = {
     ...machine,

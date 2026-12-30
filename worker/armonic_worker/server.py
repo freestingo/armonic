@@ -3,6 +3,7 @@
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import BinaryIO, TypedDict, Unpack
 
 import requests
 
@@ -20,8 +21,16 @@ class Unreachable(Exception):
     """Armonic doesn't answer, or can't help at the moment."""
 
 
+class _What(TypedDict, total=False):
+    """What belongs to a request."""
+
+    json: dict
+    data: BinaryIO
+    stream: bool
+
+
 class Server:
-    def __init__(self, address: str, key: str, pause: float = 1):
+    def __init__(self, address: str, key: str, pause: float = 1) -> None:
         self._address = f"{address.rstrip('/')}/api/laptop"
         self._headers = {"Authorization": f"Bearer {key}"}
         self._pause = pause
@@ -89,7 +98,9 @@ class Server:
                     print("Armonic is back.", flush=True)
                 return result
 
-    def _send(self, method: str, path: str, timeout: float = 60, **what) -> requests.Response:
+    def _send(
+        self, method: str, path: str, timeout: float = 60, **what: Unpack[_What]
+    ) -> requests.Response:
         address = f"{self._address}/{path}"
         answer = requests.request(method, address, headers=self._headers, timeout=timeout, **what)
         if answer.ok:

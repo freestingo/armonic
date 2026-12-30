@@ -1,7 +1,7 @@
 // Makes the songs for the tests from Armonic's own piano recordings: the first two bars of
 // Bach's Prelude in C major, once in every format that Armonic takes.
 //
-//   node scripts/make-test-songs.mjs
+//   node scripts/make-test-songs.ts
 //
 // It needs ffmpeg, and only has to run again to change the songs.
 import { execFileSync } from "node:child_process";
@@ -10,14 +10,14 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const OUTPUT = "tests/songs";
 const RATE = 48000;
 const STEP = 0.2;
-const recorded = JSON.parse(readFileSync("src/piano/recorded-keys.json", "utf8")).mf;
+const recorded: number[] = JSON.parse(readFileSync("src/piano/recorded-keys.json", "utf8")).mf;
 const bars = [
   [60, 64, 67, 72, 76, 67, 72, 76],
   [60, 62, 69, 74, 77, 69, 74, 77],
 ];
 const notes = bars.flatMap((bar) => [...bar, ...bar]);
 
-const inputs = [];
+const inputs: string[] = [];
 const parts = notes.map((key, i) => {
   const nearest = recorded.reduce((a, b) => (Math.abs(b - key) < Math.abs(a - key) ? b : a));
   inputs.push("-i", `public/piano/v1/mf-${nearest}.ogg`);
@@ -38,7 +38,7 @@ const formats = {
   ogg: ["-c:a", "libvorbis", "-q:a", "2"],
 };
 mkdirSync(OUTPUT, { recursive: true });
-const make = (file, ...options) =>
+const make = (file: string, ...options: string[]) =>
   execFileSync("ffmpeg", ["-v", "error", "-y", ...options, "-fflags", "+bitexact", file]);
 for (const [format, encoding] of Object.entries(formats)) {
   make(
@@ -66,7 +66,7 @@ make(
 // The same notes as a MIDI file, with the pedal held down during each half of a bar. This is
 // what the laptop's stand-in hands in as its result.
 const TICKS = 480;
-const bytes = (value, count) => [
+const bytes = (value: number, count: number) => [
   ...Buffer.from(value.toString(16).padStart(count * 2, "0"), "hex"),
 ];
 const events = notes.flatMap((key, i) => [

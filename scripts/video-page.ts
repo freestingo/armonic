@@ -2,17 +2,20 @@
 const SITE = "https://freestingo.github.io/armonic";
 const REPO = "https://github.com/freestingo/armonic";
 
-const asText = (text) =>
+type Pr = { number: string; commit: string };
+type About = { pr: Pr; scenes: { title: string; startsAt: number }[] };
+
+const asText = (text: string) =>
   text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 // A new address for every push, so that no browser shows the videos of an earlier one.
-const version = ({ commit }) => `?v=${commit.slice(0, 7)}`;
+const version = ({ commit }: Pr) => `?v=${commit.slice(0, 7)}`;
 
-export function videoPage({ pr, scenes }) {
-  const video = (id, file) =>
+export function videoPage({ pr, scenes }: About): string {
+  const video = (id: string, file: string) =>
     `<video id="${id}" controls playsinline preload="metadata" poster="poster.jpg${version(pr)}" src="${file}${version(pr)}"></video>`;
   const jumps = scenes.map(
     ({ title, startsAt }) =>
@@ -58,7 +61,7 @@ ${video("tour", "tour.mp4")}
 `;
 }
 
-export function commentWithLink({ pr, scenes }) {
+export function commentWithLink({ pr, scenes }: About): string {
   const page = `${SITE}/pr-${pr.number}/${version(pr)}`;
   const news = scenes.map(({ title }, i) => `${i + 1}. ${title}`).join("\n");
   return `${[

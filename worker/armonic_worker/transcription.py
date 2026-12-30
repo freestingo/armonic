@@ -4,6 +4,7 @@ import math
 from collections.abc import Callable
 from importlib.resources import files
 from pathlib import Path
+from typing import Protocol
 
 import moduleconf
 import torch
@@ -12,8 +13,20 @@ from transkun.Data import writeMidi
 from . import recording
 
 
+class Network(Protocol):
+    """What Armonic uses of Transkun. All of it has the names that Transkun gives it."""
+
+    fs: int
+    hopSize: int
+    segmentSizeInSecond: float
+    segmentHopSizeInSecond: float
+    transcribeFrames: Callable
+
+    def transcribe(self, sound: torch.Tensor) -> list: ...
+
+
 def transcribe(
-    piano: Path, folder: Path, results: list[str], network: torch.nn.Module, progress: Callable
+    piano: Path, folder: Path, results: list[str], network: Network, progress: Callable
 ) -> None:
     """
     Saves the notes of a recording, with their touch and the pedal, as a MIDI file. Solo piano can
@@ -31,11 +44,11 @@ def transcribe(
     margin = network.segmentSizeInSecond - network.segmentHopSizeInSecond
     steps = math.ceil((len(sound) + 2 * math.ceil(margin * network.fs)) / step)
     done = 0
-    transcribe_frames = type(network).transcribeFrames
+    transcribe_frames = network.transcribeFrames
 
-    def transcribe_and_count(*args, **options):
+    def transcribe_and_count(*args: object, **options: object) -> list:
         nonlocal done
-        notes = transcribe_frames(network, *args, **options)
+        notes = transcribe_frames(*args, **options)
         done += 1
         progress(done / steps)
         return notes
@@ -47,7 +60,7 @@ def transcribe(
     writeMidi(notes).write(str(folder / "piano.mid"))
 
 
-def load() -> torch.nn.Module:
+def load() -> Network:
     folder = files("transkun") / "pretrained"
     parts = moduleconf.parseFromFile(str(folder / "2.0.conf"))["Model"]
     network = parts.module.TransKun(conf=parts.config)

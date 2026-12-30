@@ -133,6 +133,12 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 - Dependencies have exact versions and must be at least a week old, because TanStack's npm packages were hijacked in May 2026 to steal credentials. This is a default, not a law. When waiting would cost real development or user experience, an exception is made on purpose. It names the exact version and the reason, and the PR mentions it. pnpm enforces this for the app, and uv for the worker.
 - The AI works from the current TanStack Start documentation, because version 1.0 only dates from October 2026. The piano roll, audio and job queue contain no framework code, so the framework could be replaced.
 
+## Rules for the code
+
+The owner set these on 29 December 2026.
+
+- **All code is formatted, linted and checked automatically.** That's the TypeScript with its styles and settings, the Python of the worker, the shell scripts, the workflows and the Dockerfiles. `pnpm check` and `pnpm check:worker` do it, and GitHub does it for every PR. A warning counts as a mistake. A test notices if a new kind of file has no such check. Only the documents are left out, because they're texts.
+
 ## Stages
 
 | Stage | Result |

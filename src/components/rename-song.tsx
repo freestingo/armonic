@@ -1,5 +1,5 @@
 import { PencilIcon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -21,7 +21,7 @@ export function RenameSong({ song, onRenamed }: { song: Song; onRenamed: () => P
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
 
-  async function save(event: FormEvent) {
+  async function save(event: SubmitEvent) {
     event.preventDefault();
     setBusy(true);
     const answer = await renameSong({ data: { id: song.id, title } }).catch(() => ({

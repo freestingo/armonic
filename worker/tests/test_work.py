@@ -7,6 +7,8 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -76,7 +78,7 @@ def test_it_hands_in_exactly_what_armonic_asks_for(armonic, server, program):
 
 
 def test_the_program_with_the_models_hears_what_to_make():
-    command = steps.command(STEP, "original.mp3", "folder")
+    command = steps.command(STEP, Path("original.mp3"), Path("folder"))
     assert command[-5:] == ["separate", "original.mp3", "folder", "backing.flac", "piano.flac"]
 
 
@@ -264,7 +266,9 @@ def test_a_real_step_explains_a_damaged_recording(armonic, tmp_path):
         watch = update = staticmethod(said.append)
 
     with pytest.raises(steps.Problem, match=r"^The recording can't be read"):
-        steps.run(steps.command(NOTES, tmp_path / "piano.flac", tmp_path), Listener())
+        steps.run(
+            steps.command(NOTES, tmp_path / "piano.flac", tmp_path), cast(Reports, Listener())
+        )
 
 
 class TestProgress:

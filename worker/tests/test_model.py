@@ -59,10 +59,6 @@ def test_it_says_so_if_the_download_fails(website, tmp_path, answer):
 def shaky():
     """A website whose connection breaks after some bytes, and that can go on in the middle."""
 
-    class Website(ThreadingHTTPServer):
-        sends = 300_000
-        ranges = True
-
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             content = FILES[self.path.removeprefix("/")]
@@ -74,12 +70,18 @@ def shaky():
             self.wfile.write(content[start : start + website.sends])
             self.close_connection = True
 
-        def log_message(self, *_):
+        def log_message(self, format, *args):
             pass
 
-    website = Website(("127.0.0.1", 0), Handler)
-    website.asked = []
-    website.address = f"http://127.0.0.1:{website.server_port}"
+    class Website(ThreadingHTTPServer):
+        def __init__(self):
+            super().__init__(("127.0.0.1", 0), Handler)
+            self.address = f"http://127.0.0.1:{self.server_port}"
+            self.asked: list[tuple[str, int]] = []
+            self.sends = 300_000
+            self.ranges = True
+
+    website = Website()
     threading.Thread(target=website.serve_forever, args=(0.01,), daemon=True).start()
     yield website
     website.shutdown()
