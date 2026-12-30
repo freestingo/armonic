@@ -20,8 +20,11 @@ COPY --from=packages /worker/.venv ./.venv
 COPY armonic_worker ./armonic_worker
 ARG APP_VERSION=development
 # PyTorch wants to know the user's name and home, also if the container runs as another user.
-ENV PATH=/worker/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 MODELS_FOLDER=/models \
-    USER=worker HOME=/tmp
+ENV PATH=/worker/.venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    MODELS_FOLDER=/models \
+    USER=worker \
+    HOME=/tmp
 # It comes after APP_VERSION, so every version gets a layer and a date of its own here, even if
 # nothing else has changed. Laptops only install a version that is newer than theirs.
 RUN install --directory --owner 1000 /models

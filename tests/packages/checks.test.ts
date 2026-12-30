@@ -16,14 +16,23 @@ const FILES = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
   .filter((file) => !file.startsWith(".claude/skills/"));
 const filesLike = (...kinds: RegExp[]) =>
   FILES.filter((file) => kinds.some((kind) => kind.test(file)));
+/** What a program from a package says about the files that it takes care of, one in each line. */
+const filesFrom = (program: string, ...options: string[]) =>
+  spawnSync(process.execPath, [`node_modules/${program}`, ...options], {
+    encoding: "utf8",
+    maxBuffer: 1 << 26,
+  })
+    .stdout.split(/\r?\n/)
+    .map((line) => relative(process.cwd(), line.replace(/^ {2}- /, "")).replaceAll("\\", "/"));
 
 const TYPESCRIPT = /\.tsx?$/;
 /** What Biome formats and lints too. */
 const OTHERS_FOR_BIOME = /\.(css|json|svg|webmanifest|ya?ml)$/;
-/** Ruff formats and lints these, and ty checks their types. Ruff also checks the settings. */
+/** Ruff formats and lints these, and ty checks their types. dprint formats the settings, and Ruff checks them. */
 const PYTHON = /^worker\/(.+\.py|pyproject\.toml)$/;
 /** shfmt formats these, and ShellCheck lints them. */
 const SHELL = /\.sh$|^\.githooks\//;
+/** dprint formats these, and Docker checks them itself. */
 const DOCKER = /(^|\/)Dockerfile$/;
 /** Neither code nor settings with a language of their own. A new kind of file belongs here only if that's true for it. */
 const NOT_CODE = [
@@ -46,22 +55,20 @@ describe("All code must be automatically statically formatted, linted and checke
     expect([linter.enabled, formatter.enabled, files.ignoreUnknown]).not.toContain(false);
   });
 
-  // These two start the real tools, which takes a while on a busy computer.
+  // These start the real tools, which takes a while on a busy computer.
   it("has Biome read every other file that it's meant for", { timeout: 30_000 }, () => {
-    const biome = ["node_modules/@biomejs/biome/bin/biome", "check", "--verbose"];
-    const { stdout } = spawnSync(process.execPath, biome, { encoding: "utf8" });
-    const seen = [...stdout.matchAll(/^ {2}- (.+)$/gm)].map(([, one]) =>
-      one?.replaceAll("\\", "/"),
-    );
-    const missing = filesLike(TYPESCRIPT, OTHERS_FOR_BIOME).filter((one) => !seen.includes(one));
+    const seen = filesFrom("@biomejs/biome/bin/biome", "check", "--verbose");
+    const missing = filesLike(TYPESCRIPT, OTHERS_FOR_BIOME).filter((file) => !seen.includes(file));
     expect(missing).toEqual(["pnpm-lock.yaml", "src/routeTree.gen.ts"]);
   });
 
+  it("has dprint format what Biome doesn't know", { timeout: 30_000 }, () => {
+    const seen = filesFrom("dprint/bin.cjs", "file-paths");
+    expect(filesLike(DOCKER, /\.toml$/).filter((file) => !seen.includes(file))).toEqual([]);
+  });
+
   it("checks the types of every file with TypeScript in it", { timeout: 30_000 }, () => {
-    const tsc = ["node_modules/typescript/bin/tsc", "--listFilesOnly"];
-    const seen = execFileSync(process.execPath, tsc, { encoding: "utf8", maxBuffer: 1 << 26 })
-      .split(/\r?\n/)
-      .map((file) => relative(process.cwd(), file).replaceAll("\\", "/"));
+    const seen = filesFrom("typescript/bin/tsc", "--listFilesOnly");
     expect(filesLike(TYPESCRIPT).filter((file) => !seen.includes(file))).toEqual([]);
   });
 

@@ -138,7 +138,7 @@ The AI works under its own GitHub identity, a GitHub App with access to this rep
 The owner set these on 29 December 2026.
 
 - **All code is formatted, linted and checked automatically.** That's the TypeScript with its styles and settings, the Python of the worker, the shell scripts, the workflows and the Dockerfiles. `pnpm check` and `pnpm check:worker` do it, and GitHub does it for every PR. A warning counts as a mistake. A test notices if a new kind of file has no such check. Only the documents are left out, because they're texts.
-- **Nothing is built twice.** If the browser, Node or a library that fits already does something, Armonic uses that, and it has no layers that only pass something on. Where it does build something itself, the code or this plan says why.
+- **Nothing is built twice.** If the browser, Node or a library that fits already does something, Armonic uses that, and it has no layers that only pass something on. Where it does build something itself, the code or this plan says why. No tool can check this, so the reviewing AI looks for it in every PR.
 - **Everything on the screen comes from shadcn, except for the piano.** The keys, the falling notes and the strip above them belong to the piano, which doesn't depend on a framework, so they draw themselves. `pnpm check` rejects buttons, sliders, text fields and the like that are made by hand. shadcn's skill for agents is part of the repo, so that every AI that changes the screen follows the official guidance.
 
 ## Stages
