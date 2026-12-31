@@ -1,5 +1,5 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2Icon } from "lucide-react";
-import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,35 +12,22 @@ import {
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
+import { FieldError } from "~/components/ui/field";
+import { changed } from "~/from-server";
 import { deleteSong } from "~/server/library.functions";
+import { libraryQuery } from "~/songs/queries";
 import type { Song } from "~/songs/song";
 
 /** A button that deletes a song after a question. */
-export function DeleteSong({ song, onDeleted }: { song: Song; onDeleted: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-
-  async function confirm() {
-    setBusy(true);
-    const answer = await deleteSong({ data: song.id }).catch(() => ({
-      problem: "Armonic can't be reached at the moment.",
-    }));
-    setProblem(answer?.problem);
-    if (!answer) {
-      await onDeleted();
-    }
-    setBusy(false);
-  }
-
+export function DeleteSong({ song }: { song: Song }) {
+  const queryClient = useQueryClient();
+  const deletion = useMutation({
+    mutationFn: () => changed(deleteSong({ data: song.id })),
+    // The question belongs to the song's row, so it goes together with it.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: libraryQuery.queryKey }),
+  });
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        setProblem(undefined);
-      }}
-    >
+    <AlertDialog onOpenChange={() => deletion.reset()}>
       <AlertDialogTrigger
         render={<Button variant="ghost" size="icon" aria-label={`Delete ${song.title}`} />}
       >
@@ -52,15 +39,15 @@ export function DeleteSong({ song, onDeleted }: { song: Song; onDeleted: () => P
           <AlertDialogDescription>
             The recording and everything made from it will be gone for good.
           </AlertDialogDescription>
-          {problem && (
-            <p role="alert" className="text-sm text-destructive">
-              {problem}
-            </p>
-          )}
+          <FieldError>{deletion.error?.message}</FieldError>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={busy} onClick={() => void confirm()}>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={deletion.isPending}
+            onClick={() => deletion.mutate()}
+          >
             Delete
           </AlertDialogAction>
         </AlertDialogFooter>

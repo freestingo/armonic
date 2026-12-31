@@ -14,6 +14,7 @@ export function openDatabase(file: string) {
     sqlite.close();
     throw error;
   }
+  // Drizzle has no driver for Node's own SQLite yet, only this way of connecting it.
   const queries = drizzle(async (query, values: SQLInputValue[], method) => {
     const statement = sqlite.prepare(query);
     if (method === "run") {

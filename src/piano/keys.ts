@@ -2,7 +2,7 @@
 export type Key = { midi: number; name: string; black: boolean; left: number; width: number };
 
 export const LOWEST_KEY = 21;
-export const HIGHEST_KEY = 108;
+const HIGHEST_KEY = 108;
 
 const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const WHITE_KEYS = 52;

@@ -1,4 +1,5 @@
 import { Button } from "~/components/ui/button";
+import { Progress } from "~/components/ui/progress";
 import type { usePiano } from "~/piano/use-piano";
 
 /** Says that the piano is still loading, or that it couldn't be loaded. */
@@ -10,7 +11,11 @@ export function PianoStatus({ state, retry }: ReturnType<typeof usePiano>) {
       return (
         <>
           <p role="status">Getting the piano ready…</p>
-          <progress aria-label="Piano sounds loaded" value={state.share} max={1} />
+          <Progress
+            value={Math.round(state.share * 100)}
+            aria-label="Piano sounds loaded"
+            className="w-40"
+          />
         </>
       );
     case "failed":

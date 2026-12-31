@@ -57,6 +57,8 @@ async function openFlac(file: FileHandle): Promise<Flac> {
 /**
  * Cuts out a piece, as a complete FLAC file of its own. Browsers then open it like any other, and
  * get exactly the same numbers as from the whole file. Returns nothing after the last piece.
+ * ffmpeg could do this too. But then the server would need it only for that, and would have to
+ * start it for every piece.
  */
 export async function cutPiece(file: FileHandle, piece: number): Promise<Buffer | undefined> {
   const flac = await openFlac(file);

@@ -6,7 +6,9 @@
 // The piano is played with Armonic's own recordings. The drums, the bass and the strings are
 // made from scratch. It needs ffmpeg, and only has to run again to change the song.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { chooseRecording } from "../src/piano/recordings.ts";
+import { midiFile, note, pedal as pedalAt } from "./midi.ts";
 
 const OUTPUT = "tests/songs";
 const RATE = 44100;
@@ -83,9 +85,6 @@ const PEDAL: [down: number, up: number][] = [
   [14.1, 15.5],
 ];
 
-const recorded: Record<string, number[]> = JSON.parse(
-  readFileSync("src/piano/recorded-keys.json", "utf8"),
-);
 const random = randomNumbers(7);
 
 // People don't play like machines, so every note is up to 8 ms early or late.
@@ -135,20 +134,10 @@ function randomNumbers(seed: number) {
 }
 
 function playPiano() {
-  const levels = [
-    { level: "pp", upTo: 45, trim: 0.79 },
-    { level: "mp", upTo: 70, trim: 0.92 },
-    { level: "mf", upTo: 95, trim: 0.98 },
-    { level: "ff", upTo: 127, trim: 1 },
-  ];
   const track: Track = new Float32Array(RATE * SECONDS * 2);
   const files = new Map<string, Float32Array>();
   for (const { key, velocity, start, end } of notes) {
-    // Like in src/piano/recordings.ts
-    const { level, trim } = levels.find(({ upTo }) => velocity <= upTo) ?? { level: "ff", trim: 1 };
-    const keys = recorded[level] ?? [];
-    const near = keys.reduce((a, b) => (Math.abs(b - key) < Math.abs(a - key) ? b : a));
-    const file = `${level}-${near}`;
+    const { file, speed, volume } = chooseRecording(key, velocity);
     const sound = files.get(file) ?? decode(`public/piano/v1/${file}.ogg`);
     files.set(file, sound);
     // While the pedal is down, a note rings on after its key was released.
@@ -158,9 +147,7 @@ function playPiano() {
     const silentFrom = Math.min(until, again);
     // A damper silences a low string within a quarter of a second, and a high one within a tenth.
     const fade = (0.25 - (0.15 * (key - 21)) / 87) / 7;
-    const volume = 0.3 * trim * (velocity / 127) ** 1.7;
-    const speed = 2 ** ((key - near) / 12);
-    addSound(track, sound, { start, speed, volume, silentFrom, fade });
+    addSound(track, sound, { start, speed, volume: 0.3 * volume, silentFrom, fade });
   }
   return withFreeStrings(track);
 }
@@ -356,39 +343,13 @@ function save(name: string, track: Track, title: string, encoding: string[]) {
   );
 }
 
-/** The notes and the pedal as a MIDI file, at 120 quarter notes per minute. */
-function midi() {
-  const events = [
-    ...notes.flatMap(({ key, velocity, start, end }) => [
-      { at: start, data: [0x90, key, velocity] },
-      { at: end, data: [0x80, key, 0] },
-    ]),
-    ...pedal.flatMap(([down, up]) => [
-      { at: down, data: [0xb0, 64, 127] },
-      { at: up, data: [0xb0, 64, 0] },
-    ]),
-  ].sort((a, b) => a.at - b.at);
-  const track: number[] = [];
-  let time = 0;
-  for (const { at, data } of events) {
-    const tick = Math.round(at * 2 * TICKS);
-    track.push(...length(tick - time), ...data);
-    time = tick;
-  }
-  track.push(0, 0xff, 0x2f, 0);
-  const number = (value: number, bytes: number) =>
-    Array.from({ length: bytes }, (_, i) => (value >> (8 * (bytes - 1 - i))) & 0xff);
-  return Buffer.from([
-    ...[...Buffer.from("MThd"), ...number(6, 4), ...number(0, 2), ...number(1, 2)],
-    ...[...number(TICKS, 2), ...Buffer.from("MTrk"), ...number(track.length, 4), ...track],
+/** The notes and the pedal as a MIDI file, at 120 beats per minute. */
+function midi(): Buffer {
+  const tick = (seconds: number) => seconds * 2 * TICKS;
+  return midiFile(TICKS, [
+    ...notes.flatMap(({ key, velocity, start, end }) =>
+      note(key, velocity, tick(start), tick(end)),
+    ),
+    ...pedal.flatMap(([down, up]) => pedalAt(tick(down), tick(up))),
   ]);
-}
-
-/** MIDI writes long numbers in pieces of seven bits. */
-function length(value: number): number[] {
-  const bytes = [value & 0x7f];
-  for (let rest = value >> 7; rest > 0; rest >>= 7) {
-    bytes.unshift((rest & 0x7f) | 0x80);
-  }
-  return bytes;
 }

@@ -1,14 +1,29 @@
 import { Link } from "@tanstack/react-router";
+import { FileQuestionMarkIcon } from "lucide-react";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "~/components/ui/empty";
 
 export function NotFound() {
   return (
-    <main className="mx-auto grid max-w-5xl gap-2 px-6 py-12">
-      <h1 className="text-2xl font-semibold">This page doesn't exist</h1>
-      <p>
-        <Link to="/" className="underline underline-offset-4">
-          Go to the start page
-        </Link>
-      </p>
+    <main className="flex min-h-dvh">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <FileQuestionMarkIcon />
+          </EmptyMedia>
+          <EmptyTitle>
+            <h1>This page doesn't exist</h1>
+          </EmptyTitle>
+          <EmptyDescription>
+            <Link to="/">Go to the start page</Link>
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     </main>
   );
 }

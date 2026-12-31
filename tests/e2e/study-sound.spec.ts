@@ -15,11 +15,13 @@ import {
   openSong,
   place,
   Seen,
+  setSpeed,
   setVolume,
   slider,
   sliders,
   songPast,
   soundName,
+  speed,
   time,
   volumeOf,
   watch,
@@ -596,6 +598,13 @@ test("After a click on a volume, the space bar and the arrow keys still belong t
   armonic,
 }) => {
   await openSong(page, armonic, "Hands on the keyboard", everySecond());
+  // The same goes for the speed.
+  await setSpeed(page, 150);
+  await expect(speed(page)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  expect(await place(page, 90)).toBeCloseTo(5, 0);
+  await expect(speed(page)).toHaveValue("150");
+
   await jumpTo(page, 20 / 90);
   await setVolume(page, "MIDI piano", 0.5);
   await expect(slider(page, "MIDI piano")).toBeFocused();

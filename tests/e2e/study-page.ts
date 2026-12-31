@@ -5,7 +5,8 @@ import { standInLaptop } from "./laptop";
 import { type Music, type Note, writeMidi } from "./midi";
 import { addSong, openSongs, silence, song } from "./songs-page";
 
-export const keyboard = (page: Page) => page.getByRole("group", { name: "Piano" });
+/** Not the slider for the "MIDI piano", which is a group with a name too. */
+export const keyboard = (page: Page) => page.getByRole("group", { name: "Piano", exact: true });
 export const strip = (page: Page) => page.getByRole("slider", { name: "Place in the song" });
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 export const time = (page: Page) => page.getByRole("timer");
@@ -31,23 +32,32 @@ export async function setSpeed(page: Page, percent: number) {
   await expect(speed(page)).toHaveValue(String(percent));
 }
 
-async function drag(page: Page, target: Locator, share: number) {
-  const box = await target.boundingBox();
-  if (!box) {
-    throw new Error("The slider isn't on the screen");
-  }
-  const [min = 0, max = 1, value = 0] = await target.evaluate((input: HTMLInputElement) =>
-    [input.min, input.max, input.value].map(Number),
-  );
-  // Its handle stays within the line, also at both ends.
-  const handle = 14;
-  const middleAt = (share: number) => box.x + handle / 2 + share * (box.width - handle);
-  const y = box.y + box.height / 2;
-  await page.mouse.move(middleAt((value - min) / (max - min)), y);
+/** Drags the handle of a slider to a place on its line, from 0, its left end, to 1. */
+export async function drag(page: Page, target: Locator, share: number) {
+  const { now, at } = await handleOf(target);
+  await page.mouse.move(now.x, now.y);
   await page.mouse.down();
-  await page.mouse.move(middleAt(share), y, { steps: 4 });
+  const { x, y } = at(share);
+  await page.mouse.move(x, y, { steps: 4 });
   await page.mouse.up();
 }
+
+/** Where the handle of a slider is now, and where it is at another share of the line. */
+export async function handleOf(target: Locator) {
+  // The handle has an invisible input in it, which is what screen readers and tests find.
+  const line = await target.locator("xpath=ancestor::*[@data-slot='slider']").boundingBox();
+  const handle = await target.boundingBox();
+  if (!line || !handle) {
+    throw new Error("The slider isn't on the screen");
+  }
+  // It stays within the line, also at both ends.
+  const at = (share: number) => ({
+    x: line.x + handle.width / 2 + share * (line.width - handle.width),
+    y: line.y + line.height / 2,
+  });
+  return { now: { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, at };
+}
+
 /** Where a slider stands, from 0 to 100. */
 export const volumeOf = async (page: Page, name: string) =>
   Number(await slider(page, name).inputValue());

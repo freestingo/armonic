@@ -42,7 +42,8 @@ describe("the installation on a server", () => {
 
   it("is explained in the section that the app links to", () => {
     const [, section] =
-      readFileSync("src/components/songs.tsx", "utf8").match(/docs\/install\.md#([a-z-]+)"/) ?? [];
+      readFileSync("src/components/notices.tsx", "utf8").match(/docs\/install\.md#([a-z-]+)"/) ??
+      [];
     const headings = [...readFileSync("docs/install.md", "utf8").matchAll(/^## (.+)$/gm)];
     expect(headings.map(([, heading]) => heading?.toLowerCase().replaceAll(" ", "-"))).toContain(
       section,

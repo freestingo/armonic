@@ -15,6 +15,10 @@ minimumReleaseAgeExclude:
   - srvx@1.0.11 # needed by nitro@3.0.26122300
 minimumReleaseAgeExcludePrune: true
 
+# No package may run a program while it gets installed. pnpm stops at a new one that wants to.
+allowBuilds:
+  dprint: false # works without it too
+
 # Refuse a release that was published less securely than the ones before it.
 trustPolicy: no-downgrade
 

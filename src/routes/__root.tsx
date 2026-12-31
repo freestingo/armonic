@@ -1,8 +1,10 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { TooltipProvider } from "~/components/ui/tooltip";
 import styles from "~/styles.css?url";
 
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // The server only sends an empty frame, and the browser builds the page. If the page came
   // ready-made, its buttons would be visible for a moment before they react.
   ssr: false,
@@ -22,7 +24,7 @@ export const Route = createRootRoute({
     ],
   }),
   shellComponent: Document,
-  component: Outlet,
+  component: Page,
 });
 
 function Document({ children }: { children: ReactNode }) {
@@ -36,5 +38,17 @@ function Document({ children }: { children: ReactNode }) {
         <Scripts />
       </body>
     </html>
+  );
+}
+
+function Page() {
+  const { queryClient } = Route.useRouteContext();
+  return (
+    <QueryClientProvider client={queryClient}>
+      {/* Hints only show up if the mouse rests on something for so many milliseconds. */}
+      <TooltipProvider delay={600}>
+        <Outlet />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }

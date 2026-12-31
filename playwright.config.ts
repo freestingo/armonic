@@ -6,6 +6,7 @@ const LAPTOP = "**/laptop.spec.ts";
 const WEBKIT = "**/webkit.spec.ts";
 const SONGS = [
   "**/songs.spec.ts",
+  "**/components.spec.ts",
   "**/rename.spec.ts",
   "**/folder.spec.ts",
   "**/processing.spec.ts",

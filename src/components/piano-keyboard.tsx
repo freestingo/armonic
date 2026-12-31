@@ -81,6 +81,7 @@ export function PianoKeyboard({
           </span>
         ))}
       </div>
+      {/* biome-ignore lint/correctness/noRestrictedElements: shadcn has no piano */}
       <fieldset
         ref={ref}
         aria-label="Piano"
@@ -88,6 +89,7 @@ export function PianoKeyboard({
         className="keyboard relative h-[clamp(9rem,26vh,15rem)] touch-none select-none phone:h-[clamp(5rem,24dvh,8.5rem)]"
       >
         {KEYS.map((key) => (
+          // biome-ignore lint/correctness/noRestrictedElements: this is a key of the piano
           <button
             key={key.midi}
             type="button"
