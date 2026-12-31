@@ -113,8 +113,11 @@ END`);
     reconnectGitHub: () =>
       machine.run("docker update --restart always registry && docker start registry"),
 
-    /** Switches the machine off without warning. */
-    switchOff: () => docker(["stop", "--time", "0", name]),
+    /**
+     * Switches the machine off without warning. `docker stop` would give its Docker a moment to
+     * close, and a container that asks for something just then would write down an error.
+     */
+    switchOff: () => docker(["kill", name]),
 
     /** Switches it on again. Docker starts, and nobody does anything else. */
     async switchOn() {
