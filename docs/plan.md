@@ -106,7 +106,7 @@ PRs with nothing new to see, such as dependency updates, are approved on two thi
 
 The AI works on the owner's laptop or on Claude's cloud machines. All checks and tests run in the cloud. The laptop only skips the one in Safari's engine, which can't play sound on Windows. On the other hand, only the laptop reaches the owner's iPhone, real songs, server and worker. On the laptop, the AI has a GitHub identity of its own, a GitHub App with access to this repo only. In the cloud, it uses the owner's.
 
-GitHub insists on a PR, on passing checks and on the second AI's review. It doesn't ask for the owner's approval, because nobody can approve a PR in their own name. That only the owner merges is an agreement. `CLAUDE.md` says so, and on the laptop, the project's Claude settings also block the command.
+GitHub insists on a PR, on passing checks and on the second AI's review. It doesn't ask for the owner's approval, because nobody can approve a PR in their own name. That only the owner merges is an agreement, from [issue 27](https://github.com/freestingo/armonic/issues/27). `CLAUDE.md` says so. On the laptop and in single cloud sessions, the project's Claude settings also block the usual ways to merge. A Project doesn't read them, so there it rests on the instructions alone.
 
 ## Tests
 
@@ -120,7 +120,7 @@ GitHub insists on a PR, on passing checks and on the second AI's review. It does
 
 - Merged changes go live by themselves. A script on each machine looks for a new image every few minutes, so GitHub never needs access to the VPS or the laptop.
 - The image that ships is the one the tests ran against.
-- GitHub signs each image, and the signature says which workflow and branch it came from. The machines only install images from the checks on `main`. Otherwise a PR could publish one and put it live without the owner's approval, because every branch may upload images.
+- GitHub signs each image, and the signature says which workflow and branch it came from. The machines only install images from the checks on `main`. Otherwise a PR could publish one and put it live before it's merged, because every branch may upload images.
 - The script copies the database before each update. If the new version doesn't come up healthy, the previous image and database return and the app shows a notice.
 - The worker only updates between songs. It locks a file for the whole song, and the updater needs the same lock. GitHub only publishes a new version of it if something in `worker/` has changed.
 - The database is also copied to the audio folder every night, and copies are kept for 14 days.

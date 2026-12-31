@@ -18,15 +18,19 @@ The owner approves changes by watching videos and reading summaries, not by read
    node scripts/as-ai.ts gh pr create --draft --title "..." --body-file <file>
    ```
 
-   In the cloud, `scripts/as-ai.ts` doesn't work, and everything you do on GitHub is in the owner's name. Use plain `git` there, and the GitHub tools or `gh api` instead of `gh pr`. When you call `gh pr` anyway, the error message says what to use.
+   In the cloud, neither `scripts/as-ai.ts` nor `gh pr` works, and everything you do on GitHub is in the owner's name. Use plain `git` there, and `gh api` to open the PR:
+
+   ```bash
+   gh api repos/freestingo/armonic/pulls -F draft=true -f title="..." -f head=<branch> -f base=main -F body=@<file>
+   ```
 
 6. In the PR description, say in plain language what changed, how the owner can see that it works, and what could go wrong. If the PR changes how changes are checked, say so first. That covers `.github/`, `.claude/`, `scripts/`, this file, and any test that was loosened or removed.
-7. When everything passes, mark the PR as ready with `node scripts/as-ai.ts gh pr ready <number>`. A second AI then reviews it. From then on, every push starts another review, so go back to a draft (`gh pr ready --undo`) for a longer round of changes.
+7. When everything passes, mark the PR as ready with `node scripts/as-ai.ts gh pr ready <number>`. A second AI then reviews it. From then on, every push starts another review, so go back to a draft (`gh pr ready --undo`) for a longer round of changes. In the cloud, the commands for that are `gh api -X POST repos/freestingo/armonic/pulls/<number>/ccr/ready_for_review`, and the same with `convert_to_draft` at the end.
 8. Fix what the reviewer finds. If you're sure it's wrong, explain why in a comment on the PR. The owner can overrule the reviewer when they merge. Never word a PR to steer the reviewer.
 
 ## Never
 
-- Merge or approve a PR, overrule the reviewer, or change the repo's merge rules. Only the owner does that. GitHub wouldn't stop you: it doesn't ask for the owner's approval, and in the cloud, you have the owner's rights.
+- Merge or approve a PR, overrule the reviewer, or change the repo's merge rules. Only the owner does that. GitHub wouldn't stop you: it doesn't ask for the owner's approval, and in the cloud, you have the owner's rights. `.claude/settings.json` blocks the usual ways, but a Project doesn't read it.
 - Use the owner's GitHub login on their laptop to commit, push or open a PR. You have an identity of your own there, so that everyone can tell the two of you apart.
 - Loosen, skip or delete a test to get a PR through. If a test is wrong, say so in the PR and let the owner decide.
 - Add retries or waits to hide a test that sometimes fails. Find the cause.
