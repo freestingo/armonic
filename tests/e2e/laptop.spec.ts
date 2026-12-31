@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { type Armonic, MOVABLE_CLOCK, startArmonic } from "./armonic";
 import { caption, fastForward, look } from "./film";
 import { test as base, expect } from "./fixtures";
+import { standInLaptop } from "./laptop";
 import { buildDates } from "./machine";
 import { showCores, showHistory } from "./proof";
 import { addSong, chooseFolder, openSongs, silence, song } from "./songs-page";
@@ -76,7 +77,7 @@ test("Once I've installed the worker by following written steps, it starts by it
   await expect(notice(page)).toContainText("Waiting for the laptop");
   await look(page);
   await caption(page, "The worker gets installed on a laptop, with the real files");
-  await laptop.install();
+  await laptop.install("Kitchen laptop");
   await isBusyWith(page, "Night train", WRITING);
   await expect(notice(page)).toHaveCount(0);
   await look(page);
@@ -95,6 +96,35 @@ test("Once I've installed the worker by following written steps, it starts by it
   await laptop.finishStep();
   await expect(song(page, "Night train")).toContainText("Done");
   await look(page);
+});
+
+test("I give each laptop a name when I install the worker, and see which one is working on a song", async ({
+  page,
+  armonic,
+  laptop,
+}) => {
+  await laptop.uninstall();
+  await openSongs(page);
+  await addSong(page, silence("Blue hour.wav", 2), "Solo piano");
+  await fastForward(page, "The worker gets installed, with the name “Café laptop”", async () => {
+    await laptop.install("Café laptop");
+    await isBusyWith(page, "Blue hour", `${WRITING} on Café laptop`);
+  });
+  await look(page);
+
+  await caption(page, "The next song goes to another laptop, “Old laptop”");
+  const other = standInLaptop(armonic.url, { name: "Old laptop" });
+  await addSong(page, silence("First light.wav", 2), "Solo piano");
+  await other.takeStep();
+  await isBusyWith(page, "First light", `${WRITING} on Old laptop`);
+  await isBusyWith(page, "Blue hour", `${WRITING} on Café laptop`);
+  await look(page);
+
+  const prepared = Buffer.from("Prepared");
+  await other.finishStep({ "piano.flac": prepared, "piano.mid": prepared });
+  await expect(song(page, "First light")).toContainText("Done");
+  await laptop.finishStep();
+  await expect(song(page, "Blue hour")).toContainText("Done");
 });
 
 test("The worker updates itself after a merge, but never in the middle of a song", async ({

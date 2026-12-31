@@ -35,22 +35,25 @@ In B3, the other laptop asks for work every five seconds, so it can take a few s
 
 In B4, each laptop says how much longer it needs, and Armonic compares that. Until a step is done, each laptop's files have a folder of their own.
 
-In B5, Armonic knows the laptops that have been in touch since it started. After an update, it doesn't remember a laptop that is switched off. If no laptop has been in touch yet, it only says that it waits for the laptop.
+In B5, Armonic knows the laptops that have been in touch since it started, and within the last week. After an update, it doesn't remember a laptop that is switched off. If no laptop has been in touch yet, it only says that it waits for the laptop.
+
+In B6, a laptop whose worker was installed before that has no name yet. It goes on like that until its owner gives it one, as described in [the installation](../install-laptop.md#updates).
 
 G1 needs the real card, so no test on GitHub can show it. The same goes for the card's part of G2 and G3. The real laptop shows them, and every change to that part needs a new trial there.
 
 ## What the owner needs to do
 
-After the second PR, install the worker on the second laptop once, following written steps.
+1. Give the first laptop a name. That can wait until there's a second one.
+2. After the second PR, install the worker on the second laptop once, following written steps.
 
 ## Order of work
 
 | PR | Contents | Criteria |
 |---|---|---|
-| 1 | One Armonic, several laptops | B1 to B5, and the names in the app for B6 |
-| 2 | The worker uses a graphics card, and gets a name | B6, G1 to G5 |
+| 1 | One Armonic, several laptops | B1 to B6 |
+| 2 | The worker uses a graphics card | G1 to G5 |
 
-After the first PR, everything goes on as before, with one laptop. After the second one, both laptops download the worker once.
+After the first PR, everything goes on as before, with one laptop.
 
 ## Not in this stage
 

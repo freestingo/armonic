@@ -124,6 +124,17 @@ describe("a laptop", () => {
     expect(processing.laptops()).toMatchObject([{ status: "here" }]);
   });
 
+  it("is forgotten after a week without a word, because it may have another name by then", async () => {
+    await processing.nextStep(only, PROTOCOL);
+    const week = 7 * 24 * 60 * 60 * 1000;
+    vi.advanceTimersByTime(week - 1);
+    expect(processing.laptops()).toEqual([{ name: "", status: "away" }]);
+    vi.advanceTimersByTime(1);
+    expect(processing.laptops()).toEqual([]);
+    await processing.nextStep(only, PROTOCOL);
+    expect(processing.laptops()).toEqual([{ name: "", status: "here" }]);
+  });
+
   it("is on its song from the moment when it gets it", async () => {
     await addSong("first", 1);
     await processing.nextStep(only, PROTOCOL);

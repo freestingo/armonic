@@ -116,12 +116,17 @@ export async function startLaptop(armonic: string) {
       machine.release(version, { command: `${PREPARED}\n${command}`, signed }),
 
     /** Like in docs/install-laptop.md. Some editors on Windows end lines with two characters. */
-    async install() {
+    async install(name: string) {
       const address = new URL(armonic);
       address.hostname =
         process.platform === "linux"
           ? await machine.run("ip route | sed -n 's/^default via \\([^ ]*\\).*/\\1/p'")
           : "host.docker.internal";
+      const settings = [
+        `ARMONIC_URL=${address.origin}`,
+        `LAPTOP_KEY=${KEY}`,
+        `LAPTOP_NAME=${name}`,
+      ];
       await machine.run(`mkdir -p ${FOLDER}`);
       await machine.copy("deploy/laptop", FOLDER);
       await machine.run(`
@@ -130,9 +135,16 @@ export async function startLaptop(armonic: string) {
 services:
   updater:${machine.updaterSettings}
 END
-        printf 'ARMONIC_URL=%s\\r\\nLAPTOP_KEY=%s\\r\\n' '${address.origin}' '${KEY}' > .env
+        printf '%s\\r\\n' ${settings.map((line) => `'${line}'`).join(" ")} > .env
         docker compose up --detach updater`);
     },
+
+    /** Removes the worker if it's installed. Like in docs/install-laptop.md too. */
+    uninstall: () =>
+      machine.run(`
+        if [ -d ${FOLDER} ]; then
+          cd ${FOLDER} && docker compose down --volumes && rm -r ${FOLDER}
+        fi`),
 
     /** The step that the worker is busy with is over now. */
     finishStep: () => machine.run("docker exec worker-armonic touch /models/over"),

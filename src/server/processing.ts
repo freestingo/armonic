@@ -11,6 +11,8 @@ import { songs } from "./schema";
 export const PROTOCOL = 2;
 /** After this many milliseconds without a word from a laptop, it's asleep, off or offline. */
 const SILENCE = 30_000;
+/** After a week, nobody waits for it any more. It may also have got another name. */
+const GONE = 7 * 24 * 60 * 60 * 1000;
 
 /** The laptop that asks or tells something. */
 export type Sender = {
@@ -140,9 +142,10 @@ export class Processing {
     laptop.begun = song;
   }
 
-  /** All that have been in touch since Armonic started. */
+  /** All that have been in touch since Armonic started, and within the last week. */
   laptops(): Laptop[] {
-    return [...this.#laptops].map(([name, laptop]) => {
+    const known = [...this.#laptops].filter(([, { heardAt }]) => Date.now() - heardAt < GONE);
+    return known.map(([name, laptop]) => {
       const status = statusOf(laptop);
       if (status !== "here" || !laptop.working) {
         return { name, status };

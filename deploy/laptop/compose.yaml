@@ -16,6 +16,7 @@ services:
       OMP_NUM_THREADS: ${CORES:-3}
       ARMONIC_URL: ${ARMONIC_URL:?write it into the file .env}
       LAPTOP_KEY: ${LAPTOP_KEY:?write it into the file .env}
+      LAPTOP_NAME: ${LAPTOP_NAME:?write it into the file .env}
     volumes:
       # The worker downloads the model that isolates the piano into this place, unless it's there.
       - ${MODELS_FOLDER:-models}:/models

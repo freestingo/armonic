@@ -56,6 +56,7 @@ flowchart LR
 - The worker asks the server for work and identifies itself with a secret token. The server never connects to the worker.
 - Each step is saved when it finishes. If the worker restarts, only the current step is repeated.
 - Several laptops can have a worker. While one with a graphics card is ready, the others only finish songs that they have begun. Laptops that are equally fast share the songs.
+- Armonic tells laptops apart by their names, which the owner chooses during the installation. After a week without a word, it forgets a laptop.
 - After half a minute without a word, a laptop counts as away, and another one starts the current step again. If the first one comes back, the one that will be done first goes on.
 - Until a step is done, each laptop's results wait in a folder of their own. That's why they never get mixed up.
 - When no laptop can work, the job pauses and carries on afterwards. The app says which laptop it is waiting for, and why.

@@ -31,7 +31,8 @@ export async function startWorker(armonic: string) {
   const changes = join(folder, "changes.yaml");
   writeFileSync(changes, JSON.stringify({ services: { worker } }));
   const files = ["--file", "deploy/laptop/compose.yaml", "--file", changes];
-  const env = { ...process.env, ARMONIC_URL: address, LAPTOP_KEY: KEY, MODELS_FOLDER: MODELS };
+  const settings = { ARMONIC_URL: address, LAPTOP_KEY: KEY, LAPTOP_NAME: "Test laptop" };
+  const env = { ...process.env, ...settings, MODELS_FOLDER: MODELS };
   const compose = (...args: string[]) =>
     promisify(execFile)("docker", ["compose", "--project-name", name, ...files, ...args], { env });
 

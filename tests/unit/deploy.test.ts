@@ -114,7 +114,7 @@ describe("the installation on a laptop", () => {
   it("has a guide that explains every setting and downloads every file", () => {
     const settings = [...laptop.matchAll(/\$\{(\w+)/g)].map(([, name]) => name ?? "");
     expect([...new Set(settings)].sort()).toEqual([
-      ...["ARMONIC_URL", "CORES", "LAPTOP_KEY", "MODELS_FOLDER"],
+      ...["ARMONIC_URL", "CORES", "LAPTOP_KEY", "LAPTOP_NAME", "MODELS_FOLDER"],
     ]);
     expect(settings.filter((name) => !guide.includes(name))).toEqual([]);
     for (const file of ["compose.yaml", "update.sh"]) {
