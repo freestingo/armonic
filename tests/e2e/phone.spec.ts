@@ -399,7 +399,7 @@ test.describe("upright", () => {
     armonic,
   }) => {
     test.setTimeout(120_000);
-    const laptop = standInLaptop(armonic.url);
+    const laptop = standInLaptop(armonic.url, { name: "The old laptop in the kitchen" });
     await openSongs(page);
     // Safari itself keeps a page away from the notch, unless the page asks for the whole screen.
     const viewport = page.locator("meta[name=viewport]");
@@ -424,11 +424,19 @@ test.describe("upright", () => {
     await expect(song(page, "A name that")).toContainText("Failed");
     await addSong(page, prelude("ogg"), "A mix");
     await laptop.takeStep();
+    await laptop.report(0.5, 25 * 60);
+    const finished = song(page, "Prelude (OGG)");
+    await expect(finished).toContainText("in the kitchen");
+    await expect(finished).toContainText("about 25 minutes left");
+    await bothWays(page, async () => {
+      // There's still enough of it to see how far the laptop is.
+      const { width } = await boxOf(finished.getByRole("progressbar"));
+      expect(width).toBeGreaterThan(100);
+    });
     const recording = readFileSync(prelude("flac"));
     await laptop.finishStep({ "backing.flac": recording, "piano.flac": recording });
     await laptop.takeStep();
     await laptop.finishStep({ "piano.mid": readFileSync("tests/songs/prelude.mid") });
-    const finished = song(page, "Prelude (OGG)");
     await expect(finished).toContainText("Done");
     await expect(dialog).toHaveCount(0);
     await finished.getByRole("button", { name: "Listen" }).tap();

@@ -19,7 +19,7 @@ import { uploads } from "~/songs/uploads";
 /** The list of songs, with everything for adding and deleting them. */
 export function Songs() {
   const queryClient = useQueryClient();
-  const { songs, folder, laptop } = useSuspenseQuery(libraryQuery).data;
+  const { songs, folder, laptops } = useSuspenseQuery(libraryQuery).data;
   const running = useSyncExternalStore(uploads.subscribe, uploads.all);
   useEffect(() => {
     uploads.onArrival = () => queryClient.invalidateQueries({ queryKey: libraryQuery.queryKey });
@@ -38,7 +38,7 @@ export function Songs() {
       </div>
       <FolderNotice folder={folder} />
       {songs.some((song) => song.stage !== "done" && !song.problem) && (
-        <LaptopNotice laptop={laptop} />
+        <LaptopNotice laptops={laptops} />
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
         {running.length > 0 && (
@@ -53,7 +53,7 @@ export function Songs() {
         ) : (
           <ItemGroup aria-label="Songs" className="gap-2">
             {songs.map((song) => (
-              <SongRow key={song.id} song={song} laptop={laptop} />
+              <SongRow key={song.id} song={song} laptops={laptops} />
             ))}
           </ItemGroup>
         )}

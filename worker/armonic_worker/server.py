@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO, TypedDict, Unpack
+from urllib.parse import quote
 
 import requests
 
@@ -30,9 +31,10 @@ class _What(TypedDict, total=False):
 
 
 class Server:
-    def __init__(self, address: str, key: str, pause: float = 1) -> None:
+    def __init__(self, address: str, key: str, name: str = "", pause: float = 1) -> None:
         self._address = f"{address.rstrip('/')}/api/laptop"
-        self._headers = {"Authorization": f"Bearer {key}"}
+        # A header only has room for plain letters, so the others in the name become numbers.
+        self._headers = {"Authorization": f"Bearer {key}", "laptop-name": quote(name)}
         self._pause = pause
 
     def next_step(self) -> dict | None:

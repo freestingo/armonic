@@ -19,11 +19,11 @@ test("Tour of the main features", async ({ page, armonic, sound }) => {
   await expect(page.locator("[data-slot=dialog-overlay]")).toHaveCount(0);
   await look(page);
 
-  const worker = standInLaptop(armonic.url);
+  const worker = standInLaptop(armonic.url, { name: "Fast laptop", hasCard: true });
   const recording = readFileSync(prelude("flac"));
   await worker.takeStep();
   await worker.report(0.6, 9 * 60);
-  await expect(song(page, "Prelude (MP3)")).toContainText("Isolating the piano");
+  await expect(song(page, "Prelude (MP3)")).toContainText("Isolating the piano on Fast laptop");
   await look(page);
   await worker.finishStep({ "backing.flac": recording, "piano.flac": recording });
   await worker.takeStep();

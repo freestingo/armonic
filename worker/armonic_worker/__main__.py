@@ -88,7 +88,7 @@ def main() -> None:
     address, key = os.environ.get("ARMONIC_URL"), os.environ.get("LAPTOP_KEY")
     if not address or not key:
         sys.exit("ARMONIC_URL has to be the address of Armonic, and LAPTOP_KEY its key.")
-    server = Server(address, key)
+    server = Server(address, key, os.environ.get("LAPTOP_NAME", ""))
     print(f"Looking for Armonic at {address}", flush=True)
     STARTED.touch()
     step = server.next_step()

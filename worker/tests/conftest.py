@@ -19,6 +19,7 @@ class FakeArmonic:
         self.answers: dict[str, deque] = defaultdict(deque)
         self.always: dict[str, tuple] = {}
         self.keys: set[str | None] = set()
+        self.names: set[str | None] = set()
         armonic = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -27,6 +28,7 @@ class FakeArmonic:
                 request = f"{self.command} {self.path.removeprefix('/api/laptop/')}"
                 armonic.asked.append((request, self.rfile.read(size)))
                 armonic.keys.add(self.headers.get("authorization"))
+                armonic.names.add(self.headers.get("laptop-name"))
                 prepared = armonic.answers[request]
                 status, body = (
                     prepared.popleft() if prepared else armonic.always.get(request, (204, b""))

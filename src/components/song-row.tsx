@@ -28,8 +28,8 @@ import { type Status, statusOf } from "~/songs/status";
 type Working = Extract<Status, { kind: "working" }>;
 
 /** A song in the list, with everything that one can do with it. */
-export function SongRow({ song, laptop }: { song: Song; laptop: Laptop }) {
-  const status = statusOf(song, laptop);
+export function SongRow({ song, laptops }: { song: Song; laptops: Laptop[] }) {
+  const status = statusOf(song, laptops);
   const [listening, setListening] = useState(false);
   return (
     <Item variant="outline" role="listitem">
@@ -87,18 +87,24 @@ function StatusBadge({ kind }: { kind: Status["kind"] }) {
   }
 }
 
-/** What the laptop is doing with the song right now, and how long it still takes. */
+/** What a laptop is doing with the song right now, and how long it still takes. */
 function Working({ status, title }: { status: Working; title: string }) {
-  const { doing, share, timeLeft } = status;
+  const { doing, laptop, share, timeLeft } = status;
   return (
-    <div className="flex items-center gap-3">
-      <span>{doing}</span>
-      <Progress
-        value={Math.round(share * 100)}
-        aria-label={`${doing} of ${title}`}
-        className="max-w-48 flex-1"
-      />
-      {timeLeft && <span className="text-muted-foreground">{timeLeft}</span>}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="wrap-anywhere">
+        {doing}
+        {laptop && ` on ${laptop}`}
+      </span>
+      {/* If there isn't enough room next to the laptop's name, this gets a line of its own. */}
+      <div className="flex min-w-60 flex-1 items-center gap-3">
+        <Progress
+          value={Math.round(share * 100)}
+          aria-label={`${doing} of ${title}`}
+          className="max-w-48 flex-1"
+        />
+        {timeLeft && <span className="text-muted-foreground">{timeLeft}</span>}
+      </div>
     </div>
   );
 }

@@ -31,7 +31,7 @@ flowchart LR
     W["Web app"] --- D[("SQLite database")]
     W --- F[("Audio folder")]
   end
-  subgraph Laptop
+  subgraph Laptops["One or more laptops"]
     K["Worker"]
   end
   K -- "asks for jobs, sends results" --> W
@@ -42,7 +42,7 @@ flowchart LR
 | Web app and server | VPS, in Docker with a Tailscale sidecar | TanStack Start (client-rendered) and Query, Nitro, React, TypeScript, Tailwind, shadcn/ui |
 | Database | The VPS's own disk, because SQLite is unreliable on network drives | SQLite through Drizzle |
 | Audio folder | A folder that the owner chooses in the app, such as one on a network drive. The installation says which part of the server Armonic may use | Originals as uploaded, stems as FLAC |
-| Worker | The owner's laptop, in Docker. It uses the laptop's own Tailscale | Python, `audio-separator`, Transkun |
+| Worker | The owner's laptops, in Docker. It uses each laptop's own Tailscale | Python, `audio-separator`, Transkun |
 
 ### What happens to a song
 
@@ -55,7 +55,11 @@ flowchart LR
 
 - The worker asks the server for work and identifies itself with a secret token. The server never connects to the worker.
 - Each step is saved when it finishes. If the worker restarts, only the current step is repeated.
-- When the laptop sleeps, the job pauses and carries on afterwards. The app says when it is waiting for the worker.
+- Several laptops can have a worker. While one with a graphics card is ready, the others only finish songs that they have begun. Laptops that are equally fast share the songs.
+- Armonic tells laptops apart by their names, which the owner chooses during the installation. After a week without a word, it forgets a laptop.
+- After half a minute without a word, a laptop counts as away, and another one starts the current step again. If the first one comes back, the one that will be done first goes on.
+- Until a step is done, each laptop's results wait in a folder of their own. That's why they never get mixed up.
+- When no laptop can work, the job pauses and carries on afterwards. The app says which laptop it is waiting for, and why.
 - A failed job shows the reason and can be retried.
 - If the app and the worker have versions that don't match, jobs wait and the app says why.
 
@@ -151,12 +155,15 @@ The owner set these on 29 December 2026.
 | 2. Upload to MIDI | Upload and delete songs, let the laptop process them, download the backing track, piano and MIDI |
 | 3. Study view | Falling notes, overview strip, pedal, original and MIDI together, speed, looping, volume sliders |
 | 4. Finishing touches | Renaming songs, and studying them on a phone: its layout, touch and sound |
+| 5. Two laptops | A second laptop with a graphics card does the songs in a seventh of the time, and the first one steps in when it can't |
 
 ## Decisions
 
 | Decision | Instead of | Main reason |
 |---|---|---|
 | Models run on the laptop, the app on the VPS | Everything on the VPS, or a rented GPU | The VPS is too small, and audio stays on the owner's machines |
+| The laptop with a graphics card does the songs, and the other one only steps in | Both of them always working | One slow song takes as long as seven fast ones, so the other one would hardly ever save time |
+| Of two laptops with the same song, the one that will be done first goes on | The one that has it now | The song is done as early as possible, whoever was away |
 | RoFormer for separation | Demucs | Far better piano in the listening test |
 | Our own loop around the separation model | The ready-made one of `audio-separator` | Both parts add up exactly, it needs far less memory, and it can say how far it is |
 | MuScriptor left out | Using it for transcription | It has no velocity or pedal, and its weights are non-commercial |

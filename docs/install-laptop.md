@@ -2,13 +2,15 @@
 
 The worker isolates the piano of your songs and writes down their notes. It doesn't have to run all the time. While the laptop is off or asleep, songs wait.
 
+You can install it on more than one laptop. When one of them drops out, another one takes over.
+
 You need:
 
 - Armonic on [a server](install.md)
 - a laptop or another computer with four processor cores from Intel or AMD, 16 GB of memory and 5 GB of free space
 - [Docker Desktop](https://docs.docker.com/desktop/) and [Tailscale](https://tailscale.com/download) on it
 
-The commands are for PowerShell on Windows. On Linux, write `curl` instead of `curl.exe`, and use any editor for step 3.
+The commands are for PowerShell on Windows. On Linux, write `curl` instead of `curl.exe`, and make the file `.env` with any editor.
 
 ## Steps
 
@@ -39,7 +41,9 @@ The commands are for PowerShell on Windows. On Linux, write `curl` instead of `c
 
    Back on the laptop, open the file with `notepad .env` and add that line at the end. Keep it private, because whoever has it can fetch your songs.
 
-5. Start it:
+5. Give the laptop a name. Add one more line to the same file, such as `LAPTOP_NAME=Kitchen laptop`, and save it. Armonic then shows which laptop is working on a song. **Every laptop needs a name of its own,** because Armonic tells them apart by it.
+
+6. Start it:
 
    ```powershell
    docker compose up --detach updater
@@ -65,6 +69,7 @@ They are in the file `.env`. After a change, run `docker compose up --detach`. I
 |---|---|
 | `ARMONIC_URL` | The address of Armonic |
 | `LAPTOP_KEY` | The key from the server |
+| `LAPTOP_NAME` | What Armonic calls this laptop. No other one may have the same name. After a change, Armonic can mention the old name for up to a week when it waits for a laptop. |
 | `CORES` | How many processor cores the worker may use. Without this line, it's three. Choose one less than your computer has. |
 | `MODELS_FOLDER` | A folder on this computer for the model that isolates the piano, such as `C:\Users\you\models`. Without this line, Docker keeps it. If you have a copy of the model, put its two files into a folder called `bs-roformer-sw` in there, and nothing gets downloaded. |
 
@@ -79,7 +84,7 @@ The updater looks for a new version every two minutes. It only accepts versions 
 
 If you don't want to wait for the end of a song, run `docker restart worker-armonic`. The new version then takes over, and the current step starts over.
 
-The updater replaces the worker, but not the two files from step 2. When they change, download them again and run `docker compose up --detach`.
+The updater replaces the worker, but not the two files from step 2. When they change, download them again and run `docker compose up --detach`. If it says that a setting is missing, add it to the file `.env`. They are all in the table above.
 
 ## Remove it
 

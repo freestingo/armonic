@@ -18,6 +18,19 @@ def test_it_asks_for_work_with_its_key_and_its_language(armonic, server):
     assert armonic.keys == {"Bearer secret"}
 
 
+def test_it_says_the_name_of_its_laptop_every_time(armonic, tmp_path):
+    (tmp_path / "piano.flac").write_bytes(b"piano")
+    server = Server(armonic.address, "secret", "Café, 1st floor: 50% off/on")
+    server.next_step()
+    server.download("abc", "original.mp3", tmp_path)
+    server.upload("abc", tmp_path / "piano.flac")
+    server.report("abc", 0.5, 60)
+    server.finish("abc", "separate")
+    server.fail("abc", "It's too long.")
+    assert len(armonic.asked) == 6
+    assert armonic.names == {"Caf%C3%A9%2C%201st%20floor%3A%2050%25%20off/on"}
+
+
 @pytest.mark.parametrize(
     "answer",
     [
