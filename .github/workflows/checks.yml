@@ -209,7 +209,7 @@ jobs:
           docker system df
           df --human-readable / /mnt
           while :; do df --output=avail --block-size=1M / | tail -n 1; sleep 1; done > /tmp/space &
-          time docker save "$WORKER_IMAGE" | zstd --threads=0 --quiet --output image.tar
+          time docker save "$WORKER_IMAGE" | zstd --threads=0 --quiet -o image.tar
           kill %1
           echo "At least $(sort --numeric-sort /tmp/space | head -n 1) MB were free all the time"
           ls -l image.tar
@@ -226,7 +226,7 @@ jobs:
       - name: Pack the tested worker
         if: steps.worker.outputs.changed == 'true'
         shell: bash # This one also notices if the first command fails.
-        run: docker save "$WORKER_IMAGE" | zstd --threads=0 --output image.tar
+        run: docker save "$WORKER_IMAGE" | zstd --threads=0 -o image.tar
       - name: Keep the tested worker
         if: steps.worker.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

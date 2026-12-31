@@ -6,7 +6,7 @@ WORKDIR /worker
 # `cpu`, or `nvidia` for laptops with a graphics card, which takes several gigabytes more.
 ARG PYTORCH=cpu
 # They only exist during this step, so that the image itself can begin with these packages. A copy
-# of them would need too much space on GitHub's machines.
+# of them would take minutes, and several gigabytes more.
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
   --mount=source=pyproject.toml,target=pyproject.toml \
   --mount=source=uv.lock,target=uv.lock \
