@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync,
   mkdirSync,
@@ -73,14 +73,26 @@ describe("All UI elements except for the non-framework dependent piano engine mu
   });
 });
 
+/**
+ * Every agent follows the skill, so nobody may change it here. This is the checksum that git has for
+ * its folder in shadcn's own repo, at the commit in skills-lock.json. After an update, ask shadcn:
+ * gh api "repos/shadcn-ui/ui/git/trees/<commit>:skills/shadcn" --jq .sha
+ */
+const PUBLISHED = {
+  commit: "00d00f6a6c64c5854dcfa5be1351d9f00c57383c",
+  folder: "b43c780b77afe0c72eb7579295d52f388be29b88",
+};
+
 describe("The project is set up with the shadcn skill for agents", () => {
-  it("has it where agents look for it, as it comes from shadcn", () => {
+  it("has it where agents look for it", () => {
     expect(read(".claude/skills/shadcn/SKILL.md")).toMatch(/^---\nname: shadcn\n/);
-    const { skills } = JSON.parse(read("skills-lock.json"));
-    expect(skills.shadcn).toMatchObject({
-      source: "shadcn-ui/ui",
-      commit: expect.stringMatching(/^[0-9a-f]{40}$/),
-    });
+  });
+
+  it("has every file of it exactly as shadcn published it", () => {
+    const { source, commit } = JSON.parse(read("skills-lock.json")).skills.shadcn;
+    const ask = ["write-tree", "--prefix=.claude/skills/shadcn/"];
+    const folder = execFileSync("git", ask, { encoding: "utf8" }).trim();
+    expect({ source, commit, folder }).toEqual({ source: "shadcn-ui/ui", ...PUBLISHED });
   });
 
   it("has what the skill reads before it says anything", () => {
