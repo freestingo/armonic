@@ -100,11 +100,13 @@ Accuracy matters more than speed. Processing may take hours.
 3. **Build.** The AI writes the feature and opens a PR.
 4. **Clean run.** GitHub runs every test on a fresh machine and records the new ones, with sound and a title card for each criterion. Every push replaces the video.
 5. **Second opinion.** A separate AI session that didn't write the code reviews the PR when it is ready, and again after fixes. It checks the code, whether the tests really prove the criteria, and whether any existing test was weakened. Serious findings block the merge, unless the owner overrules them.
-6. **Approval.** The owner compares the video with the criteria, then merges.
+6. **Approval.** The owner reads the second AI's report, compares the video with the criteria if there's something new to see, and merges.
 
 PRs with nothing new to see, such as dependency updates, are approved on two things: a tour video of the main features, up to a minute long and recorded on every PR, and a plain-language summary from the reviewing AI.
 
-The AI works under its own GitHub identity, a GitHub App with access to this repo only. The repo requires the owner's approval, and a new push cancels it. The owner is the code owner of every file, because GitHub would otherwise also count an approval from the AI's app. The merge command is also blocked in the project's Claude settings.
+The AI works on the owner's laptop or on Claude's cloud machines. All checks and tests run on both. Only the laptop reaches the owner's iPhone, real songs, server and worker. On the laptop, the AI has a GitHub identity of its own, a GitHub App with access to this repo only. In the cloud, it uses the owner's.
+
+GitHub insists on a PR, on passing checks and on the second AI's review. It doesn't ask for the owner's approval, because nobody can approve a PR in their own name. That only the owner merges is an agreement. `CLAUDE.md` says so, and on the laptop, the project's Claude settings also block the command.
 
 ## Tests
 
@@ -173,7 +175,8 @@ The owner set these on 29 December 2026.
 | Automatic updates | Updating by hand | No chores, and both machines stay in step |
 | Our own update script | A ready-made updater | It has to copy the database first and bring it back with the old version |
 | The worker uses the laptop's own Tailscale | A Tailscale container next to it, like on the server | Containers in Docker Desktop reach the tailnet anyway, and there's less to install |
-| A separate identity for the AI | An agreement not to merge | Merging puts changes live, so GitHub should enforce approval |
+| Development in the cloud too | Only on the laptop | It goes on while the laptop sleeps, and tasks don't slow each other down |
+| An agreement that only the owner merges | GitHub asking for the owner's approval, as it did at first | In the cloud, the AI works in the owner's name, and nobody can approve their own PR. The tests and the second AI still have to pass |
 | Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |
 | Our own player for recordings | The browser's ready-made one | It has to stay in step with the MIDI piano, and change the speed later |
 | Only the core of the library that changes the speed | Its ready-made player | It has to follow the notes, and a passage has to repeat without a gap |

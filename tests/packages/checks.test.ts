@@ -39,7 +39,7 @@ const NOT_CODE = [
   /\.md$/,
   /\.(flac|m4a|mid|mp3|mp4|ogg|png|wav)$/,
   /\.lock$/,
-  /(^|\/)(LICENSE|CODEOWNERS|\.dockerignore|\.editorconfig|\.gitattributes|\.gitignore|\.node-version|\.npmrc)$/,
+  /(^|\/)(LICENSE|\.dockerignore|\.editorconfig|\.gitattributes|\.gitignore|\.node-version|\.npmrc)$/,
 ];
 
 describe("All code must be automatically statically formatted, linted and checked", () => {

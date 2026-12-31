@@ -153,9 +153,15 @@ END
     async coresUsed(seconds: number) {
       const counted = await machine.run(`
         id=$(docker inspect --format '{{.Id}}' worker-armonic)
-        work=$(find /sys/fs/cgroup -path "*$id*" -name cpu.stat | head -n 1)
-        for second in $(seq 0 ${seconds}); do
-          echo "$(cut -d ' ' -f 1 /proc/uptime) $(sed -n 's/^usage_usec //p' "$work")"
+        find_file() { find /sys/fs/cgroup -path "*$id*" -name "$1" | head -n 1; }
+        # Claude's cloud machines have the first version of Linux's cgroups, which counts in
+        # nanoseconds. GitHub's machines and Docker Desktop have the second one.
+        first=$(find_file cpuacct.usage) second=$(find_file cpu.stat)
+        work() {
+          if [ -n "$first" ]; then echo $(($(cat "$first") / 1000)); else sed -n 's/^usage_usec //p' "$second"; fi
+        }
+        for moment in $(seq 0 ${seconds}); do
+          echo "$(cut -d ' ' -f 1 /proc/uptime) $(work)"
           sleep 1
         done`);
       const moments = counted.split("\n").map((line) => {
