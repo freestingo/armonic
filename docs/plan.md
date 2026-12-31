@@ -104,7 +104,7 @@ Accuracy matters more than speed. Processing may take hours.
 
 PRs with nothing new to see, such as dependency updates, are approved on two things: a tour video of the main features, up to a minute long and recorded on every PR, and a plain-language summary from the reviewing AI.
 
-The AI works on the owner's laptop or on Claude's cloud machines. All checks and tests run on both. Only the laptop reaches the owner's iPhone, real songs, server and worker. On the laptop, the AI has a GitHub identity of its own, a GitHub App with access to this repo only. In the cloud, it uses the owner's.
+The AI works on the owner's laptop or on Claude's cloud machines. All checks and tests run in the cloud. The laptop only skips the one in Safari's engine, which can't play sound on Windows. On the other hand, only the laptop reaches the owner's iPhone, real songs, server and worker. On the laptop, the AI has a GitHub identity of its own, a GitHub App with access to this repo only. In the cloud, it uses the owner's.
 
 GitHub insists on a PR, on passing checks and on the second AI's review. It doesn't ask for the owner's approval, because nobody can approve a PR in their own name. That only the owner merges is an agreement. `CLAUDE.md` says so, and on the laptop, the project's Claude settings also block the command.
 
