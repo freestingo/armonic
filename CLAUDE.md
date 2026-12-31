@@ -10,7 +10,7 @@ The owner approves changes by watching videos and reading summaries, not by read
 2. Turn each criterion into one end-to-end test with the criterion's own wording as its title. Run it and see it fail before you build the feature.
 3. Work on a branch, never on `main`.
 4. Before you push, run `pnpm check`, `pnpm image` and `pnpm test:e2e`. If the change touches the worker or how the app talks to it, also run `pnpm check:worker`, `pnpm image:worker`, `pnpm test:models` and `pnpm test:laptop`.
-5. Commit, push and open the PR under the AI's own identity, as a draft:
+5. Commit, push and open the PR as a draft. On the owner's laptop, do it under the AI's own identity:
 
    ```bash
    node scripts/as-ai.ts git commit -m "..."
@@ -18,14 +18,20 @@ The owner approves changes by watching videos and reading summaries, not by read
    node scripts/as-ai.ts gh pr create --draft --title "..." --body-file <file>
    ```
 
+   In the cloud, neither `scripts/as-ai.ts` nor `gh pr` works, and everything you do on GitHub is in the owner's name. Use plain `git` there, and `gh api` to open the PR:
+
+   ```bash
+   gh api repos/freestingo/armonic/pulls -F draft=true -f title="..." -f head=<branch> -f base=main -F body=@<file>
+   ```
+
 6. In the PR description, say in plain language what changed, how the owner can see that it works, and what could go wrong. If the PR changes how changes are checked, say so first. That covers `.github/`, `.claude/`, `scripts/`, this file, and any test that was loosened or removed.
-7. When everything passes, mark the PR as ready with `node scripts/as-ai.ts gh pr ready <number>`. A second AI then reviews it. From then on, every push starts another review, so go back to a draft (`gh pr ready --undo`) for a longer round of changes.
+7. When everything passes, mark the PR as ready with `node scripts/as-ai.ts gh pr ready <number>`. A second AI then reviews it. From then on, every push starts another review, so go back to a draft (`gh pr ready --undo`) for a longer round of changes. In the cloud, the commands for that are `gh api -X POST repos/freestingo/armonic/pulls/<number>/ccr/ready_for_review`, and the same with `convert_to_draft` at the end.
 8. Fix what the reviewer finds. If you're sure it's wrong, explain why in a comment on the PR. The owner can overrule the reviewer when they merge. Never word a PR to steer the reviewer.
 
 ## Never
 
-- Merge or approve a PR, or change the repo's merge rules. Only the owner does that.
-- Use the owner's GitHub login to open, approve or merge a PR. GitHub can't tell the two of you apart when you do.
+- Merge or approve a PR, overrule the reviewer, or change the repo's merge rules. Only the owner does that. GitHub wouldn't stop you: it doesn't ask for the owner's approval, and in the cloud, you have the owner's rights. `.claude/settings.json` blocks the usual ways, but a Project doesn't read it.
+- Use the owner's GitHub login on their laptop to commit, push or open a PR. You have an identity of your own there, so that everyone can tell the two of you apart.
 - Loosen, skip or delete a test to get a PR through. If a test is wrong, say so in the PR and let the owner decide.
 - Add retries or waits to hide a test that sometimes fails. Find the cause.
 - Put secrets, copyrighted music or the RoFormer weights in the repo, the tests, the videos or a Docker image. Everything here is public.
@@ -33,8 +39,9 @@ The owner approves changes by watching videos and reading summaries, not by read
 
 ## Good to know
 
+- **In the cloud, start with `bash scripts/cloud/prepare.sh`.** It takes about a minute, and gets the right Node, the test browsers and a running Docker. All checks and tests work there after that. The owner's iPhone, real songs, server and installed worker can only be reached from their laptop, so say so if a task needs them.
 - **Tools check all code, so that nobody has to.** `pnpm check` formats nothing, but fails if something isn't formatted, has a warning or a wrong type. `pnpm fix:style`, `pnpm fix:shell` and `pnpm fix:worker` repair what they can, and a commit formats the TypeScript, styles and settings in it. A new kind of file needs a formatter and a linter too. `tests/packages/checks.test.ts` notices if it has none.
-- **Scripts are TypeScript too,** and Node runs them as they are: `node scripts/film.ts`. When one of them imports another file, it needs the whole file name, with its ending.
+- **Scripts are TypeScript too,** and Node runs them as they are: `node scripts/film.ts`. When one of them imports another file, it needs the whole file name, with its ending. Only `scripts/cloud/` is in Bash, because the right Node isn't there yet when it runs.
 - **Don't build what's already there.** Look for it in the browser, in Node and in the packages that Armonic has, and then for a package that fits. A layer that only passes something on isn't needed either. If Armonic has to build something itself, the code or `docs/plan.md` says why.
 - **Everything on the screen comes from shadcn, except for the piano.** Load the `shadcn` skill before you change anything that people see. It knows the components, and how they go together. `npx shadcn@latest add <name>` gets one that isn't in `src/components/ui/` yet. `pnpm check` fails if a button, a slider, a text field or a dialog is made by hand. The keys, the falling notes and the strip draw themselves, because they belong to the piano.
 - **The files in `src/components/ui/` are shadcn's, with three changes of our own.** Whatever a finger uses is large enough on a phone (`phone:`). A slider also reacts right next to its line (`h-5`). And whatever pops up never makes the page larger (`positionMethod="fixed"`). Keep them when you update one. `npx shadcn@latest add <name> --diff <name>.tsx` shows what's different. Never run `init` or `apply`, because they replace the colours in `src/styles.css`. `src/shadcn.css` is shadcn's own, and only gets replaced as a whole.

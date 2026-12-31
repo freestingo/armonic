@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 
 newest=${UPDATES_FROM:-ghcr.io/freestingo/armonic-worker:latest}
 # GitHub only gives this signature to checks.yml on the main branch. Nothing else gets
-# installed, so nothing reaches this laptop without the owner's approval.
+# installed, so nothing reaches this laptop before it's merged.
 signed_by=${SIGNED_BY:-"--certificate-identity https://github.com/freestingo/armonic/.github/workflows/checks.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com"}
 cosign=ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769
 # compose.yaml starts the worker from the image with the first name.

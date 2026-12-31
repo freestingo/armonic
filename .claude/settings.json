@@ -5,17 +5,23 @@
       "Bash(*gh pr merge*)",
       "Bash(*gh pr review*--approve*)",
       "Bash(*gh pr review* -a*)",
-      "Bash(*gh api*/pulls/*/merge*)",
-      "Bash(*gh api*/pulls/*/reviews*)",
+      "Bash(*/pulls/*/merge*)",
+      "Bash(*/pulls/*/reviews*)",
+      "Bash(*/auto_merge*)",
       "Bash(*mergePullRequest*)",
+      "Bash(*AutoMerge*)",
       "Bash(*addPullRequestReview*)",
       "PowerShell(*gh pr merge*)",
       "PowerShell(*gh pr review*--approve*)",
       "PowerShell(*gh pr review* -a*)",
-      "PowerShell(*gh api*/pulls/*/merge*)",
-      "PowerShell(*gh api*/pulls/*/reviews*)",
+      "PowerShell(*/pulls/*/merge*)",
+      "PowerShell(*/pulls/*/reviews*)",
+      "PowerShell(*/auto_merge*)",
       "PowerShell(*mergePullRequest*)",
-      "PowerShell(*addPullRequestReview*)"
+      "PowerShell(*AutoMerge*)",
+      "PowerShell(*addPullRequestReview*)",
+      "mcp__*merge*",
+      "mcp__*pull_request_review*"
     ]
   }
 }

@@ -36,6 +36,8 @@ Each line becomes one end-to-end test and one title card in the video. Lines mar
 | F9 | I can open Armonic on my laptop and phone through Tailscale, and it doesn't answer on the VPS's public address. | Both devices, plus a request from outside |
 | F10 | Installing a package version that is less than a week old fails, unless that exact version is listed as an exception with a reason. | A test in the checks |
 
+F5 was true at first. On 30 December 2026, the owner decided that it's enough to read the second AI's report before merging. That's in [issue 27](https://github.com/freestingo/armonic/issues/27), and [the plan](../plan.md#how-a-change-gets-made) says how it works now.
+
 ## What the owner needs to do
 
 1. Approve or change the criteria above.

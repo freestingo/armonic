@@ -44,7 +44,7 @@ The first time, `pnpm test:models` downloads one of the models (700 MB) to `~/.a
 
 ## How it's made
 
-An AI writes the code, and a person approves every change. Each feature starts as a list of plain sentences that say what it should do. Every sentence becomes a test, and nothing is merged until all tests pass and the owner has seen that it works.
+An AI writes the code, and a person decides what gets merged. Each feature starts as a list of plain sentences that say what it should do. Every sentence becomes a test, and nothing is merged until all tests pass and the owner has seen that it works.
 
 ## Licence
 
