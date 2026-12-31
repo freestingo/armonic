@@ -155,6 +155,7 @@ test("If a laptop drops out in the middle of a song, the other one takes over af
 
   await caption(page, "Half a minute has passed");
   await armonic.moveClock(31);
+  await expect.poll(() => slow.given).toEqual(["transcribe"]);
   await takingOver;
   await slow.report(0.1, 2 * 60);
   await says(page, "Night train", `${WRITING} on ${SLOW}`);

@@ -47,12 +47,15 @@ export function LaptopNotice({ laptops }: { laptops: Laptop[] }) {
       icon={<LaptopIcon />}
       title={isOneOfMany ? "Waiting for one of the laptops" : "Waiting for the laptop"}
     >
-      {reasons.map(({ name, reason }) => (
-        <div key={name}>
-          {name || (isOneOfMany ? "The laptop without a name" : "The laptop")} {reason}
-        </div>
-      ))}
-      <div>The songs wait, and the work goes on by itself.</div>
+      <div className="flex flex-col gap-1 wrap-anywhere">
+        {reasons.map(({ name, reason }) => (
+          <div key={name}>
+            {name && <strong>{name}</strong>}
+            {!name && (isOneOfMany ? "The laptop without a name" : "The laptop")} {reason}
+          </div>
+        ))}
+        <div>The songs wait, and the work goes on by itself.</div>
+      </div>
     </Notice>
   );
 }
