@@ -4,23 +4,32 @@ import type { Song } from "./song";
 export type Status =
   | { kind: "waiting" | "done" }
   | { kind: "failed"; problem: string }
-  | { kind: "working"; doing: string; share: number; timeLeft: string | undefined };
+  | {
+      kind: "working";
+      doing: string;
+      /** The name of the laptop that does it, if it has one. */
+      laptop: string;
+      share: number;
+      timeLeft: string | undefined;
+    };
 
 /** What's happening with a song, for the list. */
-export function statusOf(song: Song, laptop: Laptop): Status {
+export function statusOf(song: Song, laptops: Laptop[]): Status {
   if (song.problem !== null) {
     return { kind: "failed", problem: song.problem };
   }
   if (song.stage === "done") {
     return { kind: "done" };
   }
-  const { working } = laptop;
-  if (laptop.status !== "here" || working?.song !== song.id) {
+  const isOnIt = ({ working }: Laptop) => working?.song === song.id && working.stage === song.stage;
+  const { name = "", working } = laptops.find(isOnIt) ?? {};
+  if (!working) {
     return { kind: "waiting" };
   }
   return {
     kind: "working",
     doing: song.stage === "separate" ? "Isolating the piano" : "Writing down the notes",
+    laptop: name,
     share: working.share,
     timeLeft: working.secondsLeft === undefined ? undefined : timeLeft(working.secondsLeft),
   };

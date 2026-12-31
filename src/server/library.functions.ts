@@ -15,7 +15,10 @@ function text(value: unknown): string {
 export const getLibrary = createServerFn({ method: "GET" }).handler(async () => {
   const { library, folder, processing } = armonic();
   const [songs, folderState] = await Promise.all([library.songs(), folder.state()]);
-  return { songs, folder: folderState, laptop: processing.laptop() };
+  const laptops = processing.laptops();
+  // A page that was opened before Armonic knew several laptops keeps asking, and needs this one.
+  const laptop = laptops.find(({ status }) => status === "here") ?? laptops[0];
+  return { songs, folder: folderState, laptops, laptop: laptop ?? { status: "never seen" } };
 });
 
 export const getSong = createServerFn({ method: "GET" })

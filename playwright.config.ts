@@ -10,6 +10,7 @@ const SONGS = [
   "**/rename.spec.ts",
   "**/folder.spec.ts",
   "**/processing.spec.ts",
+  "**/two-laptops.spec.ts",
   "**/safety.spec.ts",
   "**/study.spec.ts",
   "**/study-sound.spec.ts",

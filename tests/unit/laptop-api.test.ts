@@ -37,13 +37,18 @@ async function addSong(kind: "mix" | "solo") {
   return added.id;
 }
 
-/** Asks the server something, like the laptop does. */
-function ask(request: string, body?: object | Uint8Array<ArrayBuffer>, key = "secret") {
+/** Asks the server something, like the laptop does. The first ones didn't say who they are. */
+function ask(
+  request: string,
+  body?: object | Uint8Array<ArrayBuffer>,
+  about: Record<string, string> = {},
+) {
   const [method = "", path = ""] = request.split(" ");
   const isFile = body instanceof Uint8Array;
   const headers = {
-    authorization: `Bearer ${key}`,
+    authorization: "Bearer secret",
     ...(isFile && { "content-length": String(body.length) }),
+    ...about,
   };
   const content = method === "GET" ? undefined : isFile ? body : JSON.stringify(body ?? {});
   const address = `http://armonic.test/api/laptop/${path}`;
@@ -64,7 +69,8 @@ describe("the laptop's conversation with the server", () => {
     const recording = await ask(`GET songs/${id}/original.mp3`);
     expect(Buffer.from(await recording.arrayBuffer())).toEqual(prelude);
     expect(await status(`POST songs/${id}/progress`, { share: 0.5, secondsLeft: 60 })).toBe(204);
-    expect(parts.processing.laptop().working).toEqual({ song: id, share: 0.5, secondsLeft: 60 });
+    const working = { song: id, stage: "separate", share: 0.5, secondsLeft: 60 };
+    expect(parts.processing.laptops()).toEqual([{ name: "", status: "here", working }]);
 
     expect(await status(`PUT songs/${id}/backing.flac`, some("backing"))).toBe(204);
     // Something is still missing, which isn't the same as a step that's already over.
@@ -72,7 +78,7 @@ describe("the laptop's conversation with the server", () => {
     expect(await status(`PUT songs/${id}/piano.flac`, some("piano"))).toBe(204);
     expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(204);
     expect(await status(`POST songs/${id}/finish`, { stage: "separate" })).toBe(409);
-    expect(parts.processing.laptop().working).toBeUndefined();
+    expect(parts.processing.laptops()).toEqual([{ name: "", status: "here" }]);
 
     expect(await (await ask("POST work", work)).json()).toMatchObject({
       ...{ stage: "transcribe", recording: "piano.flac", results: ["piano.mid"] },
@@ -119,6 +125,8 @@ describe("the laptop's conversation with the server", () => {
       ...{ method: "PUT", headers: { authorization: "Bearer secret" }, body: some("notes") },
     });
     expect((await answerLaptop(request, path, () => parts)).status).toBe(411);
+    // The laptop should try again, because the connection broke.
+    expect(await status(`PUT ${path}`, some("no"), { "content-length": "5" })).toBe(503);
   });
 
   it("only gets at a song's own files, and only with the key", async () => {
@@ -129,6 +137,69 @@ describe("the laptop's conversation with the server", () => {
       expect(await status(`PUT songs/${id}/${other}`, some("x")), other).toBe(404);
     }
     expect(await status(`PUT songs/${id}/original.mp3`, some("x"))).toBe(404);
-    expect(await status(`GET songs/${id}/original.mp3`, undefined, "a wrong key")).toBe(401);
+    const wrongKey = { authorization: "Bearer a wrong key" };
+    expect(await status(`GET songs/${id}/original.mp3`, undefined, wrongKey)).toBe(401);
+    expect(parts.processing.laptops().map(({ name }) => name)).toEqual([]);
+  });
+
+  it("begins with the laptop's name, and whether it has a graphics card", async () => {
+    const name = "Nonna's laptop 💻, in the café";
+    await ask("POST work", { ...work, busy: true }, { "laptop-name": encodeURIComponent(name) });
+    // A name that isn't written like this still tells the laptops apart.
+    const old = { "laptop-name": " 100% old ", "laptop-card": "no" };
+    await ask("POST work", work, old);
+    await ask("POST work", { ...work, busy: "no" }, { "laptop-name": "", "laptop-card": "yes" });
+    expect(parts.processing.laptops()).toEqual([
+      { name, status: "busy" },
+      { name: "100% old", status: "here" },
+      { name: "", status: "here" },
+    ]);
+    const id = await addSong("solo");
+    expect(await status("POST work", work, old)).toBe(204);
+    const step = await ask("POST work", work, { "laptop-card": "yes" });
+    expect(await step.json()).toMatchObject({ song: id });
+  });
+});
+
+describe("two laptops with the same song", () => {
+  const [fast, slow] = [{ "laptop-name": "Fast" }, { "laptop-name": "Slow" }];
+  /** The slow one has taken over, and will be done first. The fast one has just come back. */
+  async function takenOver(kind: "mix" | "solo") {
+    const id = await addSong(kind);
+    expect(await status("POST work", work, slow)).toBe(200);
+    expect(await status(`POST songs/${id}/progress`, { secondsLeft: 10 }, slow)).toBe(204);
+    return id;
+  }
+  const secondsLeft = 20;
+
+  it("hear that only one of them goes on", async () => {
+    const id = await takenOver("solo");
+    expect(await status(`POST songs/${id}/progress`, { secondsLeft }, fast)).toBe(410);
+    expect(await status(`POST songs/${id}/progress`, { secondsLeft }, slow)).toBe(204);
+  });
+
+  it("don't spoil it for each other if one of them fails", async () => {
+    const id = await takenOver("solo");
+    expect(await status(`POST songs/${id}/fail`, { reason: "No space" }, fast)).toBe(410);
+    expect(await parts.library.songs()).toMatchObject([{ problem: null }]);
+    expect(await status(`POST songs/${id}/fail`, { reason: "Too quiet" }, slow)).toBe(204);
+    expect(await parts.library.songs()).toMatchObject([{ problem: "Too quiet" }]);
+  });
+
+  it("each hand in their own files, and whoever is late hears it", async () => {
+    const id = await takenOver("mix");
+    expect(await status(`PUT songs/${id}/backing.flac`, some("fast"), fast)).toBe(204);
+    expect(await status(`PUT songs/${id}/backing.flac`, some("slow"), slow)).toBe(204);
+    expect(await status(`PUT songs/${id}/piano.flac`, some("slow"), slow)).toBe(204);
+    // Nobody can listen to them yet.
+    expect(await status(`GET songs/${id}/piano.flac`, undefined, slow)).toBe(404);
+    expect(await status(`POST songs/${id}/finish`, { stage: "separate" }, fast)).toBe(412);
+    expect(await status(`POST songs/${id}/finish`, { stage: "separate" }, slow)).toBe(204);
+    expect(await status(`PUT songs/${id}/piano.flac`, some("fast"), fast)).toBe(409);
+    expect(await status(`POST songs/${id}/finish`, { stage: "separate" }, fast)).toBe(409);
+    expect(await (await ask(`GET songs/${id}/backing.flac`)).text()).toBe("slow");
+    expect(await (await ask(`GET songs/${id}/piano.flac`)).text()).toBe("slow");
+    const files = await readdir(join(base, "drive", "stems", id));
+    expect(files.sort()).toEqual(["backing.flac", "original.mp3", "piano.flac"]);
   });
 });

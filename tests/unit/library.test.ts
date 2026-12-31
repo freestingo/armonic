@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, readdir, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AudioFolder } from "~/server/audio-folder";
 import { type Database, openDatabase } from "~/server/database";
 import { Library } from "~/server/library";
+import { songs } from "~/server/schema";
 
 let base: string;
 let root: string;
@@ -128,6 +129,116 @@ describe("adding a song", () => {
     await library.clearUnfinished();
     finish();
     expect(await adding).toHaveProperty("id");
+  });
+});
+
+describe("the results of a step", () => {
+  async function find(id: string) {
+    const song = await library.find(id);
+    if (!song) {
+      throw new Error("There's no such song");
+    }
+    return song;
+  }
+  /** Each file only says which laptop it comes from. */
+  function save(song: Awaited<ReturnType<typeof find>>, laptop: string, name: string, size = 0) {
+    const file = new Blob([laptop]);
+    return library.saveResult(song, laptop, name, file.stream(), size || file.size);
+  }
+  async function handIn(id: string, laptop: string, ...names: string[]) {
+    for (const name of names) {
+      expect(await save(await find(id), laptop, name)).toBeUndefined();
+    }
+  }
+  const finish = (id: string, laptop: string) => library.finishStep(id, "separate", laptop);
+  const inSong = (id: string, name = "") => join(root, "stems", id, name);
+  const BOTH = ["backing.flac", "piano.flac"];
+  /** Everything has its place, the notes come next, and both files are from the same laptop. */
+  async function expectAllFrom(id: string, laptop: string) {
+    expect(await library.song(id)).toMatchObject({ stage: "transcribe" });
+    expect((await readdir(inSong(id))).sort()).toEqual([...BOTH, "original.mp3"].sort());
+    const contents = await Promise.all(BOTH.map((name) => readFile(inSong(id, name), "utf8")));
+    expect(contents).toEqual([laptop, laptop]);
+  }
+
+  it("only get their place once all of them are there, whatever the laptop is called", async () => {
+    const id = await addPrelude();
+    const laptop = "../Nonna's/💻";
+    await handIn(id, laptop, "backing.flac");
+    expect(await finish(id, laptop)).toMatchObject({ because: "results" });
+    const half = await save(await find(id), laptop, "piano.flac", 1000);
+    expect(half).toMatchObject({ because: "folder" });
+    expect(await finish(id, laptop)).toMatchObject({ because: "results" });
+    expect(await readdir(inSong(id))).not.toContain("backing.flac");
+    await handIn(id, laptop, "piano.flac");
+    expect(await finish(id, laptop)).toBeUndefined();
+    await expectAllFrom(id, laptop);
+  });
+
+  it("are all from the same laptop if two are done at the same moment", async () => {
+    const id = await addPrelude();
+    await handIn(id, "fast", ...BOTH);
+    await handIn(id, "slow", ...BOTH);
+    const answers = await Promise.all([finish(id, "fast"), finish(id, "slow")]);
+    expect(answers).toMatchObject([undefined, { because: "step" }]);
+    await expectAllFrom(id, "fast");
+  });
+
+  it.each(["fast", "slow"])(
+    "stay together if something goes wrong in the middle, and then the %s laptop finishes the step",
+    async (next) => {
+      const id = await addPrelude();
+      await handIn(id, "fast", ...BOTH);
+      await handIn(id, "slow", ...BOTH);
+      // The second file can't get its place.
+      await mkdir(inSong(id, "piano.flac/in the way"), { recursive: true });
+      expect(await finish(id, "fast")).toMatchObject({ because: "folder" });
+      expect(await library.song(id)).toMatchObject({ stage: "separate" });
+      await rm(inSong(id, "piano.flac"), { recursive: true });
+      expect(await finish(id, next)).toBeUndefined();
+      await expectAllFrom(id, "fast");
+    },
+  );
+
+  it("stay together if Armonic stops before it has noted that the step is over", async () => {
+    const id = await addPrelude();
+    await handIn(id, "fast", ...BOTH);
+    expect(await finish(id, "fast")).toBeUndefined();
+    await database.update(songs).set({ stage: "separate" });
+    await handIn(id, "slow", "piano.flac");
+    expect(await finish(id, "slow")).toBeUndefined();
+    await expectAllFrom(id, "fast");
+  });
+
+  it("can be completed if the version before this one has put the first one in its place", async () => {
+    const id = await addPrelude();
+    await writeFile(inSong(id, "backing.flac"), "only");
+    await handIn(id, "only", "piano.flac");
+    expect(await finish(id, "only")).toBeUndefined();
+    await expectAllFrom(id, "only");
+  });
+
+  it("are refused if the step is over, and don't leave anything behind", async () => {
+    const id = await addPrelude();
+    const before = await find(id);
+    await handIn(id, "fast", ...BOTH);
+    await finish(id, "fast");
+    // This one had begun to arrive before the step was over, and the other one comes later.
+    await save(before, "slow", "backing.flac");
+    expect(await save(await find(id), "slow", "piano.flac")).toMatchObject({ because: "step" });
+    await expectAllFrom(id, "fast");
+    await save(before, "slow", "backing.flac");
+    expect(await finish(id, "slow")).toMatchObject({ because: "step" });
+    await expectAllFrom(id, "fast");
+  });
+
+  it("don't bring back a song that was deleted while they arrived", async () => {
+    const id = await addPrelude();
+    const song = await find(id);
+    await library.delete(id);
+    expect(await save(song, "fast", "piano.flac")).toMatchObject({ because: "folder" });
+    expect(await finish(id, "fast")).toMatchObject({ because: "step" });
+    expect(await stored()).toEqual([]);
   });
 });
 

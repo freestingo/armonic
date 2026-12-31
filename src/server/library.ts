@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { access, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { hash, randomBytes } from "node:crypto";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { desc, eq, inArray } from "drizzle-orm";
 import type { Problem } from "~/songs/audio-file";
@@ -19,9 +19,16 @@ type NewSong = {
   size: number;
 };
 type Refusal = Problem & { because: "file" | "folder" };
-type Unfinished = Problem & { because: "step" | "results" };
+type Unfinished = Problem & { because: "step" | "results" | "folder" };
+type Found = NonNullable<Awaited<ReturnType<Library["find"]>>>;
 
 const UNFINISHED = ".part";
+/** All results of a step wait here until each of them is in its place. */
+const COMPLETE = `complete${UNFINISHED}`;
+const OVER: Unfinished = {
+  because: "step",
+  problem: "The song isn't at this step any more.",
+};
 
 /** What the pages get to know about a song. */
 const FOR_PAGES = {
@@ -107,43 +114,62 @@ export class Library {
     return song && { ...song, place: join(song.folder, id) };
   }
 
-  /** Takes a result from the laptop. It only gets its name once it has arrived completely. */
+  /**
+   * Takes a result from a laptop. It only gets its name once it has arrived completely. Until the
+   * step is over, each laptop's results stay in a folder of their own, because two laptops may be
+   * working on the same step.
+   */
   async saveResult(
-    place: string,
+    song: Found,
+    laptop: string,
     name: string,
     data: ReadableStream<Uint8Array>,
     size: number,
-  ): Promise<Problem | undefined> {
-    const file = join(place, name);
+  ): Promise<Unfinished | undefined> {
+    const folder = placeOfResults(song, laptop);
+    if (!resultsOf(song).includes(name)) {
+      await remove(folder); // Another laptop was faster, so nobody needs the others either.
+      return OVER;
+    }
+    const file = join(folder, name);
     try {
+      // If someone has just deleted the song, this fails, so that its folder doesn't come back.
+      await mkdir(folder).catch(unless("EEXIST"));
       await store(data, file + UNFINISHED);
       if ((await stat(file + UNFINISHED)).size !== size) {
-        return { problem: "The file didn't arrive completely." };
+        return { because: "folder", problem: "The file didn't arrive completely." };
       }
       await rename(file + UNFINISHED, file);
       return undefined;
     } catch (error) {
-      return { problem: reason(error) };
+      return { because: "folder", problem: reason(error) };
     } finally {
       await remove(file + UNFINISHED);
     }
   }
 
-  /** Goes on to the next step, if everything that this one makes is there. */
-  async finishStep(id: string, step: Step): Promise<Unfinished | undefined> {
-    const song = await this.find(id);
-    if (song?.stage !== step) {
-      return { because: "step", problem: "The song isn't at this step any more." };
-    }
-    try {
-      const results = RESULTS[song.kind][step];
-      await Promise.all(results.map((name) => access(join(song.place, name))));
-    } catch {
-      return { because: "results", problem: "Some results of this step are missing." };
-    }
-    const stage = step === "separate" ? "transcribe" : "done";
-    await this.#database.update(songs).set({ stage }).where(eq(songs.id, id));
-    return undefined;
+  /**
+   * Goes on to the next step, if a laptop has handed in everything that this one makes. If two of
+   * them are done at the same moment, the second one has to wait, and hears that it's too late.
+   */
+  finishStep(id: string, step: Step, laptop: string): Promise<Unfinished | undefined> {
+    return navigator.locks.request(`finish ${id}`, async () => {
+      const song = await this.find(id);
+      if (song?.stage !== step) {
+        await (song && remove(placeOfResults(song, laptop)));
+        return OVER;
+      }
+      try {
+        if (!(await putInPlace(song, placeOfResults(song, laptop)))) {
+          return { because: "results", problem: "Some results of this step are missing." };
+        }
+      } catch (error) {
+        return { because: "folder", problem: reason(error) };
+      }
+      const stage = step === "separate" ? "transcribe" : "done";
+      await this.#database.update(songs).set({ stage }).where(eq(songs.id, id));
+      return undefined;
+    });
   }
 
   /** Notes why a step failed, or that it should be tried again. */
@@ -202,5 +228,54 @@ export class Library {
     }
   }
 }
+
+/** What a laptop should hand in at the moment. */
+const resultsOf = ({ kind, stage }: Found) => (stage === "done" ? [] : RESULTS[kind][stage]);
+
+/** A laptop's name can have any characters in it, so the folder gets a number made from it. */
+const placeOfResults = ({ place }: Found, laptop: string) =>
+  join(place, hash("sha256", laptop).slice(0, 12) + UNFINISHED);
+
+/**
+ * Moves the results of the current step from a laptop's folder to the song's other files, unless
+ * one is missing. They only move together: if something goes wrong in the middle, the next attempt
+ * first moves the rest of them, even if it's for another laptop. So files of two never mix.
+ */
+async function putInPlace(song: Found, folder: string): Promise<boolean> {
+  const { place } = song;
+  const complete = join(place, COMPLETE);
+  await moveAll(complete, place);
+  const inPlace = await list(place);
+  // That's all of them or none, unless an older version of Armonic has already put one there.
+  const missing = resultsOf(song).filter((name) => !inPlace.includes(name));
+  if (missing.length > 0) {
+    const handedIn = await list(folder);
+    if (!missing.every((name) => handedIn.includes(name))) {
+      return false;
+    }
+    await rm(complete, { recursive: true, force: true });
+    await rename(folder, complete);
+    await moveAll(complete, place);
+  }
+  const leftovers = (await list(place)).filter((name) => name.endsWith(UNFINISHED));
+  await Promise.all(leftovers.map((name) => remove(join(place, name))));
+  return true;
+}
+
+async function moveAll(from: string, to: string) {
+  for (const name of await list(from)) {
+    await rename(join(from, name), join(to, name));
+  }
+}
+
+/** The names of what's in a folder. If it doesn't exist, that's nothing. */
+const list = async (folder: string) => (await readdir(folder).catch(unless("ENOENT"))) ?? [];
+
+/** Passes on every error but this one. */
+const unless = (code: string) => (error: NodeJS.ErrnoException) => {
+  if (error.code !== code) {
+    throw error;
+  }
+};
 
 const remove = (path: string) => rm(path, { recursive: true, force: true }).catch(() => {});

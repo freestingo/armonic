@@ -7,24 +7,32 @@ const song: Song = {
   ...{ id: "a", title: "A", kind: "mix", seconds: 1, addedBy: null, addedAt: new Date() },
   ...{ stage: "separate", problem: null },
 };
-const here: Laptop = { status: "here", working: { song: "a", share: 0.5, secondsLeft: 600 } };
+const half = { song: "a", share: 0.5, secondsLeft: 600 };
+/** The first one rests, and the second one is at this step of the song. */
+const at = (stage: "separate" | "transcribe"): Laptop[] => [
+  { name: "Fast laptop", status: "here" },
+  { name: "Slow laptop", status: "here", working: { ...half, stage } },
+];
 
 describe("the status of a song", () => {
-  it("says what the laptop is doing with it", () => {
-    expect(statusOf(song, here)).toMatchObject({ doing: "Isolating the piano", share: 0.5 });
-    expect(statusOf({ ...song, stage: "transcribe" }, here)).toMatchObject({
-      doing: "Writing down the notes",
-      timeLeft: "about 10 minutes left",
+  it("says what is being done with it, and on which laptop", () => {
+    expect(statusOf(song, at("separate"))).toMatchObject({
+      ...{ doing: "Isolating the piano", laptop: "Slow laptop", share: 0.5 },
+    });
+    expect(statusOf({ ...song, stage: "transcribe" }, at("transcribe"))).toMatchObject({
+      ...{ doing: "Writing down the notes", timeLeft: "about 10 minutes left" },
     });
   });
 
-  it("is waiting while the laptop is away, or busy with another song", () => {
-    expect(statusOf(song, { status: "away" })).toEqual({ kind: "waiting" });
-    expect(statusOf({ ...song, id: "b" }, here)).toEqual({ kind: "waiting" });
+  it("is waiting while no laptop works on it, or only on a step that's over", () => {
+    expect(statusOf(song, [])).toEqual({ kind: "waiting" });
+    expect(statusOf(song, [{ name: "Slow laptop", status: "away" }])).toEqual({ kind: "waiting" });
+    expect(statusOf({ ...song, id: "b" }, at("separate"))).toEqual({ kind: "waiting" });
+    expect(statusOf({ ...song, stage: "transcribe" }, at("separate"))).toEqual({ kind: "waiting" });
   });
 
-  it("shows the reason if it failed, whatever the laptop does", () => {
-    expect(statusOf({ ...song, problem: "Too loud" }, here)).toEqual({
+  it("shows the reason if it failed, whatever the laptops do", () => {
+    expect(statusOf({ ...song, problem: "Too loud" }, at("separate"))).toEqual({
       kind: "failed",
       problem: "Too loud",
     });
