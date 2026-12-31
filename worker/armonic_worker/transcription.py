@@ -60,10 +60,17 @@ def transcribe(
     writeMidi(notes).write(str(folder / "piano.mid"))
 
 
-def load() -> Network:
+def load(device: str) -> Network:
     folder = files("transkun") / "pretrained"
     parts = moduleconf.parseFromFile(str(folder / "2.0.conf"))["Model"]
     network = parts.module.TransKun(conf=parts.config)
     weights = torch.load(str(folder / "2.0.pt"), map_location="cpu", weights_only=True)
     network.load_state_dict(weights["state_dict"])
-    return network.eval()
+    network.eval().to(device)
+    # A graphics card doesn't have enough memory for a whole song. It only gets the few seconds
+    # that are next.
+    transcribe_frames = network.transcribeFrames
+    network.transcribeFrames = lambda frames, **options: transcribe_frames(
+        frames.to(device), **options
+    )
+    return network

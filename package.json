@@ -27,8 +27,10 @@
     "test:e2e": "playwright test --project=app --project=songs --project=webkit --project=updates",
     "test:models": "playwright test --project=models",
     "test:laptop": "playwright test --project=laptop",
+    "test:card": "playwright test --project=card",
     "image": "node scripts/build-image.ts",
     "image:worker": "node scripts/build-image.ts worker",
+    "image:nvidia": "node scripts/build-image.ts nvidia",
     "film": "node scripts/film.ts"
   },
   "dependencies": {

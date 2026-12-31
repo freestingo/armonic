@@ -29,14 +29,16 @@ describe("the checks on GitHub", () => {
 
   it("a PR can only be merged after every check, the one with the real models too", () => {
     // The merge rules only ask for "all", and publishing happens after the merge.
-    const publishing = ["publish", "publish-worker"];
+    const publishing = ["publish", "publish-worker", "publish-nvidia"];
     expect(neededBy("all")).toEqual(
       jobs.filter((job) => job && job !== "all" && !publishing.includes(job)).sort(),
     );
     expect(jobs).toContain("models");
+    expect(jobs).toContain("nvidia");
   });
 
   it("a worker is only published after every check, the one with the real models too", () => {
     expect(neededBy("publish-worker")).toEqual(["app", "code", "models"]);
+    expect(neededBy("publish-nvidia")).toEqual(["app", "code", "models", "nvidia"]);
   });
 });

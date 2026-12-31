@@ -14,9 +14,19 @@ dependencies = [
   "requests==2.34.2",
   "soundfile==0.14.0",
   "soxr==1.2.0",
+  "transkun==2.0.1",
+]
+
+# PyTorch comes in two versions, and an image has one of them. The one for graphics cards from
+# NVIDIA works without a card too, but needs several gigabytes more.
+[project.optional-dependencies]
+cpu = [
   "torch==2.11.0", # newer ones don't run Transkun any more
   "torchaudio==2.11.0",
-  "transkun==2.0.1",
+]
+nvidia = [
+  "torch==2.11.0",
+  "torchaudio==2.11.0",
 ]
 
 [dependency-groups]
@@ -24,6 +34,8 @@ dev = ["pytest==9.2.0", "ruff==0.17.8", "ty==1.5.0"]
 
 [tool.uv]
 package = false
+conflicts = [[{ extra = "cpu" }, { extra = "nvidia" }]]
+constraint-dependencies = ["torch==2.11.0", "torchaudio==2.11.0"]
 # The same rule as in pnpm-workspace.yaml: a version must have been public for a week. If waiting
 # would cost too much, name that package in exclude-newer-package, with the reason.
 exclude-newer = "1 week"
@@ -49,17 +61,29 @@ exclude-dependencies = [
   "sox",
   "tensorboard",
   "torch-optimizer",
+  "triton",
 ]
 
-# The usual index only has PyTorch with several gigabytes for graphics cards.
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+# The usual index has PyTorch for a newer CUDA, which has given up cards as old as the GTX 10 series.
+[[tool.uv.index]]
+name = "pytorch-nvidia"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
-torchaudio = { index = "pytorch-cpu" }
+torch = [
+  { index = "pytorch-cpu", extra = "cpu" },
+  { index = "pytorch-nvidia", extra = "nvidia" },
+]
+torchaudio = [
+  { index = "pytorch-cpu", extra = "cpu" },
+  { index = "pytorch-nvidia", extra = "nvidia" },
+]
 
 [tool.ruff]
 line-length = 100

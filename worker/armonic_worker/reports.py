@@ -7,14 +7,16 @@ from typing import Self
 
 import requests
 
+from . import card
 from .problem import Problem
 from .server import NotWanted, Server, Unreachable
 
 # Armonic thinks that the laptop is away if it hears nothing for 30 seconds.
 EVERY = 5
-# How long each step takes on a laptop with four cores, for every second of the song. It's only a
-# first guess. Later on, the steps themselves show how fast they are.
+# How long each step takes for every second of the song, on four cores and on a GTX 1050 Ti. It's
+# only a first guess. Later on, the steps themselves show how fast they are.
 _PACE = {"separate": 8.0, "transcribe": 0.7}
+_PACE_OF_CARD = {"separate": 1.0, "transcribe": 0.11}
 
 
 class Reports:
@@ -27,10 +29,11 @@ class Reports:
         self._server, self._song = server, step["song"]
         self._began = time.monotonic()
         self._share = 0.0
-        self._expected = _PACE[step["stage"]] * step["seconds"]
+        pace = _PACE_OF_CARD if card.WANTED else _PACE
+        self._expected = pace[step["stage"]] * step["seconds"]
         # People wait for the whole song, and the notes are only written down afterwards.
         isolates = step["stage"] == "separate"
-        self._afterwards = _PACE["transcribe"] * step["seconds"] if isolates else 0
+        self._afterwards = pace["transcribe"] * step["seconds"] if isolates else 0
         self._process: subprocess.Popen | None = None
         self._over = threading.Event()
         self._thread = threading.Thread(target=self._report, daemon=True)

@@ -91,7 +91,9 @@ def test_a_lock_file_that_already_contains_it_is_refused(uv):
 
 def test_every_package_has_an_exact_version():
     settings = tomllib.loads(SETTINGS)
-    wanted = settings["project"]["dependencies"] + settings["dependency-groups"]["dev"]
+    project = settings["project"]
+    groups = [*project["optional-dependencies"].values(), *settings["dependency-groups"].values()]
+    wanted = sum(groups, project["dependencies"])
     assert [name for name in wanted if not re.fullmatch(r"[\w-]+==\d+(\.\d+)+", name)] == []
 
 

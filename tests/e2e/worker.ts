@@ -6,15 +6,16 @@ import { promisify } from "node:util";
 import { docker } from "./armonic";
 import { KEY } from "./laptop";
 
-const IMAGE = process.env.WORKER_IMAGE ?? "armonic-worker:test";
+/** The version for graphics cards. All other laptops have the first one. */
+export const FOR_CARDS = "armonic-worker:test-nvidia";
 /** The worker downloads the model on its own. It stays here, so that this only happens once. */
 const MODELS = process.env.ARMONIC_MODELS ?? join(homedir(), ".armonic", "models");
 
 /**
  * The real worker with the real models, in the image that will run on the laptop. It starts with
- * the same file as there, so that it also has the same limits.
+ * the same files as there, so that it also has the same limits.
  */
-export async function startWorker(armonic: string) {
+export async function startWorker(armonic: string, { hasCard = false } = {}) {
   mkdirSync(MODELS, { recursive: true });
   const name = `armonic-test-worker-${process.pid}`;
   const folder = mkdtempSync(join(tmpdir(), `${name}-`));
@@ -27,10 +28,15 @@ export async function startWorker(armonic: string) {
     user: `${process.getuid?.()}:${process.getgid?.()}`,
   };
   // A name of its own, because a worker may already be installed on this computer.
-  const worker = { image: IMAGE, container_name: name, restart: "no", ...place };
+  const image = process.env.WORKER_IMAGE ?? (hasCard ? FOR_CARDS : "armonic-worker:test");
+  const worker = { image, container_name: name, restart: "no", ...place };
   const changes = join(folder, "changes.yaml");
   writeFileSync(changes, JSON.stringify({ services: { worker } }));
-  const files = ["--file", "deploy/laptop/compose.yaml", "--file", changes];
+  const files = [
+    "deploy/laptop/compose.yaml",
+    ...(hasCard ? ["deploy/laptop/compose.nvidia.yaml"] : []),
+    changes,
+  ].flatMap((file) => ["--file", file]);
   const settings = { ARMONIC_URL: address, LAPTOP_KEY: KEY, LAPTOP_NAME: "Test laptop" };
   const env = { ...process.env, ...settings, MODELS_FOLDER: MODELS };
   const compose = (...args: string[]) =>

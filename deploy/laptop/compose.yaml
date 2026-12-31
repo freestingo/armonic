@@ -1,4 +1,5 @@
-# The worker for Armonic, on a laptop with Docker Desktop. See docs/install-laptop.md.
+# The worker for Armonic, on a laptop with Docker Desktop. See docs/install-laptop.md. With a
+# graphics card, compose.nvidia.yaml adds to it.
 name: armonic-worker
 
 services:

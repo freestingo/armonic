@@ -5,6 +5,11 @@
 // It needs ffmpeg and the image built by `pnpm image`. If there are new tests with the worker for
 // the laptop, it builds that image too. The result is a web page in videos/page/, with a comment
 // for the PR that links to it.
+//
+//   pnpm film card
+//
+// This only films the tests that need a real graphics card, on a laptop that has one, after
+// `pnpm image`, `pnpm image:worker` and `pnpm image:nvidia`. The result is videos/page/card.mp4.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { Scene } from "../tests/e2e/film.ts";
@@ -12,7 +17,8 @@ import { commentWithLink, videoPage } from "./video-page.ts";
 
 const TESTS = "tests/e2e";
 const TOUR = "Tour of the main features";
-const WITH_WORKER = ["models.spec.ts", "laptop.spec.ts"];
+const WITH_WORKER = ["models.spec.ts", "laptop.spec.ts", "graphics-card.spec.ts"];
+const WITH_CARD = "real-card.spec.ts";
 const TOUR_LIMIT = 60;
 const PAGE = "videos/page";
 // The recorder sees the screen a little late, so the sound has to wait for the picture.
@@ -35,17 +41,17 @@ function titlesIn(source: string) {
   return [...calls].map(([, , title = ""]) => title.replace(/\\(.)/g, "$1"));
 }
 
+const titlesOf = (file: string) => titlesIn(readFileSync(`${TESTS}/${file}`, "utf8"));
+
 function newTests() {
-  const isTest = (file: string) => file.endsWith(".spec.ts");
+  const isTest = (file: string) => file.endsWith(".spec.ts") && !file.endsWith(WITH_CARD);
   const onMain = run("git", ["ls-tree", "-r", "--name-only", "origin/main", TESTS])
     .split("\n")
     .filter(isTest)
     .flatMap((file) => titlesIn(run("git", ["show", `origin/main:${file}`])));
   return readdirSync(TESTS)
     .filter(isTest)
-    .flatMap((file) =>
-      titlesIn(readFileSync(`${TESTS}/${file}`, "utf8")).map((title) => ({ title, file })),
-    )
+    .flatMap((file) => titlesOf(file).map((title) => ({ title, file })))
     .filter(({ title }) => title !== TOUR && !onMain.includes(title));
 }
 
@@ -120,6 +126,10 @@ function fastForward(recorded: number, { speed, waits }: Scene["faster"]) {
 
 rmSync("videos", { recursive: true, force: true });
 mkdirSync(PAGE, { recursive: true });
+if (process.argv[2] === "card") {
+  film(titlesOf(WITH_CARD), `${PAGE}/card.mp4`);
+  process.exit();
+}
 const news = newTests();
 if (news.some(({ file }) => WITH_WORKER.includes(file))) {
   run(process.execPath, ["scripts/build-image.ts", "worker"], { stdio: "inherit" });

@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const UPDATES = "**/updates.spec.ts";
 const MODELS = "**/models.spec.ts";
-const LAPTOP = "**/laptop.spec.ts";
+const LAPTOP = ["**/laptop.spec.ts", "**/graphics-card.spec.ts"];
+const CARD = "**/real-card.spec.ts";
 const WEBKIT = "**/webkit.spec.ts";
 const SONGS = [
   "**/songs.spec.ts",
@@ -41,7 +42,7 @@ export default defineConfig({
   projects: [
     {
       name: "app",
-      testIgnore: [UPDATES, MODELS, LAPTOP, WEBKIT, ...SONGS],
+      testIgnore: [UPDATES, MODELS, WEBKIT, CARD, ...LAPTOP, ...SONGS],
       use: { ...devices["Desktop Chrome"] },
     },
     // Each of these starts an Armonic of its own, and the updates even install a whole server.
@@ -78,11 +79,22 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     // Installs the worker on a throwaway laptop. That needs the worker's image too, so it's
-    // another command of its own: `pnpm test:laptop`.
+    // another command of its own: `pnpm test:laptop`. Two of these laptops at once would take
+    // processor cores from each other, and one test measures them.
     {
       name: "laptop",
       testMatch: LAPTOP,
+      workers: 1,
       timeout: 90_000,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // The real worker on a real graphics card, for a laptop that has one: `pnpm test:card`. One
+    // test after the other, because they share the card.
+    {
+      name: "card",
+      testMatch: CARD,
+      workers: 1,
+      timeout: 15 * 60_000,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
