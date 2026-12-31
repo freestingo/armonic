@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 29</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/29">Pull request 29</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=f235539" src="new-tests.mp4?v=f235539"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">I give each laptop a name when I install the worker, and see which one is working on a song</button></li>
+<li><button type="button" data-at="21.7">When both laptops are ready, the one with the graphics card does the songs, one after the other. The other one rests</button></li>
+<li><button type="button" data-at="45.65">When the laptop with the graphics card is off, asleep, offline or busy with something else, the other one does the songs</button></li>
+<li><button type="button" data-at="82.26">If a laptop drops out in the middle of a song, the other one takes over after half a minute. Only the step that it was working on starts over</button></li>
+<li><button type="button" data-at="110.75">If a laptop comes back after the other one has taken over its song, only one of them goes on: the one that will be done first. Their files never get mixed up</button></li>
+<li><button type="button" data-at="164.24">As long as one laptop can work, the app doesn't bother me with the other one. If none can, it says why, for each of them</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=f235539" src="tour.mp4?v=f235539"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/f235539822d56333405788d06952eb554b1aa0ab">f235539</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

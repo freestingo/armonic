@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 21</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/21">Pull request 21</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=3bb6b96" src="new-tests.mp4?v=3bb6b96"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">I can give a song another name. It then appears in the list, in the study view and in the names of the files that I download</button></li>
+<li><button type="button" data-at="30.42">I can do that while the laptop works on the song, and the work goes on. My other devices show the new name by themselves</button></li>
+<li><button type="button" data-at="65.64">An empty name can't be saved. If Armonic can't be reached, I see that and can try again</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=3bb6b96" src="tour.mp4?v=3bb6b96"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/3bb6b961b02d30ff125b0b2686ba92cbbfa53574">3bb6b96</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

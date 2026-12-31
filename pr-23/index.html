@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 23</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/23">Pull request 23</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=4d7cf83" src="new-tests.mp4?v=4d7cf83"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">I can put Armonic on my home screen, with an icon of its own. It then opens without the browser's bars, which leaves more room for the notes</button></li>
+<li><button type="button" data-at="25.93">If the song that was open has been deleted in the meantime, the icon on the home screen opens the list</button></li>
+<li><button type="button" data-at="42.17">I hear a song on an iPhone, even if it's in silent mode</button></li>
+<li><button type="button" data-at="61.58">While a song plays, the screen stays on</button></li>
+<li><button type="button" data-at="86.13">If a call comes in, or if I lock the phone or open another app, the song pauses. Afterwards, one tap goes on from the same place</button></li>
+<li><button type="button" data-at="121.8">If the phone has closed Armonic in the meantime, the song opens at the same place again, with the same speed and passage</button></li>
+<li><button type="button" data-at="161.14">On a phone, all the sound of a song together never needs more than 250 MB of memory, however long the song is</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=4d7cf83" src="tour.mp4?v=4d7cf83"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/4d7cf836486615614f646c187280bc94df54e421">4d7cf83</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

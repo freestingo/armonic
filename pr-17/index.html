@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 17</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/17">Pull request 17</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=cfbbe4c" src="new-tests.mp4?v=cfbbe4c"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">When I open a finished song from the list, I see its notes fall onto a full 88-key piano. Each note reaches its key at the moment it sounds</button></li>
+<li><button type="button" data-at="18.47">While a key is held, it's lit. If its note rings on because of the pedal, the key stays lit faintly. I also see whether the pedal is down</button></li>
+<li><button type="button" data-at="41.1">A thin strip shows the whole song and where I am in it. When I click or drag on it, I jump there</button></li>
+<li><button type="button" data-at="57.53">The harder a note was struck, the stronger its colour</button></li>
+<li><button type="button" data-at="67.37">Every C on the keyboard shows its name. When I point at a falling note, I see its name too, such as F♯4</button></li>
+<li><button type="button" data-at="87.8">I can play a song, pause it and go on from the same place. Stop takes me back to the beginning</button></li>
+<li><button type="button" data-at="108.3">One click takes me back five seconds, also while the song plays</button></li>
+<li><button type="button" data-at="129.3">The space bar plays and pauses, and the arrow keys jump five seconds back or forward</button></li>
+<li><button type="button" data-at="150.9">The MIDI piano plays each note as hard and as long as it was played, and lets it ring while the pedal is down</button></li>
+<li><button type="button" data-at="170.73">I can click any key and hear it, also while a song plays</button></li>
+<li><button type="button" data-at="184.66">When I go back to the songs, the list is up to date at once</button></li>
+<li><button type="button" data-at="195.2">If I open a song whose notes aren't there, I see why</button></li>
+<li><button type="button" data-at="219.76">On a phone, I can read the title of a finished song and use all its buttons</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=cfbbe4c" src="tour.mp4?v=cfbbe4c"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/cfbbe4c02911286453573116e71f74b0dcb531e6">cfbbe4c</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

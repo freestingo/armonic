@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 30</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/30">Pull request 30</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=8c18235" src="new-tests.mp4?v=8c18235"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">I can install the worker for the graphics card on a laptop with Linux, following written steps. It starts by itself after a restart, and updates itself like on the first laptop</button></li>
+<li><button type="button" data-at="58.95">If the driver of the graphics card is missing for a while, the worker starts again once it's back, and still updates itself</button></li>
+<li><button type="button" data-at="89.46">When another program needs the graphics card, Armonic leaves it at once, so that the other program isn't disturbed. The other laptop goes on with the song. Once the card is free, Armonic uses it again</button></li>
+<li><button type="button" data-at="132.51">If the worker is already installed, it can use the graphics card later. The updater then gets the version for it, although that has the same number</button></li>
+<li><button type="button" data-at="158.14">The laptop without a graphics card doesn't have to download more than before</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=8c18235" src="tour.mp4?v=8c18235"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/8c18235b55a59b34f3af3c2658e3646136a09da3">8c18235</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

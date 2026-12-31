@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 11</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/11">Pull request 11</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=594ac53" src="new-tests.mp4?v=594ac53"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">For each song, I see what's happening: waiting, isolating the piano, writing down the notes, done or failed. The list changes by itself</button></li>
+<li><button type="button" data-at="23.07">While a song is being processed, I see roughly how much longer it takes</button></li>
+<li><button type="button" data-at="35.73">If the laptop restarts in the middle of a song, only the step it was working on starts over</button></li>
+<li><button type="button" data-at="53.23">If a song fails, I see the reason in plain words and can try again</button></li>
+<li><button type="button" data-at="63.8">Several songs are processed one after the other, in the order they were added</button></li>
+<li><button type="button" data-at="91.13">Only my laptop can fetch songs to work on and hand in results. That takes a secret key, which only the laptop and the VPS have</button></li>
+<li><button type="button" data-at="107.13">If my laptop is asleep, off or offline, the app says that it's waiting for the laptop. When the laptop is back, the work goes on by itself</button></li>
+<li><button type="button" data-at="135.2">If Armonic on the VPS and on the laptop have versions that don't fit together, songs wait, and the app says why</button></li>
+<li><button type="button" data-at="150.13">When a mix is done, I can download the backing track, the isolated piano and the MIDI file. For solo piano, I can download the MIDI file. The files are named after the song</button></li>
+<li><button type="button" data-at="172.26">I can listen to the original, the backing track and the isolated piano right in the app, one at a time, to hear whether the separation worked</button></li>
+<li><button type="button" data-at="186.76">I can listen without touching the mouse</button></li>
+<li><button type="button" data-at="200.8">If Armonic is restarting when I open one of its pages, such as during an update, I see a clear message and can try again</button></li>
+<li><button type="button" data-at="228.66">If Armonic is running but has a problem, it says so, and doesn't claim to be restarting</button></li>
+<li><button type="button" data-at="239.93">If Armonic updates itself while the laptop is working on a song, the work goes on afterwards</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=594ac53" src="tour.mp4?v=594ac53"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/594ac530f16be6b5df624952bf1bf6a8cedbdd5a">594ac53</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

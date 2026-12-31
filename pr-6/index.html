@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 6</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/6">Pull request 6</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=6491b7f" src="new-tests.mp4?v=6491b7f"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">At most ten minutes after a merge, the new version runs on my VPS without me doing anything</button></li>
+<li><button type="button" data-at="18.47">If a new version doesn't start properly, the previous one returns with its database and the app tells me</button></li>
+<li><button type="button" data-at="47.2">A version that didn't come from an approved change isn't installed</button></li>
+<li><button type="button" data-at="74.93">If the VPS loses power in the middle of an update, the previous version returns with its database</button></li>
+<li><button type="button" data-at="93.93">If Tailscale restarts, Armonic can be reached again without me doing anything</button></li>
+<li><button type="button" data-at="111.1">If even the previous version doesn't start any more, the next version still gets installed</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=6491b7f" src="tour.mp4?v=6491b7f"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/6491b7ff6ee6e1f741d7d388b1c3b9e09bc40a36">6491b7f</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

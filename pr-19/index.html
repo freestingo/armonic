@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 19</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/19">Pull request 19</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=51cb012" src="new-tests.mp4?v=51cb012"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">I can change the speed between 25% and 200% while the song plays, and the pitch stays the same</button></li>
+<li><button type="button" data-at="40.32">The original and the MIDI piano stay within 20 ms of each other, at every speed and also after pausing, jumping and looping</button></li>
+<li><button type="button" data-at="100.68">I can mark the beginning and the end of a passage. It repeats without a gap until I turn that off</button></li>
+<li><button type="button" data-at="130.09">A long passage goes back to its beginning without a gap too, although that was played a while ago</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=51cb012" src="tour.mp4?v=51cb012"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/51cb012bf50ee576c21120475e19bad743dc0d70">51cb012</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

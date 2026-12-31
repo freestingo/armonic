@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 18</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/18">Pull request 18</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=2f99b2a" src="new-tests.mp4?v=2f99b2a"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">The ten seconds of music that go through the real models on every PR also have to play in the study view, with the original and the MIDI piano together</button></li>
+<li><button type="button" data-at="56.42">I can set the volume of the backing track, the isolated piano and the MIDI piano separately while a song plays. For solo piano, there are two sliders instead: original and MIDI piano</button></li>
+<li><button type="button" data-at="98.92">One click on the name of a sound turns it off or on again, so that I can quickly compare the original with the MIDI piano</button></li>
+<li><button type="button" data-at="129.02">With the MIDI piano off, I hear exactly the original, from the first sample to the last</button></li>
+<li><button type="button" data-at="147.95">Armonic remembers the volumes for the next song</button></li>
+<li><button type="button" data-at="171.42">The original and the MIDI piano sound at the same moment, also after pausing and jumping</button></li>
+<li><button type="button" data-at="192.89">When I switch to another tab, the music goes on without stumbling. When I come back, the notes are where they should be</button></li>
+<li><button type="button" data-at="220.25">A song of 30 minutes starts to play within two seconds, just like a short one, because Armonic loads the sound in pieces</button></li>
+<li><button type="button" data-at="244.85">If the connection breaks while a song plays, the music waits and I see why. When the connection is back, I can go on from the same place</button></li>
+<li><button type="button" data-at="291.82">If the folder with the audio files disappears while a song plays, I see that too, and can go on when it's back</button></li>
+<li><button type="button" data-at="316.52">After a click on a volume, the space bar and the arrow keys still belong to the song</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=2f99b2a" src="tour.mp4?v=2f99b2a"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/2f99b2a87c88d53624e26716c036d93044231fec">2f99b2a</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>

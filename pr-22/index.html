@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armonic: PR 22</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 60rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 0.5rem; background: #111; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 0.75rem 0; }
+  button { width: 100%; padding: 0; vertical-align: top; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { text-decoration: underline; }
+</style>
+<h1><a href="https://github.com/freestingo/armonic/pull/22">Pull request 22</a></h1>
+<p>Turn the sound on.</p>
+<h2>What's new</h2>
+<video id="new" controls playsinline preload="metadata" poster="poster.jpg?v=59d9afe" src="new-tests.mp4?v=59d9afe"></video>
+<p>Tap a line to jump to it.</p>
+<ol><li><button type="button" data-at="0">When I hold my phone sideways, the whole study view fits on it without scrolling: the buttons, the strip, the falling notes and the keyboard. The notes get about half of the height</button></li>
+<li><button type="button" data-at="15.94">The volumes and the speed open with a tap. They lie over the falling notes, and the song goes on, so I hear every change at once</button></li>
+<li><button type="button" data-at="36.64">The keyboard only shows the part that the song uses, so that its keys are as wide as possible</button></li>
+<li><button type="button" data-at="58.88">With two fingers, I can make the keys wider or narrower, and move them sideways</button></li>
+<li><button type="button" data-at="80.95">I can play chords with several fingers</button></li>
+<li><button type="button" data-at="91.03">A tap on the falling notes pauses the song, and another one goes on. When I leave my finger on a note, I see its name</button></li>
+<li><button type="button" data-at="109.92">When I hold my phone upright, the study view fits on it too, with everything in it</button></li>
+<li><button type="button" data-at="128.76">The list of songs has the whole screen, without a piano whose keys are too narrow to play</button></li>
+<li><button type="button" data-at="140.79">Every button and every slider is large enough for a finger. Nothing is cut off, and nothing lies under the notch</button></li>
+<li><button type="button" data-at="172.04">A song without notes shows the whole keyboard</button></li>
+<li><button type="button" data-at="180.29">Every PR also opens Armonic at the size of a phone in WebKit, the engine of Safari</button></li></ol>
+<h2>Tour of the main features</h2>
+<video id="tour" controls playsinline preload="metadata" poster="poster.jpg?v=59d9afe" src="tour.mp4?v=59d9afe"></video>
+<p>Filmed by GitHub from the tests of commit <a href="https://github.com/freestingo/armonic/commit/59d9afefab9688c4ec3d55728724950363808e53">59d9afe</a>.</p>
+<script>
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const video = document.getElementById("new");
+      video.currentTime = Number(button.dataset.at);
+      video.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      video.play();
+    });
+  }
+</script>
+</html>
