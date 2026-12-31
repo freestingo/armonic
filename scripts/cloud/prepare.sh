@@ -20,6 +20,8 @@ if [ "$(node --version)" != "$version" ]; then
   curl --fail --silent --show-error "https://nodejs.org/dist/$version/node-$version-linux-x64.tar.xz" |
     tar --extract --xz --directory ~/.local --strip-components 1
 fi
+# The machine only has the branch that it started on, and the film compares that with main.
+git fetch --quiet origin main
 pnpm install --frozen-lockfile
 pnpm exec playwright install --with-deps --only-shell chromium webkit
 
