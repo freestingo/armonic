@@ -1,6 +1,6 @@
 # Stage 5: two laptops, one of them with a graphics card
 
-Status: **approved by the owner on 31 December 2026. Every criterion is met. What's left is to install the worker on the second laptop.**
+Status: **approved by the owner on 31 December 2026, and finished**
 
 So far, one laptop does all the work, on its processor. At the end of this stage, a second one with an NVIDIA graphics card does the songs, in about a seventh of the time. The first one steps in when the second one can't work.
 
