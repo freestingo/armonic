@@ -126,3 +126,23 @@ describe("the installation on a laptop", () => {
     }
   });
 });
+
+describe("the updates", () => {
+  const checks = readFileSync(".github/workflows/checks.yml", "utf8");
+
+  // Otherwise, an installation would keep its old version without a word.
+  it.each([
+    ["the server", "publish", update],
+    ["the laptop", "publish-worker", readFileSync("deploy/laptop/update.sh", "utf8")],
+    [
+      "the laptop with a graphics card",
+      "publish-nvidia",
+      readFileSync("deploy/laptop/compose.nvidia.yaml", "utf8"),
+    ],
+  ])("%s looks for them where GitHub publishes them", (_, job, installation) => {
+    const [, image] = serviceIn(checks, job).match(/^ {6}IMAGE: (\S+)$/m) ?? [];
+    const [, latest] = serviceIn(checks, job).match(/^ {6}LATEST: (\S+)$/m) ?? [];
+    const [, source] = installation.match(/UPDATES_FROM(?::-|: )([^\s}]+)/) ?? [];
+    expect(source).toBe(`${image}:${latest}`);
+  });
+});
