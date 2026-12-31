@@ -141,8 +141,11 @@ test("On a real graphics card, another program gets the memory that it needs whi
   page,
   start,
 }) => {
-  const alone = await runOtherProgram();
   await openSongs(page);
+  let alone = Number.NaN;
+  await fastForward(page, "First, the other program runs alone", async () => {
+    alone = await runOtherProgram();
+  });
   await start({ hasCard: true });
   await addMix(page, "A minute and a half", 90);
   // First, it says two minutes. So by now, it's really calculating.
