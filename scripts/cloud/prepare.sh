@@ -12,9 +12,14 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != true ]; then
   exit 1
 fi
 
-# The machine has an older Node. It looks for programs in ~/.local/bin first, and that's where
-# this puts the right one. pnpm switches to the right version of itself.
-PNPM_HOME=$HOME/.local pnpm runtime set node "$(cat .node-version)" --global
+# The machine has an older Node. It looks for programs in ~/.local/bin first, so the right one goes
+# there. This is the official download, because the one from `pnpm runtime` has no npx, and the
+# machine's old npx ignores the one-week rule in .npmrc. pnpm switches to its right version itself.
+version=v$(cat .node-version)
+if [ "$(node --version)" != "$version" ]; then
+  curl --fail --silent --show-error "https://nodejs.org/dist/$version/node-$version-linux-x64.tar.xz" |
+    tar --extract --xz --directory ~/.local --strip-components 1
+fi
 pnpm install --frozen-lockfile
 pnpm exec playwright install --with-deps --only-shell chromium webkit
 
