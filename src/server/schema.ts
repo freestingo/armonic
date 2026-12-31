@@ -28,6 +28,8 @@ export const settings = sqliteTable("settings", {
 /**
  * Every change to the database so far, oldest first. A new version of Armonic runs the ones that
  * a database hasn't had yet. Only ever add to the end, because the others have already happened.
+ * SQLite itself counts them. Drizzle's tool for this would need files of its own on the server, and
+ * a way to take over the databases that already exist.
  */
 export const CHANGES = [
   `CREATE TABLE songs (

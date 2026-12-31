@@ -1,9 +1,22 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!src/routeTree.gen.ts", "!.claude/skills", "!**/*.md"] },
-  "formatter": { "indentStyle": "space", "lineWidth": 100 },
-  "css": { "parser": { "tailwindDirectives": true } },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!src/routeTree.gen.ts", "!.claude/skills", "!**/*.md"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 100
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "linter": {
     "rules": {
       "preset": "recommended",
@@ -48,7 +61,10 @@
           }
         }
       },
-      "suspicious": { "noDeprecatedImports": "error", "noImportCycles": "error" }
+      "suspicious": {
+        "noDeprecatedImports": "error",
+        "noImportCycles": "error"
+      }
     }
   },
   "overrides": [
@@ -56,14 +72,62 @@
       "includes": ["src/components/ui/**"],
       "linter": {
         "rules": {
-          "a11y": {
-            "noLabelWithoutControl": "off",
-            "useKeyWithClickEvents": "off",
-            "useSemanticElements": "off"
+          "correctness": {
+            "noRestrictedElements": "off"
           },
-          "correctness": { "noRestrictedElements": "off" },
-          "style": { "noRestrictedImports": "off" },
-          "suspicious": { "noArrayIndexKey": "off", "noDoubleEquals": "off" }
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/ui/{button-group,field,input-group,item}.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useSemanticElements": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/ui/input-group.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useKeyWithClickEvents": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/ui/label.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/ui/{field,slider}.tsx"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noArrayIndexKey": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/ui/field.tsx"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noDoubleEquals": "off"
+          }
         }
       }
     }

@@ -55,6 +55,12 @@ describe("All code must be automatically statically formatted, linted and checke
     expect([linter.enabled, formatter.enabled, files.ignoreUnknown]).not.toContain(false);
   });
 
+  it("switches no rule of Biome off for our own code, only for some files of shadcn", () => {
+    const { overrides }: { overrides: { includes: string[] }[] } = JSON.parse(read("biome.json"));
+    const places = overrides.flatMap(({ includes }) => includes);
+    expect(places.filter((place) => !place.startsWith("src/components/ui/"))).toEqual([]);
+  });
+
   // These start the real tools, which takes a while on a busy computer.
   it("has Biome read every other file that it's meant for", { timeout: 30_000 }, () => {
     const seen = filesFrom("@biomejs/biome/bin/biome", "check", "--verbose");

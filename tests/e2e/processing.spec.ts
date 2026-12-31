@@ -387,7 +387,6 @@ test("I can listen without touching the mouse", async ({ page, sound }) => {
   await page.getByRole("button", { name: "Listen" }).press("Enter");
   await button(page, "Play").press("Space");
   await expect(song(page, "One tone")).toContainText("0:01 / 0:06");
-  await page.waitForTimeout(500);
   const now = Date.now();
   const heard = await sound.heard();
   expect(heard.level(now - 500, now - 100)).toBeGreaterThan(-40);

@@ -24,7 +24,8 @@ export function Panel({ label, sign, children }: Props) {
         aria-label={label}
         align="end"
         sideOffset={50}
-        className="w-[min(24rem,calc(100vw-1rem))]"
+        // The popover stays 5 pixels away from the edge of the screen, on both sides.
+        className="w-[min(24rem,calc(100vw-10px))]"
       >
         {children}
       </PopoverContent>

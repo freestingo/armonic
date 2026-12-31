@@ -162,7 +162,6 @@ The owner set these on 29 December 2026.
 | TanStack Start and SQLite | A .NET backend, or Next.js | One language from database to screen, and little need for server-rendered pages |
 | Deliberate exceptions to the one-week rule for packages | No exceptions | The rule should protect the project, not hold it back. Nitro was the first exception |
 | shadcn's components for everything but the piano | Our own, or the browser's | They look the same everywhere, work with a keyboard and a screen reader, and agents know them |
-| A list of changes to the database, counted by SQLite itself | Drizzle's tool for that | It only takes a few lines, and databases that already exist stay as they are |
 | Falling notes | A sideways piano roll | Keys are large enough to click and look like a real keyboard |
 | A phone only shows the keys that a song uses | The whole keyboard | All 88 keys would be 14 pixels wide on it, and a finger needs 44 |
 | On a phone, the song pauses when nobody sees it | Playing on in the background | The owner wants it that way. A laptop goes on behind another tab |
