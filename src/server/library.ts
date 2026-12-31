@@ -156,7 +156,9 @@ export class Library {
     return navigator.locks.request(`finish ${id}`, async () => {
       const song = await this.find(id);
       if (song?.stage !== step) {
-        await (song && remove(placeOfResults(song, laptop)));
+        if (song) {
+          await remove(placeOfResults(song, laptop));
+        }
         return OVER;
       }
       try {
@@ -243,11 +245,11 @@ const placeOfResults = ({ place }: Found, laptop: string) =>
  */
 async function putInPlace(song: Found, folder: string): Promise<boolean> {
   const { place } = song;
-  const complete = join(place, COMPLETE);
-  await moveAll(complete, place);
+  const [results, complete] = [resultsOf(song), join(place, COMPLETE)];
+  await move(results, complete, place);
   const inPlace = await list(place);
   // That's all of them or none, unless an older version of Armonic has already put one there.
-  const missing = resultsOf(song).filter((name) => !inPlace.includes(name));
+  const missing = results.filter((name) => !inPlace.includes(name));
   if (missing.length > 0) {
     const handedIn = await list(folder);
     if (!missing.every((name) => handedIn.includes(name))) {
@@ -255,15 +257,17 @@ async function putInPlace(song: Found, folder: string): Promise<boolean> {
     }
     await rm(complete, { recursive: true, force: true });
     await rename(folder, complete);
-    await moveAll(complete, place);
+    await move(results, complete, place);
   }
   const leftovers = (await list(place)).filter((name) => name.endsWith(UNFINISHED));
   await Promise.all(leftovers.map((name) => remove(join(place, name))));
   return true;
 }
 
-async function moveAll(from: string, to: string) {
-  for (const name of await list(from)) {
+/** Moves these files, as far as they're there. Anything else could be from a step that's over. */
+async function move(names: string[], from: string, to: string) {
+  const there = await list(from);
+  for (const name of names.filter((one) => there.includes(one))) {
     await rename(join(from, name), join(to, name));
   }
 }

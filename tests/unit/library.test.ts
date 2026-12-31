@@ -232,6 +232,21 @@ describe("the results of a step", () => {
     await expectAllFrom(id, "fast");
   });
 
+  it("don't get mixed up with those of the next step, even if one arrives too late", async () => {
+    const id = await addPrelude();
+    const before = await find(id);
+    await handIn(id, "fast", ...BOTH);
+    await finish(id, "fast");
+    await save(before, "slow", "piano.flac");
+    await handIn(id, "slow", "piano.mid");
+    expect(await library.finishStep(id, "transcribe", "slow")).toBeUndefined();
+    const contents = ["backing.flac", "piano.flac", "piano.mid"].map((name) =>
+      readFile(inSong(id, name), "utf8"),
+    );
+    expect(await Promise.all(contents)).toEqual(["fast", "fast", "slow"]);
+    expect(await readdir(inSong(id))).toHaveLength(4);
+  });
+
   it("don't bring back a song that was deleted while they arrived", async () => {
     const id = await addPrelude();
     const song = await find(id);
