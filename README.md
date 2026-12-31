@@ -6,7 +6,7 @@ You can add songs, get their piano as MIDI, and watch the notes fall onto a keyb
 
 ## Install it
 
-[These steps](docs/install.md) put Armonic on your own server. [These](docs/install-laptop.md) install the worker on a laptop, which isolates the piano and writes down its notes. If the laptop has a graphics card from NVIDIA, that takes about as long as the song. Otherwise, it's nine times as long. Both keep themselves up to date.
+[These steps](docs/install.md) put Armonic on your own server. [These](docs/install-laptop.md) install the worker on a laptop, which isolates the piano and writes down its notes. If the laptop has a graphics card from NVIDIA, that takes a little longer than the song. Otherwise, it's nine times as long. Both keep themselves up to date.
 
 ## Work on it
 

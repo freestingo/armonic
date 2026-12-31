@@ -1,6 +1,6 @@
 # Stage 5: two laptops, one of them with a graphics card
 
-Status: **approved by the owner on 31 December 2026, and being built**
+Status: **approved by the owner on 31 December 2026. Every criterion is met. What's left is to install the worker on the second laptop.**
 
 So far, one laptop does all the work, on its processor. At the end of this stage, a second one with an NVIDIA graphics card does the songs, in about a seventh of the time. The first one steps in when the second one can't work.
 
@@ -39,7 +39,7 @@ In B5, Armonic knows the laptops that have been in touch since it started, and w
 
 In B6, a laptop whose worker was installed before that has no name yet. It goes on like that until its owner gives it one, as described in [the installation](../install-laptop.md#updates).
 
-G1 needs the real card, so no test on GitHub can show it. The same goes for the card's part of G2 and G3. The real laptop shows them with `pnpm test:card`, and every change to that part needs a new trial there.
+G1 needs the real card, so no test on GitHub can show it. The same goes for the card's part of G2 and G3. The real laptop shows them with `pnpm test:card`, and every change to that part needs a new trial there. In the one on 31 December 2026, the mix was done after 4 minutes and 45 seconds, and all notes were the same with and without the card. Another program was 98% as fast next to Armonic as without it. That was a small one made for this trial, and the music was made for tests too.
 
 In G3, the worker notices another program by the memory that it takes from the card. Programs that only wait for something to do, and the desktop, may keep up to 1 GB, and Armonic works next to them. If a program has ended, it can take half a minute until Armonic uses the card again.
 

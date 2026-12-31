@@ -55,7 +55,7 @@ From now on, it starts by itself together with Docker Desktop.
 
 ## On Linux, with a graphics card
 
-While a laptop with a graphics card is ready, it gets all the songs, and the others rest. A mix takes about as long as the song itself on a GeForce GTX 1050 Ti, instead of nine times as long.
+While a laptop with a graphics card is ready, it gets all the songs, and the others rest. On a GeForce GTX 1050 Ti, a mix takes a little longer than the song itself, instead of nine times as long.
 
 You need:
 
