@@ -7,12 +7,20 @@ resolution-markers = [
 supported-markers = [
     "platform_machine == 'x86_64' and sys_platform == 'linux'",
 ]
+conflicts = [[
+    { package = "armonic-worker", extra = "cpu" },
+    { package = "armonic-worker", extra = "nvidia" },
+]]
 
 [options]
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P1W"
 
 [manifest]
+constraints = [
+    { name = "torch", specifier = "==2.11.0" },
+    { name = "torchaudio", specifier = "==2.11.0" },
+]
 excludes = [
     "diffq",
     "julius",
@@ -31,6 +39,7 @@ excludes = [
     "sox",
     "tensorboard",
     "torch-optimizer",
+    "triton",
 ]
 
 [[package]]
@@ -49,9 +58,17 @@ dependencies = [
     { name = "requests" },
     { name = "soundfile" },
     { name = "soxr" },
-    { name = "torch" },
-    { name = "torchaudio" },
     { name = "transkun" },
+]
+
+[package.optional-dependencies]
+cpu = [
+    { name = "torch", version = "2.11.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" } },
+    { name = "torchaudio", version = "2.11.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" } },
+]
+nvidia = [
+    { name = "torch", version = "2.11.0+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" } },
+    { name = "torchaudio", version = "2.11.0+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" } },
 ]
 
 [package.dev-dependencies]
@@ -74,10 +91,13 @@ requires-dist = [
     { name = "requests", specifier = "==2.34.2" },
     { name = "soundfile", specifier = "==0.14.0" },
     { name = "soxr", specifier = "==1.2.0" },
-    { name = "torch", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cpu" },
-    { name = "torchaudio", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cpu" },
+    { name = "torch", marker = "extra == 'cpu'", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "armonic-worker", extra = "cpu" } },
+    { name = "torch", marker = "extra == 'nvidia'", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cu126", conflict = { package = "armonic-worker", extra = "nvidia" } },
+    { name = "torchaudio", marker = "extra == 'cpu'", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "armonic-worker", extra = "cpu" } },
+    { name = "torchaudio", marker = "extra == 'nvidia'", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cu126", conflict = { package = "armonic-worker", extra = "nvidia" } },
     { name = "transkun", specifier = "==2.0.1" },
 ]
+provides-extras = ["cpu", "nvidia"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -102,7 +122,9 @@ dependencies = [
     { name = "scipy" },
     { name = "six" },
     { name = "soundfile" },
-    { name = "torch" },
+    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "torch", version = "2.11.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "torch", version = "2.11.0+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" }, marker = "extra == 'extra-14-armonic-worker-nvidia'" },
     { name = "tqdm" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/3e/ee/167ed7ee5e7dd64e7702b157bdbcc6c0b6619383518d07c4a2943ec6cad9/audio_separator-0.49.1.tar.gz", hash = "sha256:df52cb60887d2debfe6171d1fd3c817ebc3d48985b2338ed2902820ab4d4ba85", size = 384587, upload-time = "2026-12-01T05:18:39.067Z" }
@@ -180,6 +202,134 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/59/df/0bf7ef6c2534c140bb4c3d787e1557542e50a96b393659efaa4f39f9a45a/cloudpickle-3.1.3.tar.gz", hash = "sha256:cbe9fde14429a5db009ea05ce94e5182cf998c97b96918d50c10f73f9c2f4f33", size = 22576, upload-time = "2026-11-18T10:27:18.82Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a4/42/3b121b42b114919ffc6195a81c1c7065a465f62f46477fbdb87a07699e51/cloudpickle-3.1.3-py3-none-any.whl", hash = "sha256:1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb", size = 22399, upload-time = "2026-11-18T10:27:17.534Z" },
+]
+
+[[package]]
+name = "cuda-bindings"
+version = "12.9.11"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+dependencies = [
+    { name = "cuda-pathfinder", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ad/b1/b7419d88a8de1ea9c0ff112b82ad58171614b19fc8304e81e53e2a34a364/cuda_bindings-12.9.11-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:81c2cca411b119d80c0e820bf4436dadd45c322ee8a01406de82e0d9dc3c9c03", size = 6064421, upload-time = "2026-11-20T16:52:29.93Z" },
+]
+
+[[package]]
+name = "cuda-bindings"
+version = "13.5.1"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+dependencies = [
+    { name = "cuda-pathfinder", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/84/66/e9c8ab43f7ebeeb0dadf575f76d3a277b7b52157c88c0e1e74a0d9a61611/cuda_bindings-13.5.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:fb2dc7ec757658eaa49cabb6cc940fef6c52e896dfd1c26e13f34f389240e31b", size = 8371525, upload-time = "2026-12-08T01:03:28.746Z" },
+]
+
+[[package]]
+name = "cuda-pathfinder"
+version = "1.10.2"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/57/a1/f429c98a636585afdbfdbcc54b60572b5f355326e2e4d4137640d4fa8bb3/cuda_pathfinder-1.10.2-py3-none-any.whl", hash = "sha256:8852df4715c81592b3eda8aa51dc5c1303116507eda5f4e0250305628ae8c8af", size = 65121, upload-time = "2026-12-22T20:24:08.011Z" },
+]
+
+[[package]]
+name = "cuda-toolkit"
+version = "12.6.3"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ad/88/2dbc37975fffb874418b14380418a1b99cb36f2101fd1d08c54e06ee8c95/cuda_toolkit-12.6.3-py2.py3-none-any.whl", hash = "sha256:79d8605baeb6c2f695761e0efb54bc62dbc3c9e32eb0742df7669c07befaa8f7", size = 2288, upload-time = "2025-08-13T02:03:05.283Z" },
+]
+
+[package.optional-dependencies]
+cublas = [
+    { name = "nvidia-cublas-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+cudart = [
+    { name = "nvidia-cuda-runtime-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+cufft = [
+    { name = "nvidia-cufft-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+cufile = [
+    { name = "nvidia-cufile-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+cupti = [
+    { name = "nvidia-cuda-cupti-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+curand = [
+    { name = "nvidia-curand-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+cusolver = [
+    { name = "nvidia-cusolver-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+cusparse = [
+    { name = "nvidia-cusparse-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+nvjitlink = [
+    { name = "nvidia-nvjitlink-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+nvrtc = [
+    { name = "nvidia-cuda-nvrtc-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+nvtx = [
+    { name = "nvidia-nvtx-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+
+[[package]]
+name = "cuda-toolkit"
+version = "13.0.2"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/57/b2/453099f5f3b698d7d0eab38916aac44c7f76229f451709e2eb9db6615dcd/cuda_toolkit-13.0.2-py2.py3-none-any.whl", hash = "sha256:b198824cf2f54003f50d64ada3a0f184b42ca0846c1c94192fa269ecd97a66eb", size = 2364, upload-time = "2025-12-19T23:24:07.328Z" },
+]
+
+[package.optional-dependencies]
+cublas = [
+    { name = "nvidia-cublas", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+cudart = [
+    { name = "nvidia-cuda-runtime", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+cufft = [
+    { name = "nvidia-cufft", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+cufile = [
+    { name = "nvidia-cufile", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+cupti = [
+    { name = "nvidia-cuda-cupti", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+curand = [
+    { name = "nvidia-curand", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+cusolver = [
+    { name = "nvidia-cusolver", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+cusparse = [
+    { name = "nvidia-cusparse", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+nvjitlink = [
+    { name = "nvidia-nvjitlink", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+nvrtc = [
+    { name = "nvidia-cuda-nvrtc", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+nvtx = [
+    { name = "nvidia-nvtx", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
 ]
 
 [[package]]
@@ -392,6 +542,281 @@ wheels = [
 ]
 
 [[package]]
+name = "nvidia-cublas"
+version = "13.1.0.3"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e7/44/423ac00af4dd95a5aeb27207e2c0d9b7118702149bf4704c3ddb55bb7429/nvidia_cublas-13.1.0.3-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:ee8722c1f0145ab246bccb9e452153b5e0515fd094c3678df50b2a0888b8b171", size = 423133236, upload-time = "2025-10-09T08:59:32.536Z" },
+]
+
+[[package]]
+name = "nvidia-cublas-cu12"
+version = "12.6.4.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/af/eb/ff4b8c503fa1f1796679dce648854d58751982426e4e4b37d6fce49d259c/nvidia_cublas_cu12-12.6.4.1-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:08ed2686e9875d01b58e3cb379c6896df8e76c75e0d4a7f7dace3d7b6d9ef8eb", size = 393138322, upload-time = "2024-11-20T17:40:25.65Z" },
+]
+
+[[package]]
+name = "nvidia-cuda-cupti"
+version = "13.0.85"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/33/6d/737d164b4837a9bbd202f5ae3078975f0525a55730fe871d8ed4e3b952b0/nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl", hash = "sha256:4eb01c08e859bf924d222250d2e8f8b8ff6d3db4721288cf35d14252a4d933c8", size = 10715597, upload-time = "2025-09-04T08:26:51.312Z" },
+]
+
+[[package]]
+name = "nvidia-cuda-cupti-cu12"
+version = "12.6.80"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/49/60/7b6497946d74bcf1de852a21824d63baad12cd417db4195fc1bfe59db953/nvidia_cuda_cupti_cu12-12.6.80-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:6768bad6cab4f19e8292125e5f1ac8aa7d1718704012a0e3272a6f61c4bce132", size = 8917980, upload-time = "2024-11-20T17:36:04.019Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/24/120ee57b218d9952c379d1e026c4479c9ece9997a4fb46303611ee48f038/nvidia_cuda_cupti_cu12-12.6.80-py3-none-manylinux2014_x86_64.whl", hash = "sha256:a3eff6cdfcc6a4c35db968a06fcadb061cbc7d6dde548609a941ff8701b98b73", size = 8917972, upload-time = "2024-10-01T16:58:06.036Z" },
+]
+
+[[package]]
+name = "nvidia-cuda-nvrtc"
+version = "13.0.88"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c3/68/483a78f5e8f31b08fb1bb671559968c0ca3a065ac7acabfc7cee55214fd6/nvidia_cuda_nvrtc-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl", hash = "sha256:ad9b6d2ead2435f11cbb6868809d2adeeee302e9bb94bcf0539c7a40d80e8575", size = 90215200, upload-time = "2025-09-04T08:28:44.204Z" },
+]
+
+[[package]]
+name = "nvidia-cuda-nvrtc-cu12"
+version = "12.6.85"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f5/31/ffb400c5ae99daf09687aa6c42831c5d824f71c4851363ed2a4a1ac52bab/nvidia_cuda_nvrtc_cu12-12.6.85-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl", hash = "sha256:800927308ccc5dd6246d3f61f7fcef2ed7ec4e59e199090d360d3293f78bd5a2", size = 23649944, upload-time = "2024-11-20T17:38:06.511Z" },
+]
+
+[[package]]
+name = "nvidia-cuda-runtime"
+version = "13.0.96"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2e/24/d1558f3b68b1d26e706813b1d10aa1d785e4698c425af8db8edc3dced472/nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:7f82250d7782aa23b6cfe765ecc7db554bd3c2870c43f3d1821f1d18aebf0548", size = 2243632, upload-time = "2025-10-09T08:55:36.117Z" },
+]
+
+[[package]]
+name = "nvidia-cuda-runtime-cu12"
+version = "12.6.77"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e1/23/e717c5ac26d26cf39a27fbc076240fad2e3b817e5889d671b67f4f9f49c5/nvidia_cuda_runtime_cu12-12.6.77-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:ba3b56a4f896141e25e19ab287cd71e52a6a0f4b29d0d31609f60e3b4d5219b7", size = 897690, upload-time = "2024-11-20T17:35:30.697Z" },
+    { url = "https://files.pythonhosted.org/packages/f0/62/65c05e161eeddbafeca24dc461f47de550d9fa8a7e04eb213e32b55cfd99/nvidia_cuda_runtime_cu12-12.6.77-py3-none-manylinux2014_x86_64.whl", hash = "sha256:a84d15d5e1da416dd4774cb42edf5e954a3e60cc945698dc1d5be02321c44dc8", size = 897678, upload-time = "2024-10-01T16:57:33.821Z" },
+]
+
+[[package]]
+name = "nvidia-cudnn-cu12"
+version = "9.10.2.21"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nvidia-cublas-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ba/51/e123d997aa098c61d029f76663dedbfb9bc8dcf8c60cbd6adbe42f76d049/nvidia_cudnn_cu12-9.10.2.21-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:949452be657fa16687d0930933f032835951ef0892b37d2d53824d1a84dc97a8", size = 706758467, upload-time = "2025-06-06T21:54:08.597Z" },
+]
+
+[[package]]
+name = "nvidia-cudnn-cu13"
+version = "9.19.0.56"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nvidia-cublas", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a3/22/0b4b932655d17a6da1b92fa92ab12844b053bb2ac2475e179ba6f043da1e/nvidia_cudnn_cu13-9.19.0.56-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:d20e1734305e9d68889a96e3f35094d733ff1f83932ebe462753973e53a572bf", size = 366066321, upload-time = "2026-02-03T20:44:52.837Z" },
+]
+
+[[package]]
+name = "nvidia-cufft"
+version = "12.0.0.61"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nvidia-nvjitlink", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a8/2f/7b57e29836ea8714f81e9898409196f47d772d5ddedddf1592eadb8ab743/nvidia_cufft-12.0.0.61-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:6c44f692dce8fd5ffd3e3df134b6cdb9c2f72d99cf40b62c32dde45eea9ddad3", size = 214085489, upload-time = "2025-09-04T08:31:56.044Z" },
+]
+
+[[package]]
+name = "nvidia-cufft-cu12"
+version = "11.3.0.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nvidia-nvjitlink-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8f/16/73727675941ab8e6ffd86ca3a4b7b47065edcca7a997920b831f8147c99d/nvidia_cufft_cu12-11.3.0.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:ccba62eb9cef5559abd5e0d54ceed2d9934030f51163df018532142a8ec533e5", size = 200221632, upload-time = "2024-11-20T17:41:32.357Z" },
+    { url = "https://files.pythonhosted.org/packages/60/de/99ec247a07ea40c969d904fc14f3a356b3e2a704121675b75c366b694ee1/nvidia_cufft_cu12-11.3.0.4-py3-none-manylinux2014_x86_64.whl", hash = "sha256:768160ac89f6f7b459bee747e8d175dbf53619cfe74b2a5636264163138013ca", size = 200221622, upload-time = "2024-10-01T17:03:58.79Z" },
+]
+
+[[package]]
+name = "nvidia-cufile"
+version = "1.15.1.6"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3f/70/4f193de89a48b71714e74602ee14d04e4019ad36a5a9f20c425776e72cd6/nvidia_cufile-1.15.1.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:08a3ecefae5a01c7f5117351c64f17c7c62efa5fffdbe24fc7d298da19cd0b44", size = 1223672, upload-time = "2025-09-04T08:32:22.779Z" },
+]
+
+[[package]]
+name = "nvidia-cufile-cu12"
+version = "1.11.1.6"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b2/66/cc9876340ac68ae71b15c743ddb13f8b30d5244af344ec8322b449e35426/nvidia_cufile_cu12-1.11.1.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:cc23469d1c7e52ce6c1d55253273d32c565dd22068647f3aa59b3c6b005bf159", size = 1142103, upload-time = "2024-11-20T17:42:11.83Z" },
+]
+
+[[package]]
+name = "nvidia-curand"
+version = "10.4.0.35"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a5/9f/be0a41ca4a4917abf5cb9ae0daff1a6060cc5de950aec0396de9f3b52bc5/nvidia_curand-10.4.0.35-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:1aee33a5da6e1db083fe2b90082def8915f30f3248d5896bcec36a579d941bfc", size = 59544258, upload-time = "2025-08-04T10:22:03.992Z" },
+]
+
+[[package]]
+name = "nvidia-curand-cu12"
+version = "10.3.7.77"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/73/1b/44a01c4e70933637c93e6e1a8063d1e998b50213a6b65ac5a9169c47e98e/nvidia_curand_cu12-10.3.7.77-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:a42cd1344297f70b9e39a1e4f467a4e1c10f1da54ff7a85c12197f6c652c8bdf", size = 56279010, upload-time = "2024-11-20T17:42:50.958Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/aa/2c7ff0b5ee02eaef890c0ce7d4f74bc30901871c5e45dee1ae6d0083cd80/nvidia_curand_cu12-10.3.7.77-py3-none-manylinux2014_x86_64.whl", hash = "sha256:99f1a32f1ac2bd134897fc7a203f779303261268a65762a623bf30cc9fe79117", size = 56279000, upload-time = "2024-10-01T17:04:45.274Z" },
+]
+
+[[package]]
+name = "nvidia-cusolver"
+version = "12.0.4.66"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nvidia-cublas", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "nvidia-cusparse", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "nvidia-nvjitlink", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5f/67/cba3777620cdacb99102da4042883709c41c709f4b6323c10781a9c3aa34/nvidia_cusolver-12.0.4.66-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:0a759da5dea5c0ea10fd307de75cdeb59e7ea4fcb8add0924859b944babf1112", size = 200941980, upload-time = "2025-09-04T08:33:22.767Z" },
+]
+
+[[package]]
+name = "nvidia-cusolver-cu12"
+version = "11.7.1.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nvidia-cublas-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "nvidia-cusparse-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "nvidia-nvjitlink-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f0/6e/c2cf12c9ff8b872e92b4a5740701e51ff17689c4d726fca91875b07f655d/nvidia_cusolver_cu12-11.7.1.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:e9e49843a7707e42022babb9bcfa33c29857a93b88020c4e4434656a655b698c", size = 158229790, upload-time = "2024-11-20T17:43:43.211Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/81/baba53585da791d043c10084cf9553e074548408e04ae884cfe9193bd484/nvidia_cusolver_cu12-11.7.1.2-py3-none-manylinux2014_x86_64.whl", hash = "sha256:6cf28f17f64107a0c4d7802be5ff5537b2130bfc112f25d5a30df227058ca0e6", size = 158229780, upload-time = "2024-10-01T17:05:39.875Z" },
+]
+
+[[package]]
+name = "nvidia-cusparse"
+version = "12.6.3.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nvidia-nvjitlink", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fa/18/623c77619c31d62efd55302939756966f3ecc8d724a14dab2b75f1508850/nvidia_cusparse-12.6.3.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:2b3c89c88d01ee0e477cb7f82ef60a11a4bcd57b6b87c33f789350b59759360b", size = 145942937, upload-time = "2025-09-04T08:33:58.029Z" },
+]
+
+[[package]]
+name = "nvidia-cusparse-cu12"
+version = "12.5.4.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nvidia-nvjitlink-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/06/1e/b8b7c2f4099a37b96af5c9bb158632ea9e5d9d27d7391d7eb8fc45236674/nvidia_cusparse_cu12-12.5.4.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:7556d9eca156e18184b94947ade0fba5bb47d69cec46bf8660fd2c71a4b48b73", size = 216561367, upload-time = "2024-11-20T17:44:54.824Z" },
+    { url = "https://files.pythonhosted.org/packages/43/ac/64c4316ba163e8217a99680c7605f779accffc6a4bcd0c778c12948d3707/nvidia_cusparse_cu12-12.5.4.2-py3-none-manylinux2014_x86_64.whl", hash = "sha256:23749a6571191a215cb74d1cdbff4a86e7b19f1200c071b3fcf844a5bea23a2f", size = 216561357, upload-time = "2024-10-01T17:06:29.861Z" },
+]
+
+[[package]]
+name = "nvidia-cusparselt-cu12"
+version = "0.7.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/56/79/12978b96bd44274fe38b5dde5cfb660b1d114f70a65ef962bcbbed99b549/nvidia_cusparselt_cu12-0.7.1-py3-none-manylinux2014_x86_64.whl", hash = "sha256:f1bb701d6b930d5a7cea44c19ceb973311500847f81b634d802b7b539dc55623", size = 287193691, upload-time = "2025-02-26T00:15:44.104Z" },
+]
+
+[[package]]
+name = "nvidia-cusparselt-cu13"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fd/53/43b0d71f4e702fa9733f8b4571fdca50a8813f1e450b656c239beff12315/nvidia_cusparselt_cu13-0.8.0-py3-none-manylinux2014_x86_64.whl", hash = "sha256:25e30a8a7323935d4ad0340b95a0b69926eee755767e8e0b1cf8dd85b197d3fd", size = 169884119, upload-time = "2025-08-13T19:23:41.967Z" },
+]
+
+[[package]]
+name = "nvidia-nccl-cu12"
+version = "2.28.9"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4a/4e/44dbb46b3d1b0ec61afda8e84837870f2f9ace33c564317d59b70bc19d3e/nvidia_nccl_cu12-2.28.9-py3-none-manylinux_2_18_x86_64.whl", hash = "sha256:485776daa8447da5da39681af455aa3b2c2586ddcf4af8772495e7c532c7e5ab", size = 296782137, upload-time = "2025-11-18T05:49:34.248Z" },
+]
+
+[[package]]
+name = "nvidia-nccl-cu13"
+version = "2.28.9"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b0/b4/878fefaad5b2bcc6fcf8d474a25e3e3774bc5133e4b58adff4d0bca238bc/nvidia_nccl_cu13-2.28.9-py3-none-manylinux_2_18_x86_64.whl", hash = "sha256:e4553a30f34195f3fa1da02a6da3d6337d28f2003943aa0a3d247bbc25fefc42", size = 196493177, upload-time = "2025-11-18T05:49:17.677Z" },
+]
+
+[[package]]
+name = "nvidia-nvjitlink"
+version = "13.0.88"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/56/7a/123e033aaff487c77107195fa5a2b8686795ca537935a24efae476c41f05/nvidia_nvjitlink-13.0.88-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl", hash = "sha256:13a74f429e23b921c1109976abefacc69835f2f433ebd323d3946e11d804e47b", size = 40713933, upload-time = "2025-09-04T08:35:43.553Z" },
+]
+
+[[package]]
+name = "nvidia-nvjitlink-cu12"
+version = "12.6.85"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9d/d7/c5383e47c7e9bf1c99d5bd2a8c935af2b6d705ad831a7ec5c97db4d82f4f/nvidia_nvjitlink_cu12-12.6.85-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl", hash = "sha256:eedc36df9e88b682efe4309aa16b5b4e78c2407eac59e8c10a6a47535164369a", size = 19744971, upload-time = "2024-11-20T17:46:53.366Z" },
+]
+
+[[package]]
+name = "nvidia-nvshmem-cu12"
+version = "3.4.5"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b5/09/6ea3ea725f82e1e76684f0708bbedd871fc96da89945adeba65c3835a64c/nvidia_nvshmem_cu12-3.4.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:042f2500f24c021db8a06c5eec2539027d57460e1c1a762055a6554f72c369bd", size = 139103095, upload-time = "2025-09-06T00:32:31.266Z" },
+]
+
+[[package]]
+name = "nvidia-nvshmem-cu13"
+version = "3.4.5"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3c/35/a9bf80a609e74e3b000fef598933235c908fcefcef9026042b8e6dfde2a9/nvidia_nvshmem_cu13-3.4.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:290f0a2ee94c9f3687a02502f3b9299a9f9fe826e6d0287ee18482e78d495b80", size = 60412546, upload-time = "2025-09-06T00:32:41.564Z" },
+]
+
+[[package]]
+name = "nvidia-nvtx"
+version = "13.0.85"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c2/f3/d86c845465a2723ad7e1e5c36dcd75ddb82898b3f53be47ebd429fb2fa5d/nvidia_nvtx-13.0.85-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:4936d1d6780fbe68db454f5e72a42ff64d1fd6397df9f363ae786930fd5c1cd4", size = 148047, upload-time = "2025-09-04T08:29:01.761Z" },
+]
+
+[[package]]
+name = "nvidia-nvtx-cu12"
+version = "12.6.77"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/56/9a/fff8376f8e3d084cd1530e1ef7b879bb7d6d265620c95c1b322725c694f4/nvidia_nvtx_cu12-12.6.77-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b90bed3df379fa79afbd21be8e04a0314336b8ae16768b58f2d34cb1d04cd7d2", size = 89276, upload-time = "2024-11-20T17:38:27.621Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/4e/0d0c945463719429b7bd21dece907ad0bde437a2ff12b9b12fee94722ab0/nvidia_nvtx_cu12-12.6.77-py3-none-manylinux2014_x86_64.whl", hash = "sha256:6574241a3ec5fdc9334353ab8c479fe75841dbe8f4532a8fc97ce63503330ba1", size = 89265, upload-time = "2024-10-01T17:00:38.172Z" },
+]
+
+[[package]]
 name = "onnxruntime"
 version = "1.32.0"
 source = { registry = "https://pypi.org/simple" }
@@ -512,7 +937,9 @@ version = "0.6.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "einops" },
-    { name = "torch" },
+    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "torch", version = "2.11.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "torch", version = "2.11.0+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" }, marker = "extra == 'extra-14-armonic-worker-nvidia'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/99/7e/8dbb4a950a99ec2f459ec1eb73818c519b56a1fee8a9a98f7a57460a0d5a/rotary_embedding_torch-0.6.5.tar.gz", hash = "sha256:a3623274c559e0215922edc7cd14068d5a64dea1ca469e1ecd642b293ee8af78", size = 7114, upload-time = "2024-08-20T20:52:44.155Z" }
 wheels = [
@@ -601,27 +1028,107 @@ wheels = [
 
 [[package]]
 name = "torch"
+version = "2.11.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+dependencies = [
+    { name = "cuda-bindings", version = "13.5.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "cuda-toolkit", version = "13.0.2", source = { registry = "https://pypi.org/simple" }, extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "filelock", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "fsspec", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "jinja2", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "networkx", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "nvidia-cudnn-cu13", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "nvidia-cusparselt-cu13", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "nvidia-nccl-cu13", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "nvidia-nvshmem-cu13", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "setuptools", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "sympy", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "typing-extensions", marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1a/c9/82638ef24d7877510f83baf821f5619a61b45568ce21c0a87a91576510aa/torch-2.11.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:0f68f4ac6d95d12e896c3b7a912b5871619542ec54d3649cf48cc1edd4dd2756", size = 530712279, upload-time = "2026-03-23T18:10:31.481Z" },
+]
+
+[[package]]
+name = "torch"
 version = "2.11.0+cpu"
 source = { registry = "https://download.pytorch.org/whl/cpu" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
 dependencies = [
-    { name = "filelock" },
-    { name = "fsspec" },
-    { name = "jinja2" },
-    { name = "networkx" },
-    { name = "setuptools" },
-    { name = "sympy" },
-    { name = "typing-extensions" },
+    { name = "filelock", marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "fsspec", marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "jinja2", marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "networkx", marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "setuptools", marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "sympy", marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "typing-extensions", marker = "extra == 'extra-14-armonic-worker-cpu'" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.11.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:f82e2ae20c1545bb03997d1cc3143d94e14b800038669ee1aca45808a9acc338", upload-time = "2026-04-28T00:06:24Z" },
 ]
 
 [[package]]
+name = "torch"
+version = "2.11.0+cu126"
+source = { registry = "https://download.pytorch.org/whl/cu126" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+dependencies = [
+    { name = "cuda-bindings", version = "12.9.11", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "cuda-toolkit", version = "12.6.3", source = { registry = "https://pypi.org/simple" }, extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "filelock", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "fsspec", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "jinja2", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "networkx", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "nvidia-cudnn-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "nvidia-cusparselt-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "nvidia-nccl-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "nvidia-nvshmem-cu12", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "setuptools", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "sympy", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "typing-extensions", marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+]
+wheels = [
+    { url = "https://download-r2.pytorch.org/whl/cu126/torch-2.11.0%2Bcu126-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:9235c0c2f5032d1f8af75dd97493f3ad12aaedf81c0f3fab2d13c1d90bc54ff9", upload-time = "2026-04-27T20:54:34Z" },
+]
+
+[[package]]
+name = "torchaudio"
+version = "2.11.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/88/d8/d6d0f896e064aa67377484efef4911cdcc07bce2929474e1417cc0af18c2/torchaudio-2.11.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:6503c0bdb29daf2e6281bb70ea2dfe2c3553b782b619eb5d73bdadd8a3f7cecf", size = 1771992, upload-time = "2026-03-23T18:13:33.188Z" },
+]
+
+[[package]]
 name = "torchaudio"
 version = "2.11.0+cpu"
 source = { registry = "https://download.pytorch.org/whl/cpu" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torchaudio-2.11.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:2354248848d06a9ae1e7a12165f800f0dda7df60ecac9fca892322b722b922c0", upload-time = "2026-03-23T15:50:10Z" },
+]
+
+[[package]]
+name = "torchaudio"
+version = "2.11.0+cu126"
+source = { registry = "https://download.pytorch.org/whl/cu126" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+wheels = [
+    { url = "https://download-r2.pytorch.org/whl/cu126/torchaudio-2.11.0%2Bcu126-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:fe8ba48c690cacc58087603c4d853580006e3d1c0ebe22c0d75f99a004bc981a", upload-time = "2026-03-23T15:50:21Z" },
 ]
 
 [[package]]
@@ -643,8 +1150,12 @@ dependencies = [
     { name = "pretty-midi" },
     { name = "scipy" },
     { name = "soxr" },
-    { name = "torch" },
-    { name = "torchaudio" },
+    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "torch", version = "2.11.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "torch", version = "2.11.0+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" }, marker = "extra == 'extra-14-armonic-worker-nvidia'" },
+    { name = "torchaudio", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-14-armonic-worker-cpu' and extra != 'extra-14-armonic-worker-nvidia') or (extra == 'extra-14-armonic-worker-cpu' and extra == 'extra-14-armonic-worker-nvidia')" },
+    { name = "torchaudio", version = "2.11.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "extra == 'extra-14-armonic-worker-cpu'" },
+    { name = "torchaudio", version = "2.11.0+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" }, marker = "extra == 'extra-14-armonic-worker-nvidia'" },
     { name = "tqdm" },
 ]
 wheels = [

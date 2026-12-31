@@ -6,7 +6,7 @@ You can add songs, get their piano as MIDI, and watch the notes fall onto a keyb
 
 ## Install it
 
-[These steps](docs/install.md) put Armonic on your own server. [These](docs/install-laptop.md) install the worker on a laptop, which isolates the piano and writes down its notes. Both keep themselves up to date.
+[These steps](docs/install.md) put Armonic on your own server. [These](docs/install-laptop.md) install the worker on a laptop, which isolates the piano and writes down its notes. If the laptop has a graphics card from NVIDIA, that takes about as long as the song. Otherwise, it's nine times as long. Both keep themselves up to date.
 
 ## Work on it
 
@@ -41,6 +41,13 @@ pnpm test:laptop     # installs the worker on a throwaway laptop and updates it 
 ```
 
 The first time, `pnpm test:models` downloads one of the models (700 MB) to `~/.armonic/models`.
+
+There's another version of the worker for laptops with Linux and a graphics card from NVIDIA. On such a laptop, you can try it on the real card, after `pnpm image` and `pnpm image:worker`:
+
+```bash
+pnpm image:nvidia    # builds that version, which takes 10 GB
+pnpm test:card       # measures how fast it is, and whether it gives way to other programs
+```
 
 ## How it's made
 

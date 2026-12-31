@@ -20,6 +20,8 @@ type Options = {
   tools: [string, ...string[]];
   /** A port on this computer, and the one on the machine that it leads to. */
   port?: [number, number];
+  /** A name for this computer that only the machine itself knows, like the ones of Tailscale. */
+  nameForHost?: string;
 };
 type Release = { command?: string; signed?: boolean };
 
@@ -27,12 +29,14 @@ type Release = { command?: string; signed?: boolean };
  * A throwaway machine with its own Docker, for trying out an installation. Versions come from a
  * stand-in for GitHub on the same machine.
  */
-export async function startMachine({ role, image, repository, updater, tools, port }: Options) {
+export async function startMachine(options: Options) {
+  const { role, image, repository, updater, tools, port, nameForHost } = options;
   const name = `armonic-test-${role}-${process.pid}`;
   const versions = `${GITHUB}:5000/${repository}`;
   await docker([
     ...["run", "--detach", "--privileged", "--name", name, "--hostname", role],
     ...(port ? ["--publish", `127.0.0.1:${port[0]}:${port[1]}`] : []),
+    ...(nameForHost ? ["--add-host", `${nameForHost}:host-gateway`] : []),
     ...["--volume", "/var/run/docker.sock:/laptop.sock"],
     ...["docker:29.10.1-dind", "dockerd", "--host=unix:///var/run/docker.sock"],
     ...[`--bip=${GITHUB}/24`, `--insecure-registry=${GITHUB}:5000`],

@@ -18,11 +18,13 @@ import traceback
 import warnings
 from pathlib import Path
 
+from . import card
 from .problem import Problem
 from .reports import Reports
 from .server import NotWanted
 
 OUT_OF_MEMORY = "The laptop ran out of memory. It may help to close other programs."
+CARD_OUT_OF_MEMORY = "The laptop's graphics card doesn't have enough memory for this song."
 UNEXPECTED = "Something unexpected went wrong on the laptop."
 
 
@@ -30,6 +32,8 @@ def reason(error: Exception) -> str:
     """Why a step failed. Nobody has foreseen this one, so its details may help to find out more."""
     if isinstance(error, MemoryError) or "can't allocate memory" in str(error):
         return OUT_OF_MEMORY
+    if "CUDA out of memory" in str(error):
+        return CARD_OUT_OF_MEMORY
     return f"{UNEXPECTED} ({type(error).__name__}: {error})"
 
 
@@ -50,6 +54,8 @@ def run(command: list[str], reports: Reports) -> None:
                 reports.update(message["share"])
     if reports.unwanted:
         raise NotWanted
+    if process.returncode == card.LEFT:
+        raise card.Needed
     if problem:
         raise Problem(problem)
     # This is how the system ends a process if there's no memory left.
@@ -74,16 +80,18 @@ def main() -> None:
 
     warnings.simplefilter("ignore")
     try:
+        device = card.take() if card.WANTED else "cpu"
         # Loading these takes seconds and a lot of memory, so only this process does it.
         if stage == "separate":
             from . import separation
 
-            separator = separation.load(Path(os.environ.get("MODELS_FOLDER", "/models")))
+            models = Path(os.environ.get("MODELS_FOLDER", "/models"))
+            separator = separation.load(models, device)
             separation.separate(recording, folder, separator, progress)
         else:
             from . import transcription
 
-            network = transcription.load()
+            network = transcription.load(device)
             transcription.transcribe(recording, folder, results, network, progress)
     except Problem as problem:
         say(problem=str(problem))

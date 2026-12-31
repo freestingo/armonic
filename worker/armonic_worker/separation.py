@@ -67,7 +67,7 @@ def isolate(sound: np.ndarray, separator: Separator, progress: Callable) -> np.n
     return piano
 
 
-def load(models: Path) -> Separator:
+def load(models: Path, device: str) -> Separator:
     folder = model.fetch(models)
     config = yaml.load((folder / model.CONFIG).read_text(), Loader=yaml.FullLoader)
     loaded = RoformerLoader().load_model(str(folder / model.WEIGHTS), config, "cpu")
@@ -82,6 +82,7 @@ def load(models: Path) -> Separator:
         torch.nn.ModuleList(_InPortions(transformer) for transformer in layer)
         for layer in network.layers
     )
+    network.to(device)
     # It only returns whole steps of this size.
     hop = config["model"]["stft_hop_length"]
 
@@ -90,7 +91,8 @@ def load(models: Path) -> Separator:
         filled = np.zeros((steps * hop, 2), np.float32)
         filled[: len(piece)] = piece
         with torch.inference_mode():
-            return network(torch.from_numpy(filled.T)[None])[0].T.numpy()[: len(piece)]
+            piano = network(torch.from_numpy(filled.T)[None].to(device))[0]
+            return piano.T.cpu().numpy()[: len(piece)]
 
     return Separator(piano_of, config["audio"]["chunk_size"], config["audio"]["sample_rate"])
 

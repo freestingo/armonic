@@ -14,7 +14,7 @@ def test_it_asks_for_work_with_its_key_and_its_language(armonic, server):
     armonic.answers["POST work"].append((200, STEP))
     assert server.next_step() == STEP
     assert server.next_step() is None
-    assert armonic.told("POST work") == [{"protocol": PROTOCOL}] * 2
+    assert armonic.told("POST work") == [{"protocol": PROTOCOL, "busy": False}] * 2
     assert armonic.keys == {"Bearer secret"}
 
 
@@ -29,6 +29,20 @@ def test_it_says_the_name_of_its_laptop_every_time(armonic, tmp_path):
     server.fail("abc", "It's too long.")
     assert len(armonic.asked) == 6
     assert armonic.names == {"Caf%C3%A9%2C%201st%20floor%3A%2050%25%20off/on"}
+
+
+@pytest.mark.parametrize(("has_card", "header"), [(False, None), (True, "yes")])
+def test_it_says_whether_its_laptop_has_a_graphics_card(armonic, has_card, header):
+    server = Server(armonic.address, "secret", has_card=has_card)
+    server.next_step()
+    server.report("abc", 0.5, 60)
+    assert armonic.cards == {header}
+
+
+def test_a_busy_laptop_says_so(armonic, server):
+    armonic.answers["POST work"].append((204, b""))
+    assert server.next_step(is_busy=True) is None
+    assert armonic.told("POST work") == [{"protocol": PROTOCOL, "busy": True}]
 
 
 @pytest.mark.parametrize(

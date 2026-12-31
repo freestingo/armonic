@@ -7,10 +7,10 @@ import tempfile
 import time
 import traceback
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from . import steps
+from . import card, steps
 from .problem import Problem
 from .reports import Reports
 from .server import NotWanted, Server
@@ -23,6 +23,18 @@ IDLE = 5
 LOCK = Path("/state/song")
 # Exists as soon as the program runs. Docker looks for it, and tells the updater.
 STARTED = Path("/tmp/started")
+# What the worker knows about the graphics card of its laptop.
+CARD = card.Card()
+
+
+def next_step(server: Server) -> dict | None:
+    """What to do next. That's nothing while another program needs the graphics card."""
+    # A look at the card wakes it up. So the worker only looks if there's something to do, or if
+    # the card was needed the last time.
+    step = server.next_step(CARD.is_needed and CARD.look())
+    if step and CARD.look():
+        return server.next_step(is_busy=True)
+    return step
 
 
 def work_on_song(server: Server, step: dict | None) -> None:
@@ -31,7 +43,10 @@ def work_on_song(server: Server, step: dict | None) -> None:
         while step:
             is_half_done = work(server, step) and step["stage"] == "separate"
             # Once the song is over, an update shouldn't have to wait until Armonic answers.
-            step = server.next_step() if is_half_done else None
+            step = next_step(server) if is_half_done else None
+    if CARD.is_needed:
+        # Another laptop can go on with the song right now.
+        server.next_step(is_busy=True)
 
 
 @contextmanager
@@ -55,11 +70,12 @@ def work(server: Server, step: dict) -> bool:
     try:
         try:
             _do(server, step)
+        except (NotWanted, card.Needed):
+            raise
         except Problem as problem:
             print(f"Song {song}: {problem}", flush=True)
+            CARD.check()  # If it's the reason, the song hasn't failed.
             server.fail(song, str(problem))
-        except NotWanted:
-            raise
         except Exception as error:
             traceback.print_exc()
             server.fail(song, steps.reason(error))
@@ -68,6 +84,9 @@ def work(server: Server, step: dict) -> bool:
             return True
     except NotWanted:
         print(f"Song {song}: nobody wants it any more", flush=True)
+    except card.Needed:
+        print(f"Song {song}: another program needs the graphics card", flush=True)
+        CARD.leave()
     return False
 
 
@@ -88,16 +107,22 @@ def main() -> None:
     address, key = os.environ.get("ARMONIC_URL"), os.environ.get("LAPTOP_KEY")
     if not address or not key:
         sys.exit("ARMONIC_URL has to be the address of Armonic, and LAPTOP_KEY its key.")
-    server = Server(address, key, os.environ.get("LAPTOP_NAME", ""))
-    print(f"Looking for Armonic at {address}", flush=True)
-    STARTED.touch()
-    step = server.next_step()
-    print("Found it. Songs that are waiting get processed now.", flush=True)
-    while True:
-        if step:
-            work_on_song(server, step)
-        time.sleep(IDLE)
-        step = server.next_step()
+    try:
+        with suppress(card.Needed):
+            CARD.check()
+        server = Server(address, key, os.environ.get("LAPTOP_NAME", ""), card.WANTED)
+        print(f"Looking for Armonic at {address}", flush=True)
+        STARTED.touch()
+        step = next_step(server)
+        print("Found it. Songs that are waiting get processed now.", flush=True)
+        while True:
+            if step:
+                work_on_song(server, step)
+            time.sleep(IDLE)
+            step = next_step(server)
+    except card.Broken as error:
+        # Docker starts the worker again. It takes its time for that, more and more.
+        sys.exit(f"The graphics card can't be used. {error}")
 
 
 if __name__ == "__main__":

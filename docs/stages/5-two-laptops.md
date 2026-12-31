@@ -39,7 +39,13 @@ In B5, Armonic knows the laptops that have been in touch since it started, and w
 
 In B6, a laptop whose worker was installed before that has no name yet. It goes on like that until its owner gives it one, as described in [the installation](../install-laptop.md#updates).
 
-G1 needs the real card, so no test on GitHub can show it. The same goes for the card's part of G2 and G3. The real laptop shows them, and every change to that part needs a new trial there.
+G1 needs the real card, so no test on GitHub can show it. The same goes for the card's part of G2 and G3. The real laptop shows them with `pnpm test:card`, and every change to that part needs a new trial there.
+
+In G3, the worker notices another program by the memory that it takes from the card. Programs that only wait for something to do, and the desktop, may keep up to 1 GB, and Armonic works next to them. If a program has ended, it can take half a minute until Armonic uses the card again.
+
+In G4, the laptop needs NVIDIA's driver and the NVIDIA Container Toolkit first. If the driver is missing for a while, such as after an update of Linux, the other laptop does the songs, and the worker starts again by itself once the driver is back.
+
+In G5, the worker's packages took 1,346 MB before there was a version for graphics cards, and take exactly as much now.
 
 ## What the owner needs to do
 

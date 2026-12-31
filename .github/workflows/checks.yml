@@ -117,32 +117,41 @@ jobs:
     timeout-minutes: 20
     outputs:
       worker-changed: ${{ steps.worker.outputs.changed }}
+    env:
+      PUBLISHED: ghcr.io/freestingo/armonic-worker:latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - &packages
+        run: pnpm install --frozen-lockfile
       - name: Types, style and tests of the worker
         run: pnpm check:worker
       - name: Build both Docker images
         run: pnpm image && pnpm image:worker
-      - name: Install the test browser
+      - &browser
+        name: Install the test browser
         run: pnpm exec playwright install --with-deps --only-shell chromium
-      - name: From the upload to the notes
+      - &real-models
+        name: From the upload to the notes
         run: pnpm test:models
       - name: Installation and updates on a laptop
         run: pnpm test:laptop
       # Most merges don't touch the worker. Laptops shouldn't download it again for nothing.
-      - name: Is this a new version of the worker?
+      - &is-new
+        name: Is this a new version of the worker?
         if: github.event_name == 'push'
         id: worker
         run: |
-          published=$(docker buildx imagetools inspect ghcr.io/freestingo/armonic-worker:latest \
+          published=$(docker buildx imagetools inspect "$PUBLISHED" \
             --format '{{index .Image.Config.Labels "org.opencontainers.image.revision"}}' || true)
           if [ -n "$published" ] && git fetch --quiet --depth=1 origin "$published" &&
             git diff --quiet "$published" HEAD -- worker; then
@@ -172,6 +181,51 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+  # The same for the version that can use a graphics card. GitHub's machines have none, so this only
+  # shows that nothing is missing in it. What it does on a card, a real laptop has to show.
+  nvidia:
+    name: Worker for a graphics card, with the real models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      worker-changed: ${{ steps.worker.outputs.changed }}
+    env:
+      PUBLISHED: ghcr.io/freestingo/armonic-worker:nvidia
+      WORKER_IMAGE: armonic-worker:test-nvidia
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *packages
+      - name: Build both Docker images
+        run: pnpm image && pnpm image:nvidia
+      - *browser
+      - *real-models
+      - *is-new
+      # It has several gigabytes, which this packs with all four cores.
+      - name: Pack the tested worker
+        if: steps.worker.outputs.changed == 'true'
+        shell: bash # This one also notices if the first command fails.
+        run: docker save "$WORKER_IMAGE" | zstd --threads=0 --output image.tar
+      - name: Keep the tested worker
+        if: steps.worker.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nvidia-image
+          path: image.tar
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nvidia-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+
   # Publishes the tested image. The servers and laptops look for it themselves, so GitHub has no
   # access to them. Any branch could upload an image, so they only install what this file signed
   # on main.
@@ -191,6 +245,8 @@ jobs:
       IMAGE: ghcr.io/freestingo/armonic
       TESTED: armonic:test
       ARTIFACT: image
+      VERSION: ${{ github.sha }}
+      LATEST: latest
     defaults: &bash
       run:
         shell: bash
@@ -204,18 +260,18 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           docker load --input image.tar
-          docker tag "$TESTED" "$IMAGE:$GITHUB_SHA"
+          docker tag "$TESTED" "$IMAGE:$VERSION"
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$GITHUB_SHA"
-          cosign sign --yes "$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
+          docker push "$IMAGE:$VERSION"
+          cosign sign --yes "$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION")"
       - name: Make it the latest version
         run: |
           newest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF" | cut -f 1)
           if [ "$newest" != "$GITHUB_SHA" ]; then
             echo "There's a newer version already: $newest" && exit 0
           fi
-          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
-          docker push "$IMAGE:latest"
+          docker tag "$IMAGE:$VERSION" "$IMAGE:$LATEST"
+          docker push "$IMAGE:$LATEST"
 
   # The same for the worker. It has to pass the test with the real models first. The app doesn't
   # wait for that, so that it's on the server as early as before.
@@ -232,6 +288,28 @@ jobs:
       IMAGE: ghcr.io/freestingo/armonic-worker
       TESTED: armonic-worker:test
       ARTIFACT: worker-image
+      VERSION: ${{ github.sha }}
+      LATEST: latest
+    defaults: *bash
+    steps: *publish
+
+  # The same for its version for graphics cards. That one belongs to the same package at GitHub,
+  # but has names of its own there.
+  publish-nvidia:
+    name: Publish the new version of the worker for graphics cards
+    if: github.event_name == 'push' && needs.nvidia.outputs.worker-changed == 'true'
+    needs: [code, app, models, nvidia]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: publish-nvidia
+    permissions: *publishing
+    env:
+      IMAGE: ghcr.io/freestingo/armonic-worker
+      TESTED: armonic-worker:test-nvidia
+      ARTIFACT: nvidia-image
+      VERSION: nvidia-${{ github.sha }}
+      LATEST: nvidia
     defaults: *bash
     steps: *publish
 
@@ -302,7 +380,7 @@ jobs:
   all:
     name: All checks
     if: always()
-    needs: [code, app, models, videos]
+    needs: [code, app, models, nvidia, videos]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

@@ -84,6 +84,13 @@ Accuracy matters more than speed. Processing may take hours.
 - It takes about 3 minutes for a 4-minute song. It doesn't run with the newest versions of PyTorch any more.
 - It writes down whatever it hears in the piano track. If a fast tremolo effect makes the volume swing, a held chord turns into many short notes. That happens in one passage of "Brother to Brother".
 
+**On a graphics card from NVIDIA,** the same models run with the same settings.
+
+- On a GeForce GTX 1050 Ti, both of them together take 1.1 times as long as the song, instead of almost nine times. The result is the same. In the first trial, all 372 notes were identical, and the isolated piano differed by less than a seventh of the smallest step in a 16-bit file. They need up to 1.4 GB of the card's memory.
+- The worker for it is a version of its own, made from the same files. It takes 10 GB instead of 2, because it has PyTorch with CUDA. That's CUDA 12.6, because PyTorch has given up cards as old as this one for newer versions.
+- Other programs come first. The process that does a step looks 20 times a second how much of the card's memory is in use by others. If it's 300 MB more than at the beginning, the process ends itself. Nothing else gives back all the memory as fast, which takes about a second. Armonic hears about it right away, so that another laptop can go on with the song. After half a minute, the worker begins to look whether the card is free again. That's when others use less than 1 GB.
+- If the card or its driver doesn't work, this version doesn't use the processor instead. That would be slow without anyone knowing why. It stops with a message, Docker starts it again, and another laptop does the songs meanwhile.
+
 ## Study view and sound
 
 - The laptop came first. On a phone, the same page has a layout of its own: one line of buttons, sliders that open over the falling notes, and only the part of the keyboard that the song uses. Two fingers on the notes change that part, and on the keys they play chords. Put on the home screen, Armonic opens without the browser's bars.
@@ -116,6 +123,7 @@ GitHub insists on a PR, on passing checks and on the second AI's review. It does
 
 - **App tests use a stand-in worker.** It uses the same API as the real worker but returns results prepared in advance. It can fail, stall or vanish on command.
 - **Every PR also runs the real models once**, on a 10-second clip, from the upload to the finished files, and later to the study view. That takes about three minutes on GitHub, next to the other tests.
+- **GitHub's machines have no graphics card.** There, the worker's version for cards goes through the same test with the real models, but on a processor. A stand-in for the card shows how the worker is installed, updates itself and gives way to other programs. How fast it is on a real card, whether the notes are the same there, and whether other programs really get the memory, only a laptop with such a card can show, with `pnpm test:card`. Every change to that part needs a new trial there.
 - **Test songs are generated.** They start as MIDI written for the purpose, played with sampled instruments and mixed with drums, bass and pads. There is no copyright problem, and the right notes are known, so accuracy can be measured. [The pass mark](stages/2-upload-to-midi.md#the-pass-mark) comes from the first measurements.
 - **Generated songs are cleaner than real ones.** They show when transcription gets worse, not how good it is on a dense recording. Before a model changes, the owner compares a few real songs by ear. Those stay on the laptop, outside the repo.
 - **Videos have sound.** Playwright records silent video, so the page also records its own audio output and the two are merged. This works on a machine without a sound card. They are shown on GitHub Pages, from the `videos` branch, because GitHub doesn't let automated accounts attach files to a PR.
@@ -126,7 +134,7 @@ GitHub insists on a PR, on passing checks and on the second AI's review. It does
 - The image that ships is the one the tests ran against.
 - GitHub signs each image, and the signature says which workflow and branch it came from. The machines only install images from the checks on `main`. Otherwise a PR could publish one and put it live before it's merged, because every branch may upload images.
 - The script copies the database before each update. If the new version doesn't come up healthy, the previous image and database return and the app shows a notice.
-- The worker only updates between songs. It locks a file for the whole song, and the updater needs the same lock. GitHub only publishes a new version of it if something in `worker/` has changed.
+- The worker only updates between songs. It locks a file for the whole song, and the updater needs the same lock. GitHub only publishes a new version of it if something in `worker/` has changed. The one for graphics cards belongs to the same package at GitHub, under the name `nvidia` instead of `latest`. The installation decides which of the two a laptop gets.
 - The database is also copied to the audio folder every night, and copies are kept for 14 days.
 - The first installation on each machine is done by hand.
 
@@ -163,6 +171,8 @@ The owner set these on 29 December 2026.
 |---|---|---|
 | Models run on the laptop, the app on the VPS | Everything on the VPS, or a rented GPU | The VPS is too small, and audio stays on the owner's machines |
 | The laptop with a graphics card does the songs, and the other one only steps in | Both of them always working | One slow song takes as long as seven fast ones, so the other one would hardly ever save time |
+| Armonic leaves the graphics card as soon as another program needs it | Sharing it, or waiting for its turn | The owner's other programs shouldn't notice Armonic, and another laptop can go on with the song |
+| Two versions of the worker | One for all laptops | What a graphics card needs takes several gigabytes, and is of no use to the other laptop |
 | Of two laptops with the same song, the one that will be done first goes on | The one that has it now | The song is done as early as possible, whoever was away |
 | RoFormer for separation | Demucs | Far better piano in the listening test |
 | Our own loop around the separation model | The ready-made one of `audio-separator` | Both parts add up exactly, it needs far less memory, and it can say how far it is |
@@ -181,7 +191,7 @@ The owner set these on 29 December 2026.
 | A web page with the videos of each PR | Attaching them to the PR | GitHub only lets people attach files, and a person's token could also approve PRs |
 | Automatic updates | Updating by hand | No chores, and both machines stay in step |
 | Our own update script | A ready-made updater | It has to copy the database first and bring it back with the old version |
-| The worker uses the laptop's own Tailscale | A Tailscale container next to it, like on the server | Containers in Docker Desktop reach the tailnet anyway, and there's less to install |
+| The worker uses the laptop's own Tailscale | A Tailscale container next to it, like on the server | Containers in Docker Desktop reach the tailnet anyway, and there's less to install. On Linux, they only do if they use the laptop's own network |
 | Development in the cloud too | Only on the laptop | It goes on while the laptop sleeps, and tasks don't slow each other down |
 | An agreement that only the owner merges | GitHub asking for the owner's approval, as it did at first | In the cloud, the AI works in the owner's name, and nobody can approve their own PR. The tests and the second AI still have to pass |
 | Upload to MIDI before the study view | The reverse | The worker is the riskiest part and is useful on its own |

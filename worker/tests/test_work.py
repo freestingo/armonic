@@ -13,8 +13,9 @@ from typing import cast
 import pytest
 
 from armonic_worker import __main__ as worker
-from armonic_worker import reports, steps
+from armonic_worker import card, reports, steps
 from armonic_worker.reports import Reports
+from armonic_worker.server import PROTOCOL
 
 STEP = {
     "song": "abc",
@@ -118,6 +119,8 @@ def test_too_little_memory_has_a_reason_of_its_own():
     assert steps.reason(MemoryError()) == steps.OUT_OF_MEMORY
     pytorch = "DefaultCPUAllocator: can't allocate memory: you tried to allocate 99 bytes"
     assert steps.reason(RuntimeError(pytorch)) == steps.OUT_OF_MEMORY
+    on_card = "CUDA out of memory. Tried to allocate 99.00 MiB. GPU 0 has a total capacity of 4 GiB"
+    assert steps.reason(RuntimeError(on_card)) == steps.CARD_OUT_OF_MEMORY
     assert steps.reason(ValueError("Seven")) == f"{steps.UNEXPECTED} (ValueError: Seven)"
 
 
@@ -211,6 +214,81 @@ class TestUpdates:
         assert armonic.requests()[-1] == "POST songs/abc/finish"
 
 
+class TestCard:
+    """The laptop has a graphics card, and other programs come first."""
+
+    @pytest.fixture
+    def in_use(self, tmp_path, monkeypatch):
+        """Says how many MB of the card other programs use, or that something is wrong with it."""
+        program = tmp_path / "nvidia-smi"
+
+        def says(words: object, status: int = 0) -> None:
+            program.write_text(f"#!/bin/sh\necho '{words}'\nexit {status}\n")
+            program.chmod(0o755)
+
+        monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+        monkeypatch.setattr(card, "WANTED", True)
+        monkeypatch.setattr(card, "_CALCULATE", "pass")
+        monkeypatch.setattr(worker, "CARD", card.Card())
+        says(100)
+        return says
+
+    def test_it_takes_a_song_while_the_card_is_free(self, armonic, server, in_use):
+        armonic.answers["POST work"].append((200, STEP))
+        assert worker.next_step(server) == STEP
+        assert [said["busy"] for said in armonic.told("POST work")] == [False]
+
+    def test_it_returns_a_song_if_the_card_is_not_free(self, armonic, server, in_use):
+        in_use(2000)
+        armonic.answers["POST work"].append((200, STEP))
+        assert worker.next_step(server) is None
+        # From then on, it looks before it asks.
+        assert worker.next_step(server) is None
+        assert [said["busy"] for said in armonic.told("POST work")] == [False, True, True]
+        in_use(100)
+        armonic.answers["POST work"].append((200, STEP))
+        assert worker.next_step(server) == STEP
+
+    def test_it_only_wakes_the_card_up_if_there_is_something_to_do(self, armonic, server, in_use):
+        in_use("Asleep", status=1)
+        assert worker.next_step(server) is None
+
+    def test_a_song_goes_to_another_laptop_as_soon_as_a_program_needs_the_card(
+        self, armonic, server, program, in_use
+    ):
+        program(f"raise SystemExit({card.LEFT})")
+        worker.work_on_song(server, STEP)
+        assert armonic.requests() == ["GET songs/abc/original.mp3", "POST work"]
+        assert armonic.told("POST work")[0]["busy"]
+
+    def test_a_song_does_not_fail_because_of_another_program(
+        self, armonic, server, program, in_use
+    ):
+        """It may take the last memory before the step notices it."""
+        in_use(3500)
+        program("""print('{"problem": "CUDA out of memory"}')""")
+        assert not worker.work(server, STEP)
+        assert armonic.requests() == ["GET songs/abc/original.mp3"]
+        assert worker.CARD.is_needed
+
+    def test_a_song_does_not_fail_because_the_card_is_broken(
+        self, armonic, server, program, in_use
+    ):
+        in_use("Failed to initialize NVML: Unknown Error", status=255)
+        program("raise SystemExit(1)")
+        with pytest.raises(card.Broken):
+            worker.work_on_song(server, STEP)
+        assert armonic.requests() == ["GET songs/abc/original.mp3"]
+
+    def test_a_song_that_does_not_fit_onto_a_free_card_fails(
+        self, armonic, server, program, in_use
+    ):
+        """Otherwise, it would begin again and again."""
+        program(f"import json; print(json.dumps({{'problem': {steps.CARD_OUT_OF_MEMORY!r}}}))")
+        worker.work(server, STEP)
+        assert armonic.told("POST songs/abc/fail") == [{"reason": steps.CARD_OUT_OF_MEMORY}]
+
+
 class TestStart:
     """The program as Docker runs it."""
 
@@ -255,6 +333,27 @@ class TestStart:
         assert process.returncode != 0
         assert not worker.STARTED.exists()
 
+    def test_it_does_not_start_if_its_graphics_card_is_missing(self, start):
+        """The updater then returns to the previous version, or Docker tries again."""
+        process = start(ARMONIC_URL="http://127.0.0.1", LAPTOP_KEY="secret", GRAPHICS_CARD="yes")
+        said, _ = process.communicate(timeout=10)
+        assert said.startswith("The graphics card can't be used. ")
+        assert process.returncode != 0
+        assert not worker.STARTED.exists()
+
+    def test_it_starts_while_another_program_needs_the_card(self, armonic, start, tmp_path):
+        (tmp_path / "nvidia-smi").write_text("#!/bin/sh\necho 3000\n")
+        (tmp_path / "nvidia-smi").chmod(0o755)
+        path = f"{tmp_path}:{os.environ['PATH']}"
+        armonic.answers["POST work"].append((204, b""))
+        output = start(
+            ARMONIC_URL=armonic.address, LAPTOP_KEY="secret", GRAPHICS_CARD="yes", PATH=path
+        ).stdout
+        assert output.readline() == f"Looking for Armonic at {armonic.address}\n"
+        assert output.readline() == "Found it. Songs that are waiting get processed now.\n"
+        assert worker.STARTED.exists()
+        assert armonic.told("POST work") == [{"protocol": PROTOCOL, "busy": True}]
+
 
 def test_a_real_step_explains_a_damaged_recording(armonic, tmp_path):
     """The only one with the real program, up to the point where it opens the recording."""
@@ -294,6 +393,11 @@ class TestProgress:
         assert share == pytest.approx(0.25)
         # Three quarters are left, and then the notes still have to be written down.
         assert left == pytest.approx(300 + 0.7 * 240)
+
+    def test_with_a_graphics_card_the_first_guess_is_much_shorter(self, server, monkeypatch):
+        monkeypatch.setattr(card, "WANTED", True)
+        _, left = Reports(server, STEP | {"seconds": 240}).progress()
+        assert 4 * 60 < left < 5 * 60
 
     def test_it_moves_on_between_two_messages_but_never_says_that_it_is_done(self, clock, server):
         progress = Reports(server, STEP | {"stage": "transcribe"})

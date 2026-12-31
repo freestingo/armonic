@@ -71,6 +71,7 @@ describe("the installation on a server", () => {
 
 describe("the installation on a laptop", () => {
   const laptop = readFileSync("deploy/laptop/compose.yaml", "utf8");
+  const withCard = readFileSync("deploy/laptop/compose.nvidia.yaml", "utf8");
   const updater = readFileSync("deploy/laptop/update.sh", "utf8");
   const guide = readFileSync("docs/install-laptop.md", "utf8");
   const worker = serviceIn(laptop, "worker");
@@ -95,9 +96,12 @@ describe("the installation on a laptop", () => {
   });
 
   it("opens no port, and only lets the updater control Docker", () => {
-    expect(laptop).not.toMatch(/^\s*["']?ports["']?:/m);
-    expect(laptop).not.toMatch(/network_mode|privileged/);
-    expect(laptop.match(/docker\.sock:/g)).toHaveLength(1);
+    for (const file of [laptop, withCard]) {
+      expect(file).not.toMatch(/^\s*["']?ports["']?:/m);
+      expect(file).not.toMatch(/privileged/);
+    }
+    expect(laptop).not.toMatch(/network_mode/);
+    expect((laptop + withCard).match(/docker\.sock:/g)).toHaveLength(1);
     expect(serviceIn(laptop, "updater")).toContain("docker.sock:");
   });
 
@@ -112,12 +116,12 @@ describe("the installation on a laptop", () => {
   });
 
   it("has a guide that explains every setting and downloads every file", () => {
-    const settings = [...laptop.matchAll(/\$\{(\w+)/g)].map(([, name]) => name ?? "");
+    const settings = [...(laptop + withCard).matchAll(/\$\{(\w+)/g)].map(([, name]) => name ?? "");
     expect([...new Set(settings)].sort()).toEqual([
       ...["ARMONIC_URL", "CORES", "LAPTOP_KEY", "LAPTOP_NAME", "MODELS_FOLDER"],
     ]);
     expect(settings.filter((name) => !guide.includes(name))).toEqual([]);
-    for (const file of ["compose.yaml", "update.sh"]) {
+    for (const file of ["compose.yaml", "compose.nvidia.yaml", "update.sh"]) {
       expect(guide).toContain(`/freestingo/armonic/main/deploy/laptop/${file}\n`);
     }
   });

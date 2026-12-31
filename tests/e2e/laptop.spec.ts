@@ -1,55 +1,12 @@
 import type { Page } from "@playwright/test";
-import { type Armonic, MOVABLE_CLOCK, startArmonic } from "./armonic";
 import { caption, fastForward, look } from "./film";
-import { test as base, expect } from "./fixtures";
+import { expect } from "./fixtures";
 import { standInLaptop } from "./laptop";
-import { buildDates } from "./machine";
-import { showCores, showHistory } from "./proof";
-import { addSong, chooseFolder, openSongs, silence, song } from "./songs-page";
-import { CRASHES, type Laptop, startLaptop } from "./throwaway-laptop";
+import { buildDates, docker } from "./machine";
+import { showCores, showHistory, showSizes } from "./proof";
+import { addSong, openSongs, silence, song } from "./songs-page";
+import { CRASHES, test } from "./throwaway-laptop";
 
-const test = base.extend<{ laptopLogs: undefined }, { armonic: Armonic; laptop: Laptop }>({
-  armonic: [
-    async ({ browser }, use) => {
-      const armonic = await startArmonic({
-        ...{ allowed: true, runFirst: MOVABLE_CLOCK, forOthers: true },
-      });
-      try {
-        const page = await browser.newPage();
-        await page.goto(`${armonic.url}/settings`);
-        await chooseFolder(page, "armonic/stems");
-        await page.close();
-        await use(armonic);
-      } finally {
-        await armonic.remove();
-      }
-    },
-    { scope: "worker" },
-  ],
-  laptop: [
-    async ({ armonic }, use) => {
-      const laptop = await startLaptop(armonic.url);
-      try {
-        await laptop.release("1");
-        await use(laptop);
-      } finally {
-        await laptop.remove();
-      }
-    },
-    // It has to be ready before the film begins, not only when a test asks for it.
-    { scope: "worker", auto: true, timeout: 180_000 },
-  ],
-  baseURL: async ({ armonic }, use) => use(armonic.url),
-  laptopLogs: [
-    async ({ laptop }, use, testInfo) => {
-      await use(undefined);
-      if (testInfo.status !== testInfo.expectedStatus) {
-        console.log(await laptop.logs());
-      }
-    },
-    { auto: true },
-  ],
-});
 // The tests follow each other on the same laptop.
 test.describe.configure({ mode: "serial" });
 // A small window, so that the text is large enough to read in the film. It fits two songs.
@@ -252,4 +209,26 @@ test("A version of the worker that didn't come from an approved change isn't ins
   expect((await laptop.updaterLog()).split("Installing version 2")).toHaveLength(2);
   await caption(page, "The laptop refuses both, and version 4 goes on");
   await showHistory(page, (await laptop.history()).slice(before));
+});
+
+test("The laptop without a graphics card doesn't have to download more than before", async ({
+  page,
+}) => {
+  await openSongs(page);
+  const image = process.env.WORKER_IMAGE ?? "armonic-worker:test";
+  const looking = "du --summarize --bytes .venv && ls .venv/lib/python3.*/site-packages";
+  const [size = "", ...packages] = (
+    await docker(["run", "--rm", "--network", "none", image, "sh", "-c", looking])
+  ).split("\n");
+  // The packages with the models' programs, when there was no version for graphics cards yet
+  const before = 1_346_139_464;
+  const now = Number.parseInt(size, 10);
+  // Programs change their size a little with every update. What a card needs would be over 4 GB.
+  expect(now).toBeLessThan(1.05 * before);
+  expect(packages).toContain("torch");
+  expect(packages.filter((name) => /nvidia|cuda|triton/i.test(name))).toEqual([]);
+  await showSizes(page, "What the worker needs on a laptop without a graphics card", {
+    Before: before,
+    Now: now,
+  });
 });

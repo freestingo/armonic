@@ -19,12 +19,14 @@ say() { echo "$(date -u '+%F %T') $*"; }
 revision_of() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1"; }
 version_of() { revision_of "$1" | cut -c 1-7; }
 created() { docker image inspect --format '{{.Created}}' "$1"; }
+id_of() { docker image inspect --format '{{.Id}}' "$1"; }
 
 # Asks the worker itself, because an update may have been interrupted.
 running() { docker ps --filter name=^worker-armonic$ --format '{{.Label "org.opencontainers.image.revision"}}'; }
 
-# Succeeds once the worker says that it has started.
-start() { docker compose --progress quiet up --detach --wait --wait-timeout "${START_LIMIT:-60}" worker; }
+# Succeeds once the worker says that it has started. If it crashes, this fails right away. The limit
+# is as long as the start period in worker/Dockerfile.
+start() { docker compose --progress quiet up --detach --wait --wait-timeout "${START_LIMIT:-300}" worker; }
 
 main() {
   # The worker locks this file during a song, and the updater during an update.
@@ -41,7 +43,11 @@ main() {
 
   docker pull --quiet "$newest" > /dev/null
   image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$newest" | grep "^${newest%:*}@" | tail -n 1)
-  if [ "$(revision_of "$image")" = "$(running)" ] || grep -qsxF "$image" /state/failed; then
+  if grep -qsxF "$image" /state/failed; then
+    return
+  fi
+  # The one for graphics cards has the same version, but it's another image.
+  if [ "$(revision_of "$image")" = "$(running)" ] && [ "$(id_of "$image")" = "$(id_of "$installed")" ]; then
     return
   fi
 
@@ -72,10 +78,11 @@ main() {
   else
     say "Version $version didn't start properly:"
     docker logs --tail 20 worker-armonic 2>&1 || true
-    # It isn't tried again.
-    echo "$image" > /state/failed
     if docker tag "$previous" "$installed" 2> /dev/null && start; then
       say "Version $(version_of "$installed") is back"
+      # It isn't tried again. If the previous version hadn't started either, something else would
+      # be the reason, such as the driver of a graphics card.
+      echo "$image" > /state/failed
     fi
   fi
   # Older versions only take up space.

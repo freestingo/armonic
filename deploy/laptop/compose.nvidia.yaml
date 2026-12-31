@@ -1,0 +1,22 @@
+# For a laptop with Linux and a graphics card from NVIDIA, together with compose.yaml. The file .env
+# names both. See docs/install-laptop.md.
+services:
+  worker:
+    # Tailscale's names only exist on the laptop itself. Docker Desktop passes them on to its
+    # containers, but Docker on Linux doesn't. The worker opens no port here either.
+    network_mode: host
+    environment:
+      # If the card can't be used, the worker says so, instead of being slow without a word.
+      GRAPHICS_CARD: "yes"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  updater:
+    environment:
+      # This version has several gigabytes more, so only laptops with such a card get it.
+      UPDATES_FROM: ghcr.io/freestingo/armonic-worker:nvidia

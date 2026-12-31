@@ -266,6 +266,23 @@ export async function showCores(page: Page, cores: { each: number[]; average: nu
   await page.waitForTimeout(5000);
 }
 
+/** Shows how much space something takes up now, and how much it was before. */
+export async function showSizes(page: Page, title: string, sizes: Record<string, number>) {
+  if (!FILMING) {
+    return;
+  }
+  const largest = Math.max(...Object.values(sizes));
+  const rows = Object.entries(sizes).map(
+    ([when, bytes]) =>
+      `<div class="row heard"><span>${when}</span><svg width="100%" height="118">
+        <rect y="24" width="${(bytes / largest) * 80}%" height="70" fill="#0369a1"/>
+        <text x="16" y="69" font-size="28" fill="white">${(bytes / 1e6).toFixed(0)} MB</text>
+      </svg></div>`,
+  );
+  await openProof(page, `<h1>${title}</h1>${rows.join("")}`);
+  await page.waitForTimeout(5000);
+}
+
 /** Shows what the laptop wrote down during a test, with the time of every line. */
 export async function showHistory(page: Page, history: string[]) {
   if (!FILMING) {

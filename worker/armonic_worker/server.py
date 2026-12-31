@@ -31,18 +31,26 @@ class _What(TypedDict, total=False):
 
 
 class Server:
-    def __init__(self, address: str, key: str, name: str = "", pause: float = 1) -> None:
+    def __init__(
+        self, address: str, key: str, name: str = "", has_card: bool = False, pause: float = 1
+    ) -> None:
         self._address = f"{address.rstrip('/')}/api/laptop"
         # A header only has room for plain letters, so the others in the name become numbers.
         self._headers = {"Authorization": f"Bearer {key}", "laptop-name": quote(name)}
+        if has_card:
+            self._headers["laptop-card"] = "yes"
         self._pause = pause
 
-    def next_step(self) -> dict | None:
-        """What to do next: which step, of which song, with which recording, and what to hand in."""
+    def next_step(self, is_busy: bool = False) -> dict | None:
+        """
+        What to do next: which step, of which song, with which recording, and what to hand in. A
+        laptop that's busy gets nothing, but Armonic then knows that another one has to do it.
+        """
 
         def attempt() -> dict | None:
+            question = {"protocol": PROTOCOL, "busy": is_busy}
             try:
-                answer = self._send("POST", "work", json={"protocol": PROTOCOL})
+                answer = self._send("POST", "work", json=question)
             except Problem as problem:
                 raise Unreachable(f"Is this the right address? {problem}") from problem
             return answer.json() if answer.status_code == 200 else None
