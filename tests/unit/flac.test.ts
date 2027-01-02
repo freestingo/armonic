@@ -118,6 +118,28 @@ describe("cutting a FLAC file into pieces", () => {
     }
   });
 
+  it("finds a piece even when the first header it sees belongs to the sound", async () => {
+    const silent = Buffer.alloc(8192);
+    const loud = Buffer.alloc(8192, 1);
+    const frames = Array.from({ length: 64 }, (_, i): Frame => [i < 33 ? silent : loud]);
+    // Silence takes so little space that the first look for frame 32 starts inside frame 44.
+    // Put a copy of frame 9's header there, including its checksum, before the next real header.
+    const real = packFrames(frames, 44_100);
+    const start = real.indexOf(Buffer.from([0xff, 0xf8, 0xc0, 0x08, 9]));
+    const trap = Buffer.from(loud);
+    real.copy(trap, 5000, start, start + 6);
+    frames[44] = [trap];
+
+    const { pieces } = await cutAll(packFrames(frames, 44_100));
+    expect(pieces[1]?.equals(packFrames(frames.slice(32), 44_100))).toBe(true);
+  });
+
+  it("finds a piece made of just the last frame, with no next header to look for", async () => {
+    const sound = noise(32 * 4096 + 250);
+    const { pieces } = await cutAll(writeFlac([sound], 44_100));
+    expect(pieces[1]?.equals(writeFlac([sound.subarray(32 * 4096)], 44_100))).toBe(true);
+  });
+
   it("works with files from other programs too, which pack them tightly", async () => {
     const whole = await readFile("tests/songs/known-mix.flac");
     const { about, pieces } = await cutAll(whole);
