@@ -77,9 +77,13 @@ export async function cutPiece(file: FileHandle, piece: number): Promise<Buffer 
       data = Buffer.concat([data, more]);
       next += more.length;
     }
-    const length = lengthOfFrame(data.subarray(0, WINDOW), first + frames.length);
-    frames.push(renumber(data.subarray(0, length), frames.length));
-    data = data.subarray(length);
+    const last = next === flac.size && data.length <= WINDOW ? total - 1 : undefined;
+    const frame = frameAt(data.subarray(0, WINDOW), 0, last);
+    if (frame?.number !== first + frames.length) {
+      throw new Error(`Frame ${first + frames.length} of this FLAC file is damaged`);
+    }
+    frames.push(renumber(data.subarray(0, frame.end), frames.length));
+    data = data.subarray(frame.end);
   }
 
   const info = Buffer.from(flac.info);
@@ -108,22 +112,32 @@ async function findFrame(file: FileHandle, flac: Flac, wanted: number, total: nu
     const guess = below.at + (above.at - below.at) * share - WINDOW / 2;
     const at = Math.max(below.at, Math.floor(guess));
     const data = await read(file, at, WINDOW);
-    for (let i = 0; i < data.length; i++) {
-      const number = numberOfFrame(data, i);
-      if (number === undefined || number <= below.number || number >= above.number) {
+    const last = at + data.length === flac.size ? total - 1 : undefined;
+    // A header with a good checksum can occur in the sound. Trust only whole frames here too,
+    // or a false frame number can put the one we want outside the search.
+    for (let i = 0; i < data.length; ) {
+      const frame = frameAt(data, i, last);
+      if (!frame) {
+        i++;
+        continue;
+      }
+      const { number } = frame;
+      const start = at + i;
+      i = frame.end;
+      if (number <= below.number || number >= above.number) {
         continue;
       }
       if (number > wanted) {
-        above = { number, at: at + i };
+        above = { number, at: start };
         break;
       }
-      below = { number, at: at + i };
+      below = { number, at: start };
     }
   }
   return below.at;
 }
 
-/** Which frame begins here, or nothing if none does. */
+/** The number in a frame header with a valid checksum, if there is one here. */
 function numberOfFrame(data: Buffer, at: number): number | undefined {
   if (data[at] !== 0xff || data[at + 1] !== 0xf8) {
     return undefined;
@@ -149,29 +163,31 @@ function readHeader(data: Buffer, at: number) {
 }
 
 /**
- * How long the frame is that begins here. It ends where the next one begins, or with the file. Its
- * own checksum has to be right, so sound that only looks like a beginning can't pass for one.
+ * A whole frame ends where the next one begins, and has its own checksum. Only when the read
+ * reaches the end of the file can the last frame end there without another header after it.
  */
-function lengthOfFrame(data: Buffer, number: number): number {
+function frameAt(data: Buffer, at: number, last: number | undefined) {
+  const number = numberOfFrame(data, at);
+  if (number === undefined) {
+    return undefined;
+  }
   let sum = 0;
-  let next = 0;
+  let next = at;
   const endsAt = (end: number) => {
     for (; next < end - 2; next++) {
       sum = add16(sum, data[next] ?? 0);
     }
     return sum === data.readUInt16BE(end - 2);
   };
-  if (numberOfFrame(data, 0) === number) {
-    for (let end = 8; end < data.length; end++) {
-      if (numberOfFrame(data, end) === number + 1 && endsAt(end)) {
-        return end;
-      }
-    }
-    if (data.length < WINDOW && endsAt(data.length)) {
-      return data.length;
+  if (number === last) {
+    return endsAt(data.length) ? { number, end: data.length } : undefined;
+  }
+  for (let end = at + 8; end < data.length; end++) {
+    if (numberOfFrame(data, end) === number + 1 && endsAt(end)) {
+      return { number, end };
     }
   }
-  throw new Error(`Frame ${number} of this FLAC file is damaged`);
+  return undefined;
 }
 
 /** The same frame with another number, and the checksums that belong to it. */
